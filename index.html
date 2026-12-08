@@ -1,3 +1,4 @@
+<!-- V53: HUD centralizado, novo botao de mira, cristais do especial. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V52: HUD ataques/esquerda, atirar/centro, itens/direita; setas e escudo originais. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V49: selva decoracao sem colisao, ceu/caverna superficie alinhada, IA segura, HUD compacto; abertura preservada. -->
 <!-- V48: equilibrio em bordas, piso Ceu/Caverna 25% mais espesso visual e colisao, fatal sem zoom e sem acumulacao de transform. -->
@@ -426,6 +427,30 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 .mobileControls .mAim .mBtn.atk{width:51px;min-width:51px;height:49px}
 .mobileControls .mItems .mBtn.itemSlot{width:43px;min-width:43px;height:43px}
 @media(max-width:640px){.mobileControls .mAim .mBtn.atk{width:39px;min-width:39px;height:39px}.mobileControls .mItems .mBtn.itemSlot{width:34px;min-width:34px;height:34px}.mobileControls .mFire{width:52px;height:46px}.mobileControls .mMoveCol{transform:translateY(-49px)}.mobileControls .mMoveRow .mBtn{width:40px;min-width:40px;height:34px}}
+
+/* V53: agrupamento central fiel a previa aprovada. */
+@media (max-width:700px),(hover:none) and (pointer:coarse){
+.mobileControls{display:flex!important;position:absolute;left:4px;right:4px;bottom:5px;align-items:center!important;justify-content:center!important;gap:clamp(4px,1.1vw,10px)!important;pointer-events:none}
+.mobileControls>.mCluster{display:contents!important}
+.mobileControls .mMoveCol{order:0!important;grid-column:auto!important;grid-row:auto!important;transform:none!important;display:flex;flex-direction:column;align-items:center;align-self:center;margin-right:clamp(5px,2vw,24px)}
+.mobileControls .mMoveRow{display:flex;gap:3px}
+.mobileControls .mMoveRow .mBtn{background:transparent!important;border:0!important;box-shadow:none!important;font-size:0!important;width:clamp(33px,6.5vw,53px)!important;min-width:0!important;height:clamp(33px,6.5vw,53px)!important;padding:0!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.mobileControls #mMoveL{background-image:url('imagens/ic_andar_esquerda.png')!important}
+.mobileControls #mMoveR{background-image:url('imagens/ic_andar_direita.png')!important}
+.mobileControls .mAim{order:1!important;grid-column:auto!important;grid-row:auto!important;justify-self:auto!important;display:flex!important;gap:clamp(3px,.7vw,7px)!important}
+.mobileControls .mAim .mBtn.atk{width:clamp(37px,6.3vw,53px)!important;min-width:0!important;flex:0 0 auto!important;height:clamp(37px,6.3vw,53px)!important}
+.mobileControls .mFire{order:2!important;grid-column:auto!important;grid-row:auto!important;transform:none!important;justify-self:auto!important;width:clamp(51px,8.6vw,70px)!important;height:clamp(51px,8.6vw,70px)!important;min-width:0!important;flex:0 0 auto!important;border:0!important;border-radius:16px!important;background:transparent url('imagens/ic_atirar.png') center/contain no-repeat!important;box-shadow:0 0 15px #26d8ff55!important;font-size:0!important;transition:transform .12s ease,filter .12s ease!important}
+.mobileControls .mFire:active{transform:scale(.89)!important;filter:brightness(1.3)!important}
+.mobileControls .mItems{order:3!important;grid-column:auto!important;grid-row:auto!important;justify-self:auto!important;display:flex!important;gap:clamp(3px,.7vw,7px)!important}
+.mobileControls .mItems .mBtn.itemSlot{width:clamp(37px,6.3vw,53px)!important;min-width:0!important;flex:0 0 auto!important;height:clamp(37px,6.3vw,53px)!important}
+.mobileControls .mMoveCol .stepPips{font-size:8px;max-height:11px;overflow:hidden}
+}
+/* Cristais compactos: cada carga e um losango iluminado. */
+.spCrystalBadge{display:flex!important;gap:3px!important;align-items:center;justify-content:center;min-width:0!important;width:auto!important;padding:3px 5px!important;border-radius:9px!important;background:rgba(4,20,42,.83)!important}
+.spCrystalBadge i{display:block;width:7px;height:7px;transform:rotate(45deg);background:#16334b;border:1px solid #54869b;box-shadow:inset 0 0 2px #071827}
+.spCrystalBadge i.lit{background:#72efff;border-color:#e3ffff;box-shadow:0 0 6px #22d3ee,0 0 2px white}
+.spCrystalBadge.full i{animation:spCrystalPulse 1.25s ease-in-out infinite alternate}
+@keyframes spCrystalPulse{to{filter:brightness(1.5);box-shadow:0 0 9px #22eaff}}
 </style></head><body><section id="splash" aria-label="Abertura"><div class="spBg" id="spBg"></div><img class="spArt" id="spArt" alt=""><div class="spShade"></div><canvas id="spFx"></canvas>
 <div class="spTitle"><div class="spT spT1" data-t="Frontline"><span>Frontline</span></div><br><div class="spT spT2" data-t="Ballistics"><span>Ballistics</span></div><div class="spTag">ARTILHARIA POR TURNOS</div></div>
 <div class="spBottom"><div class="spLoad" id="spLoad"><span id="spLoadTx">CARREGANDO...</span><div class="spBar"><i id="spBarFill"></i></div></div><div class="spTap" id="spTap">TOQUE PARA COMEÇAR</div></div>
@@ -1840,7 +1865,15 @@ function applyAttackUI(){
   const selN=human&&attackMode==='normal',selS=human&&attackMode==='special',ready=spec>=3,badge=ready?'':spec+'/3';
   for(const el of [normal,mNormal])if(el)el.classList.toggle('sel',selN);
   for(const el of [specialBtn,mSpecial])if(el){el.classList.toggle('sel',selS);el.classList.toggle('ready',ready)}
-  if(spBadge)spBadge.textContent=badge;if(mSpBadge)mSpBadge.textContent=badge;
+  for(const badgeEl of [spBadge,mSpBadge])if(badgeEl){
+    const level=Math.max(0,Math.min(3,Math.floor(spec)));
+    badgeEl.classList.add('spCrystalBadge');badgeEl.classList.toggle('full',level===3);
+    if(badgeEl.dataset.level!==String(level)){
+      badgeEl.innerHTML=Array.from({length:3},(_,i)=>'<i'+(i<level?' class="lit"':'')+'></i>').join('');
+      badgeEl.dataset.level=String(level);
+    }
+    badgeEl.setAttribute('aria-label',level+' de 3 cargas');
+  }
   {const sm=specialBtn&&specialBtn.querySelector('small');if(sm){const t=h==='Karai'?'3\u00d7'+KARAI_SPEAR_DMG:String(SPECIAL_DMG);if(sm.textContent!==t)sm.textContent=t}}   // V40: mostra o dano do especial do personagem
 }
 function selectNormal(){if(gameOver)return;attackMode='normal';applyAttackUI()}

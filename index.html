@@ -1,3 +1,8 @@
+<!-- V60: (1) heróis desenhados em canvas próprio na resolução do aparelho (antes: Véspera e todo herói andando saíam borrados no canvas principal 900x470); (2) CORREÇÃO da Véspera: voltam a funcionar o piscar/tremer ao levar dano, o congelamento e a queda no buraco; (3) folhas de animação kaelen/lyra/dolmen/karai _anim.png (parado, preparando o ataque e disparando), com fusão entre quadros e entre estados; (4) versão online V60. Visual in this file was generated with Microsoft Copilot. -->
+<!-- V59: cards e retratos dedicados em alta resolução para Lyra, Dolmen e Karaí (lyra_card.png novo; dolmen_card.png e karai_card.png refeitos 640->1024 px; av_lyra, av_dolmen e av_karai 256->512 px com fundo transparente), no padrão do Kaelen e da Véspera; os 4 cards também são usados na pré-batalha; versão online V59. Visual in this file was generated with Microsoft Copilot. -->
+<!-- V58: (1) retrato novo do Kaelen (av_kaelen.png 512 px) e card dedicado (kaelen_card.png, usado no card e na pré-batalha); (2) folha de caminhada do Karaí refeita em alta resolução (365x268 por quadro, mesmo desenho do parado, mesma animação); (3) imagens da Véspera otimizadas (ícones, retrato e ferrão, sem mudança visual); (4) selo ATAQUE/DEFESA/CONTROLE da pré-batalha igual ao dos cards; (5) versão online V58. Visual in this file was generated with Microsoft Copilot. -->
+<!-- V57: (1) atributos novos (Kaelen 8/5, Lyra 7/6, Dolmen 4/9, Karaí 9/3, Véspera 7/6) + barra MOVIMENTO nos cards (passos 9/10,5/12/10,5/15); (2) Dolmen: crateras do terremoto 44/36/36 (30% menores ao acertar o alvo), ataque padrão +15%, desenho do especial +25%; (3) Véspera: especial vira NÉVOA VERDE (raio 80, 2 turnos, dano no início do turno do oponente) com projétil novo e animação própria; (4) versão online V57. Arte nova: imagens/proj_vespera_especial.png (Visual in this file was generated with Microsoft Copilot.) -->
+<!-- V56: (1) máscaras dos pisos ajustadas (Selva nova + descida em Miramo/Caverna/Céus); (2) golpe fatal previsto também para bombas e lanças do Karaí, com câmera lenta global; (3) estado 'approach' não fica mais preso; (4) queda por equilíbrio simétrica (não depende do lado em que o personagem olha); (5) IA não age depois do fim da partida; (6) versão online V56. -->
 <!-- V55: correções de derrota, IA, colisão dos mapas, Véspera com névoa venenosa, seleção em 3 cards e ajustes visuais. -->
 <!-- V54.2: Vespera alinhada ao solo, setas consistentes, selecao em cards rolaveis. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V54.1: corrige animacao Vespera no renderizador DOM ativo, 3 sequencias de 6 quadros. Visual in this file was generated with Microsoft Copilot. -->
@@ -40,7 +45,8 @@
 @media (max-width:700px),(hover:none) and (pointer:coarse){.mobileControls{display:flex}.controls{display:none}.status{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);z-index:13;margin:0;padding:3px 10px;font-size:8px;background:#07111dcc;border-radius:8px;pointer-events:none}.arena{height:auto;aspect-ratio:900/470;overflow:hidden}.arena canvas{display:block;width:100%;height:100%;touch-action:none}.hudTopRow{padding-top:env(safe-area-inset-top)}body{overscroll-behavior:none;touch-action:manipulation}}
 @media (orientation:portrait) and (max-width:700px),(orientation:portrait) and (hover:none) and (pointer:coarse){.rotateNotice{display:flex}html,body{overflow:hidden;height:100%}}
 body.playing #game>.wrap>.top,body.playing #game>.wrap>.stats{display:none}body.playing #game>.wrap{padding-top:8px}.assetError{color:#ff9b9b}body.playing #game>.wrap>.top,body.playing #game>.wrap>.stats,body.playing #game>.wrap>.status{display:none!important}body.playing #game>.wrap{padding-top:0}body.playing #game{padding-top:0}.arena{margin-top:0}#modeScreen .card,#modeScreen .pick{touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}#modeScreen .pick{min-height:42px;padding:8px 15px}.arena{background:#172033 url('imagens/cenario_kaelen_alto.jpg') center bottom/cover no-repeat}.sceneBg{position:absolute;inset:0;background:url('imagens/cenario_kaelen_alto.jpg') center bottom/cover no-repeat;z-index:0;pointer-events:none}.arena canvas{position:relative;z-index:2;background:transparent!important}.arenaHud{z-index:12}.mobileControls{z-index:14}.domSprite.frozen{filter:sepia(.55) hue-rotate(165deg) saturate(2.4) brightness(1.18) drop-shadow(0 0 9px rgba(150,235,255,.95)) drop-shadow(0 6px 5px rgba(0,0,0,.4))!important}
-.domSprite{position:absolute;z-index:6;pointer-events:none;object-fit:contain;transform-origin:50% 100%;filter:drop-shadow(0 6px 5px rgba(0,0,0,.4))}.domSprite.kaelen{width:132px;height:126px}.domSprite.lyra{width:154px;height:132px}.endOverlay{position:absolute;inset:0;z-index:31;border-radius:inherit;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;background:radial-gradient(ellipse at center,rgba(4,10,20,.55),rgba(4,10,20,.82))}
+.domSprite{position:absolute;z-index:6;pointer-events:none;object-fit:contain;transform-origin:50% 100%;filter:drop-shadow(0 6px 5px rgba(0,0,0,.4))}.arena canvas.domSprite{position:absolute;z-index:6;pointer-events:none;touch-action:auto;display:block;width:auto;height:auto;max-width:none}   /* V60: canvases dos heróis */
+.domSprite.kaelen{width:132px;height:126px}.domSprite.lyra{width:154px;height:132px}.endOverlay{position:absolute;inset:0;z-index:31;border-radius:inherit;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;background:radial-gradient(ellipse at center,rgba(4,10,20,.55),rgba(4,10,20,.82))}
 .endOverlay.show{display:flex;animation:endFade .35s ease-out both}.endOverlay img{width:auto;height:auto;flex:0 1 auto;min-height:0;max-width:88%;max-height:56%;filter:drop-shadow(0 14px 28px rgba(0,0,0,.6));animation:endPop .7s cubic-bezier(.2,1.4,.4,1) both}
 .endOverlay.win img{animation:endPop .7s cubic-bezier(.2,1.4,.4,1) both,endGlow 2.2s ease-in-out .7s infinite}.endOverlay.lose img{animation:endDrop .8s cubic-bezier(.2,.9,.3,1) both}
 .endWho{font:800 18px Inter,Arial,sans-serif;letter-spacing:.06em;color:#ffe9a8;text-shadow:0 2px 0 #07101f,0 0 12px rgba(0,0,0,.7);text-align:center}.endOverlay.lose .endWho{color:#d9c3c3}
@@ -79,10 +85,11 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 #modeScreen .card{padding:20px 16px}
 #selection .wrap{width:100%}.cards{justify-content:center}
 .attrs{display:grid;gap:8px;margin:2px 0 14px}
-.attr{display:grid;grid-template-columns:58px 1fr 20px;align-items:center;gap:8px;font:800 11px Inter,Arial,sans-serif;letter-spacing:.08em;color:#bfd0de}
+.attr{display:grid;grid-template-columns:62px 1fr 20px;align-items:center;gap:8px;font:800 11px Inter,Arial,sans-serif;letter-spacing:.08em;color:#bfd0de}
 .attr .num{text-align:right;color:#fff;font-size:13px;letter-spacing:0}
 .attrTrack{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}.attrTrack i{height:9px;border-radius:2px;background:#22344a}
 .attr.attrA .attrTrack i.on{background:linear-gradient(#ff9a6a,#e0452b);box-shadow:0 0 6px rgba(255,110,70,.45)}
+.attr.attrM .attrTrack i.on{background:linear-gradient(#d6ff9a,#58c52c);box-shadow:0 0 6px rgba(150,255,100,.45)}
 .attr.attrD .attrTrack i.on{background:linear-gradient(#7ff0ff,#0ea5c6);box-shadow:0 0 6px rgba(103,232,249,.45)}
 @media(max-height:500px) and (orientation:landscape){
  .select{align-items:start}#selection .wrap{padding:8px 12px 12px}#selection h1{font-size:18px;letter-spacing:2px}#selection .sub{margin:2px 0 8px;font-size:12px}
@@ -309,7 +316,7 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
     .mobileControls .mBtn{pointer-events:auto}
 
     /* ===== V43: SELEÇÃO DE PERSONAGEM: atributos + resumo do especial ===== */
-    .attr{grid-template-columns:52px minmax(0,1fr) 18px;gap:7px}
+    .attr{grid-template-columns:56px minmax(0,1fr) 18px;gap:7px}
     .attrTrack{gap:3px}.attrTrack i{height:8px}
     #selection .info h2 small{font:inherit;color:inherit}
     .spBox{position:relative;display:flex;align-items:center;gap:9px;margin:14px 0 12px;padding:10px 11px 9px;border:1px solid rgba(255,255,255,.2);border-radius:11px;background:rgba(255,255,255,.05)}
@@ -332,7 +339,7 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
       #selection .info h2{font-size:15px;line-height:1.1;margin:0 0 6px}
       #selection .info h2 small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.02em;color:#9fb4c6;margin-top:2px}
       #selection .attrs{margin:0;gap:4px}
-      #selection .attr{grid-template-columns:36px minmax(0,1fr) 12px;gap:5px;font-size:8.5px;letter-spacing:.04em}
+      #selection .attr{grid-template-columns:42px minmax(0,1fr) 12px;gap:5px;font-size:8.5px;letter-spacing:.04em}
       #selection .attr .num{font-size:11px}
       #selection .attrTrack{gap:2px}#selection .attrTrack i{height:6px}
       .spBox{margin:10px 0 7px;padding:7px 7px 6px;gap:6px;border-radius:9px}
@@ -504,8 +511,8 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 <div id="olMenu" class="hidden"><button class="olBtn" id="olCreate" type="button">CRIAR SALA</button><div class="olOr">ou entre com o código de um amigo</div><div class="olJoin"><input id="olCode" maxlength="8" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="olBtn alt" id="olJoin" type="button">ENTRAR</button></div><div class="olOr">ou</div><button class="olBtn alt" id="olToAuto" type="button">BUSCAR PARTIDA AUTOMÁTICA</button></div>
 <div id="olRoom" class="hidden"><div class="olLbl">CÓDIGO DA SALA</div><div class="olCode" id="olCodeBig">------</div><button class="olBtn alt" id="olCopy" type="button">COPIAR LINK</button></div>
 <div class="olStatus" id="olStatus"></div><button class="back" id="olBack" type="button">← VOLTAR</button></div></div></section>
-<section id="selection" class="select hidden"><div class="wrap"><div class="selHead"><h1 id="selectTitle">ESCOLHA SEU PERSONAGEM</h1><div id="selectSub" class="sub">Cada piloto possui uma especialidade de combate.</div><button class="back" id="selLeave" type="button" style="display:none;margin-top:6px">← SAIR DA SALA</button></div><div class="cards"><article class="card heroCard kaelen"><div class="imgBox" style="--ar:640/432"><img src="imagens/kaelen_idle.png" alt="Kaelen e Ignis-Core"></div><span class="type atk">ATAQUE</span><div class="info"><h2>Kaelen<small> &amp; O “Ignis-Core”</small></h2><p>Um engenheiro rebelde das forjas subterrâneas de Miramo que transformou uma caldeira de vapor instável em uma máquina de artilharia pesada.</p><div class="attrs" data-hero="Kaelen"></div><div class="spBox" data-hero="Kaelen"></div><button class="choose" onclick="selectHero('Kaelen')">SELECIONAR</button></div></article><article class="card heroCard lyra"><div class="imgBox" style="--ar:640/432"><img src="imagens/lyra_idle.png" alt="Lyra e máquina de batalha"></div><span class="type def">DEFESA</span><div class="info"><h2>Lyra</h2><p>Uma jovem guardiã dos templos flutuantes de Adium que utiliza cristais de ressonância e pipas de batalha para controlar as correntes de ar.</p><div class="attrs" data-hero="Lyra"></div><div class="spBox" data-hero="Lyra"></div><button class="choose blue" onclick="selectHero('Lyra')">SELECIONAR</button></div></article><article class="card heroCard dolmen"><div class="imgBox" style="--ar:640/432"><img src="imagens/dolmen_card.png" alt="Dolmen e o Escaravelho de Pedra"></div><span class="type def">DEFESA</span><div class="info"><h2>Dolmen<small> &amp; o Escaravelho de Pedra</small></h2><p>Um anão engenheiro das minas profundas que domou um escaravelho de pedra e latão movido a vapor. Lento e quase impossível de derrubar.</p><div class="attrs" data-hero="Dolmen"></div><div class="spBox" data-hero="Dolmen"></div><button class="choose" style="background:#f2b45a" onclick="selectHero('Dolmen')">SELECIONAR</button></div></article><article class="card heroCard karai"><div class="imgBox" style="--ar:640/432"><img src="imagens/karai_card.png" alt="Karaí e a Onça-Preta"></div><span class="type atk">ATAQUE</span><div class="info"><h2>Karaí<small> &amp; a Onça-Preta</small></h2><p>Um jovem caçador-guardião das matas profundas que firmou aliança com uma onça-preta ancestral. Ágil e certeiro, mas frágil: poucos golpes o derrubam.</p><div class="attrs" data-hero="Karai"></div><div class="spBox" data-hero="Karai"></div><button class="choose" style="background:#38bdf8" onclick="selectHero('Karai')">SELECIONAR</button></div></article><article class="card heroCard vespera"><div class="imgBox" style="--ar:1/1"><img src="imagens/vespera_card.png" alt="Vespera e escorpião mecânico"></div><span class="type atk">CONTROLE</span><div class="info"><h2>Vespera <small>&amp; Escorpião Mecânico</small></h2><p>Guerreira das areias, com ferrão esmeralda e veneno corrosivo.</p><div class="attrs" data-hero="Vespera"></div><div class="spBox" data-hero="Vespera"></div><button class="choose" onclick="selectHero('Vespera')">SELECIONAR</button></div></article></div></div></section>
-<section id="prebattle" class="prebattle hidden"><div class="pbTop"><button type="button" class="pbBack" id="pbBack">← VOLTAR</button><div class="pbTitle">PRÉ-BATALHA</div><div class="pbSub" id="pbSub">&nbsp;</div></div><div class="pbArena"><div class="pbSide left" id="pbL"><div class="pbChar"><img id="pbImgL" alt=""></div><div class="pbWho"><small id="pbRoleL">VOCÊ</small><b id="pbNameL">KAELEN</b><span class="pbTag atk" id="pbTagL">ATAQUE</span></div></div><div class="pbCenter"><div class="pbVs">VS</div><div class="pbItems"><small>SORTEIO DE ITENS</small><div class="pbSlots" id="pbSlotsC"></div></div><div class="pbMap"><small>CAMPO DE BATALHA</small><div class="pbMapBox spin" id="pbMapBox"></div><b id="pbMapName">&nbsp;</b></div></div><div class="pbSide right" id="pbR"><div class="pbChar"><img id="pbImgR" alt=""></div><div class="pbWho"><small id="pbRoleR">IA</small><b id="pbNameR">LYRA</b><span class="pbTag def" id="pbTagR">DEFESA</span></div></div></div><div class="pbCount" id="pbCount"><div class="pbNum" id="pbNum">3</div><div class="pbCountLbl" id="pbCountLbl">A BATALHA COMEÇA EM</div></div></section><main id="game" class="hidden"><div class="wrap"><div class="top"><div><button class="back" onclick="backSelect()">← Trocar personagem</button><h1 style="font-size:25px;margin-top:8px">FRONTLINE: BALLISTICS</h1><div id="heroLabel" class="sub" style="margin:3px 0">Piloto</div></div><div class="wind"><small>VENTO</small><b id="wind">→ 0.8 m/s</b></div></div><div class="stats"><div class="stat"><img id="pavatar" class="avatar" alt="Avatar do personagem"><div class="statbody"><b id="pname">VOCÊ</b><span style="float:right" id="php">100/100 HP</span><div class="bar"><div id="pfill" class="fill" style="width:100%"></div></div><div style="display:flex;justify-content:space-between;margin-top:7px;font-size:10px;color:#67e8f9"><b>ESPECIAL</b><span id="specialText">0/3</span></div><div class="bar" style="height:6px;margin-top:3px"><div id="specialFill" style="height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#22d3ee,#8b5cf6,#f472b6);box-shadow:0 0 8px #22d3ee88"></div></div></div></div><div class="stat"><img id="eavatar" class="avatar" alt="Avatar do oponente"><div class="statbody"><b id="enemyName">INIMIGO</b><span style="float:right" id="ehp">100/100 HP</span><div class="bar"><div id="efill" class="fill" style="width:100%"></div></div><div style="display:flex;justify-content:space-between;margin-top:7px;font-size:10px;color:#67e8f9"><b>ESPECIAL</b><span id="enemySpecialText">0/3</span></div><div class="bar" style="height:6px;margin-top:3px"><div id="enemySpecialFill" style="height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#22d3ee,#8b5cf6,#f472b6);box-shadow:0 0 8px #22d3ee88"></div></div></div></div></div><div class="arena"><div class="sceneBg"></div><canvas id="cv" width="900" height="470"></canvas><img id="domPlayer" class="domSprite" alt=""><img id="domEnemy" class="domSprite" alt=""><div id="chargeBar" class="chargeBar hidden"><div class="cbClip"><div id="chargeBarFill" class="chargeBarFill"></div><div id="cbTicks"></div></div><div id="cbLabels"></div><div id="chargeLast" class="cbLast"></div></div><button id="emoBtn" class="emoBtn" type="button" aria-label="Emojis" title="Emojis"><img src="imagens/emoji_risada.png" alt=""></button><div id="emoPanel" class="emoPanel"></div>
+<section id="selection" class="select hidden"><div class="wrap"><div class="selHead"><h1 id="selectTitle">ESCOLHA SEU PERSONAGEM</h1><div id="selectSub" class="sub">Cada piloto possui uma especialidade de combate.</div><button class="back" id="selLeave" type="button" style="display:none;margin-top:6px">← SAIR DA SALA</button></div><div class="cards"><article class="card heroCard kaelen"><div class="imgBox" style="--ar:640/432"><img src="imagens/kaelen_card.png" alt="Kaelen e Ignis-Core"></div><span class="type atk">ATAQUE</span><div class="info"><h2>Kaelen<small> &amp; O “Ignis-Core”</small></h2><p>Um engenheiro rebelde das forjas subterrâneas de Miramo que transformou uma caldeira de vapor instável em uma máquina de artilharia pesada.</p><div class="attrs" data-hero="Kaelen"></div><div class="spBox" data-hero="Kaelen"></div><button class="choose" onclick="selectHero('Kaelen')">SELECIONAR</button></div></article><article class="card heroCard lyra"><div class="imgBox" style="--ar:640/432"><img src="imagens/lyra_card.png" alt="Lyra e máquina de batalha"></div><span class="type def">DEFESA</span><div class="info"><h2>Lyra</h2><p>Uma jovem guardiã dos templos flutuantes de Adium que utiliza cristais de ressonância e pipas de batalha para controlar as correntes de ar.</p><div class="attrs" data-hero="Lyra"></div><div class="spBox" data-hero="Lyra"></div><button class="choose blue" onclick="selectHero('Lyra')">SELECIONAR</button></div></article><article class="card heroCard dolmen"><div class="imgBox" style="--ar:640/432"><img src="imagens/dolmen_card.png" alt="Dolmen e o Escaravelho de Pedra"></div><span class="type def">DEFESA</span><div class="info"><h2>Dolmen<small> &amp; o Escaravelho de Pedra</small></h2><p>Um anão engenheiro das minas profundas que domou um escaravelho de pedra e latão movido a vapor. Lento e quase impossível de derrubar.</p><div class="attrs" data-hero="Dolmen"></div><div class="spBox" data-hero="Dolmen"></div><button class="choose" style="background:#f2b45a" onclick="selectHero('Dolmen')">SELECIONAR</button></div></article><article class="card heroCard karai"><div class="imgBox" style="--ar:640/432"><img src="imagens/karai_card.png" alt="Karaí e a Onça-Preta"></div><span class="type atk">ATAQUE</span><div class="info"><h2>Karaí<small> &amp; a Onça-Preta</small></h2><p>Um jovem caçador-guardião das matas profundas que firmou aliança com uma onça-preta ancestral. Ágil e certeiro, mas frágil: poucos golpes o derrubam.</p><div class="attrs" data-hero="Karai"></div><div class="spBox" data-hero="Karai"></div><button class="choose" style="background:#38bdf8" onclick="selectHero('Karai')">SELECIONAR</button></div></article><article class="card heroCard vespera"><div class="imgBox" style="--ar:1/1"><img src="imagens/vespera_card.png" alt="Vespera e escorpião mecânico"></div><span class="type atk">CONTROLE</span><div class="info"><h2>Vespera <small>&amp; Escorpião Mecânico</small></h2><p>Guerreira das areias, com ferrão esmeralda e veneno corrosivo.</p><div class="attrs" data-hero="Vespera"></div><div class="spBox" data-hero="Vespera"></div><button class="choose" onclick="selectHero('Vespera')">SELECIONAR</button></div></article></div></div></section>
+<section id="prebattle" class="prebattle hidden"><div class="pbTop"><button type="button" class="pbBack" id="pbBack">← VOLTAR</button><div class="pbTitle">PRÉ-BATALHA</div><div class="pbSub" id="pbSub">&nbsp;</div></div><div class="pbArena"><div class="pbSide left" id="pbL"><div class="pbChar"><img id="pbImgL" alt=""></div><div class="pbWho"><small id="pbRoleL">VOCÊ</small><b id="pbNameL">KAELEN</b><span class="pbTag atk" id="pbTagL">ATAQUE</span></div></div><div class="pbCenter"><div class="pbVs">VS</div><div class="pbItems"><small>SORTEIO DE ITENS</small><div class="pbSlots" id="pbSlotsC"></div></div><div class="pbMap"><small>CAMPO DE BATALHA</small><div class="pbMapBox spin" id="pbMapBox"></div><b id="pbMapName">&nbsp;</b></div></div><div class="pbSide right" id="pbR"><div class="pbChar"><img id="pbImgR" alt=""></div><div class="pbWho"><small id="pbRoleR">IA</small><b id="pbNameR">LYRA</b><span class="pbTag def" id="pbTagR">DEFESA</span></div></div></div><div class="pbCount" id="pbCount"><div class="pbNum" id="pbNum">3</div><div class="pbCountLbl" id="pbCountLbl">A BATALHA COMEÇA EM</div></div></section><main id="game" class="hidden"><div class="wrap"><div class="top"><div><button class="back" onclick="backSelect()">← Trocar personagem</button><h1 style="font-size:25px;margin-top:8px">FRONTLINE: BALLISTICS</h1><div id="heroLabel" class="sub" style="margin:3px 0">Piloto</div></div><div class="wind"><small>VENTO</small><b id="wind">→ 0.8 m/s</b></div></div><div class="stats"><div class="stat"><img id="pavatar" class="avatar" alt="Avatar do personagem"><div class="statbody"><b id="pname">VOCÊ</b><span style="float:right" id="php">100/100 HP</span><div class="bar"><div id="pfill" class="fill" style="width:100%"></div></div><div style="display:flex;justify-content:space-between;margin-top:7px;font-size:10px;color:#67e8f9"><b>ESPECIAL</b><span id="specialText">0/3</span></div><div class="bar" style="height:6px;margin-top:3px"><div id="specialFill" style="height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#22d3ee,#8b5cf6,#f472b6);box-shadow:0 0 8px #22d3ee88"></div></div></div></div><div class="stat"><img id="eavatar" class="avatar" alt="Avatar do oponente"><div class="statbody"><b id="enemyName">INIMIGO</b><span style="float:right" id="ehp">100/100 HP</span><div class="bar"><div id="efill" class="fill" style="width:100%"></div></div><div style="display:flex;justify-content:space-between;margin-top:7px;font-size:10px;color:#67e8f9"><b>ESPECIAL</b><span id="enemySpecialText">0/3</span></div><div class="bar" style="height:6px;margin-top:3px"><div id="enemySpecialFill" style="height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#22d3ee,#8b5cf6,#f472b6);box-shadow:0 0 8px #22d3ee88"></div></div></div></div></div><div class="arena"><div class="sceneBg"></div><canvas id="cv" width="900" height="470"></canvas><img id="domPlayer" class="domSprite" alt=""><img id="domEnemy" class="domSprite" alt=""><canvas id="heroCvP" class="domSprite" style="visibility:hidden"></canvas><canvas id="heroCvE" class="domSprite" style="visibility:hidden"></canvas><div id="chargeBar" class="chargeBar hidden"><div class="cbClip"><div id="chargeBarFill" class="chargeBarFill"></div><div id="cbTicks"></div></div><div id="cbLabels"></div><div id="chargeLast" class="cbLast"></div></div><button id="emoBtn" class="emoBtn" type="button" aria-label="Emojis" title="Emojis"><img src="imagens/emoji_risada.png" alt=""></button><div id="emoPanel" class="emoPanel"></div>
 <div id="turnOverlay" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,10,20,.38);z-index:30;pointer-events:none"><img src="imagens/seu_turno_centrado.png" alt="" style="max-width:min(440px,62%);max-height:56%;width:auto;height:auto;filter:drop-shadow(0 12px 24px rgba(0,0,0,.55))"></div><div id="endOverlay" class="endOverlay"><img id="endImg" alt=""><div id="endWho" class="endWho"></div><div class="endBtns"><button id="endAgain" class="endBtn" type="button">JOGAR NOVAMENTE</button><button id="endChange" class="endBtn alt" type="button">TROCAR PERSONAGEM</button></div></div><div id="arenaToast" class="arenaToast"></div><button id="sndBtn" class="sndBtn" type="button" aria-label="Som ligado" title="Som ligado / desligado">🔊</button><button id="surBtn" class="surBtn" type="button" aria-label="Render-se" title="Render-se">🏳</button><div id="surOverlay" class="surOverlay"><div class="surBox"><b id="surWho">Você quer se render?</b><span>Quem se rende perde a partida.</span><div class="row"><button id="surNo" type="button">CONTINUAR</button><button id="surYes" class="danger" type="button">RENDER-SE</button></div></div></div><div class="arenaHud"><div class="hudTopRow"><div class="hudTeam" id="hudTeamP"><div class="hudCard" id="hudCardP1"><div class="hudAv"><img id="hudPAv" src="imagens/av_kaelen.png" alt=""></div><div class="hudInfo"><div class="hudLine"><b id="hudPName">J1</b><span id="hudPhp">100</span></div><div class="hudBar"><div id="hudPFill" class="hudFill" style="width:100%"></div></div><div class="hudLine"><span>ESP</span><span id="hudPSpecText">0/3</span></div><div class="hudSpecial"><div id="hudPSpec" style="width:0%"></div></div></div></div></div><div class="hudCenter"><div id="arenaTimer" class="hudTime">25</div><div class="hudWind"><small>VENTO</small><b id="arenaWind">→ 0.8</b></div></div><div class="hudTeam enemy" id="hudTeamE"><div class="hudCard enemy" id="hudCardE1"><div class="hudAv"><img id="hudEAv" src="imagens/av_lyra.png" alt=""></div><div class="hudInfo"><div class="hudLine"><b id="hudEName">J2</b><span id="hudEhp">100</span></div><div class="hudBar"><div id="hudEFill" class="hudFill" style="width:100%"></div></div><div class="hudLine"><span>ESP</span><span id="hudESpecText">0/3</span></div><div class="hudSpecial"><div id="hudESpec" style="width:0%"></div></div></div></div></div></div></div><div id="powerHud" class="power hidden"><b>POTÊNCIA <span id="powerLabel">0</span>%</b><div class="powerbar"><div id="powerFill" class="powerfill"></div></div></div></div><div class="mobileControls"><div class="mCluster"><div class="mMoveCol"><div class="stepPips" id="mPips"></div><div class="mMoveRow"><button id="mMoveL" class="mBtn moveBtn" data-dir="-1" aria-label="Esquerda: toque vira ou dá 1 passo, segure anda">◀</button><button id="mMoveR" class="mBtn moveBtn" data-dir="1" aria-label="Direita: toque vira ou dá 1 passo, segure anda">▶</button></div></div></div><div class="mCluster"><div class="mItems"><button type="button" class="mBtn itemSlot" data-slot="0"><img alt=""><span class="itemBadge"></span></button><button type="button" class="mBtn itemSlot" data-slot="1"><img alt=""><span class="itemBadge"></span></button></div><div class="mAim"><button class="mBtn atk nm" id="mNormal" onclick="selectNormal()" aria-label="Ataque padrão"><img id="mIcNormal" class="atkIcon" src="imagens/ic_normal_kaelen.png" alt=""></button><button class="mBtn atk sp" id="mSpecial" onclick="selectSpecial()" aria-label="Ataque especial"><img id="mIcSpecial" class="atkIcon" src="imagens/ic_especial_kaelen.png" alt=""><span id="mSpBadge" class="atkBadge"></span></button></div><button class="mBtn mFire" id="mFire" aria-label="Atirar"><img class="fireIcon" src="imagens/ic_mira.png" alt=""><span id="mFirePct" class="firePct"></span></button></div></div><div class="controls"><div class="panel"><small>MOVIMENTO <b id="stepsLabel">0/10</b></small><div class="row" style="margin-top:8px"><button id="moveL" class="btn moveBtn" data-dir="-1" aria-label="Esquerda: toque vira ou dá 1 passo, segure anda">◀</button><button id="moveR" class="btn moveBtn" data-dir="1" aria-label="Direita: toque vira ou dá 1 passo, segure anda">▶</button></div><div class="stepPips" id="dPips"></div><small class="turnLbl hint">Toque: vira (grátis) ou dá 1 passo · Segure: anda</small></div><div class="panel"><small>ELEVAÇÃO <b id="angleLabel">45°</b></small><input id="angle" type="range" min="15" max="75" value="45" oninput="angleLabel.textContent=this.value+'°';aimGuideUntil=performance.now()+AIM_GUIDE_MS" onpointerdown="sliderHeld=true" onpointerup="sliderHeld=false;aimGuideUntil=performance.now()+AIM_GUIDE_MS" onpointercancel="sliderHeld=false;aimGuideUntil=performance.now()+AIM_GUIDE_MS" style="margin-top:18px"></div><div class="panel"><div class="row"><button id="normal" class="btn atkBtn nm" onclick="selectNormal()" aria-label="Ataque padrão"><img id="icNormal" class="atkIcon" src="imagens/ic_normal_kaelen.png" alt=""><span class="atkTxt"><b>PADRÃO</b><small>10</small></span></button><button id="specialBtn" class="btn atkBtn sp" disabled onclick="selectSpecial()" aria-label="Ataque especial"><img id="icSpecial" class="atkIcon" src="imagens/ic_especial_kaelen.png" alt=""><span class="atkTxt"><b>ESPECIAL</b><small>15</small></span><span id="spBadge" class="atkBadge"></span></button></div><div class="itemRow"><button type="button" class="btn itemSlot" data-slot="0"><img alt=""><span class="itemTxt"><b></b><small></small></span><span class="itemBadge"></span></button><button type="button" class="btn itemSlot" data-slot="1"><img alt=""><span class="itemTxt"><b></b><small></small></span><span class="itemBadge"></span></button></div><button id="fire" class="btn fire" aria-label="Atirar" title="Atirar"><img class="fireIcon" src="imagens/ic_mira.png" alt=""><span id="firePct" class="firePct"></span></button></div></div><div id="status" class="status">Seu turno</div></div></main>
 <div id="turnTimer" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:998;display:none;min-width:76px;text-align:center;padding:7px 18px;border:3px solid #f6c453;border-radius:18px;background:rgba(5,18,34,.92);color:#fff3c4;font:bold 29px Arial;box-shadow:0 6px 18px #0008">25</div><div class="rotateNotice"><div><span>↻</span>Gire o celular para jogar na horizontal</div></div><script>
 // V17: personagens 25% menores que na V16 (0.8 -> 0.6). Sprites, hitbox, mira, projéteis, efeitos de impacto, crateras e passada acompanham este valor.
@@ -527,7 +534,12 @@ let assetsReady=false,assetsPromise=null,assetFailures=[];
 function loadImageAsset(img,src,label){return new Promise(resolve=>{img.onload=()=>resolve(true);img.onerror=()=>{assetFailures.push(label+' ('+src+')');resolve(false)};img.src=src;if(img.complete&&img.naturalWidth)resolve(true)})}
 function preloadAssets(){if(assetsPromise)return assetsPromise;assetsPromise=Promise.all(ASSETS.map(a=>loadImageAsset(...a))).then(()=>{assetsReady=assetFailures.length===0;return assetsReady});return assetsPromise}
 preloadAssets();let drawStarted=false;let turnDeadline=0,turnTimerHandle=0,turnIntro=false;
-const CHARACTER_STATS={Kaelen:{attack:8,defense:4},Lyra:{attack:6,defense:7},Dolmen:{attack:4,defense:9},Karai:{attack:9,defense:3},Vespera:{attack:7,defense:7}};   // V38: Karaí = ataque 9, defesa 3 (frágil)   // V26: Dolmen = defesa 9, ataque 4 (lento e muito resistente)
+const CHARACTER_STATS={Kaelen:{attack:8,defense:5},Lyra:{attack:7,defense:6},Dolmen:{attack:4,defense:9},Karai:{attack:9,defense:3},Vespera:{attack:7,defense:6}};   // V57: tabela nova (Kaelen 8/5, Lyra 7/6, Dolmen 4/9, Karaí 9/3, Véspera 7/6)
+const HERO_ROLE={Kaelen:'Ataque',Lyra:'Defesa',Dolmen:'Defesa',Karai:'Ataque',Vespera:'Controle'};   // V57: o rótulo no jogo acompanha o selo do card
+// V57: MOVIMENTO. Passo (px por passo) = base * CHAR_SCALE/0.8. Pontos do card = passo / 1,5  ->  Dolmen 6 | Kaelen 7 | Véspera 7 | Karaí 8 | Lyra 10
+const HERO_STEP_BASE={Kaelen:14,Lyra:20,Dolmen:12,Karai:16,Vespera:14};
+const heroStepPx=h=>(HERO_STEP_BASE[h]||14)*CHAR_SCALE/0.8;
+const heroMovePts=h=>Math.round(heroStepPx(h)/1.5);   // V38: Karaí = ataque 9, defesa 3 (frágil)   // V26: Dolmen = defesa 9, ataque 4 (lento e muito resistente)
 // ===== V23: medidas dos novos desenhos de batalha (unidades do jogo, antes de multiplicar por CHAR_SCALE) =====
 // w/h = tamanho da imagem | pb = margem transparente embaixo | art = lado para onde o DESENHO original olha (1 = direita, -1 = esquerda)
 // muz = [para a FRENTE, altura] da boca do canhão (Kaelen) / orbe do cajado (Lyra): é de onde o tiro sai
@@ -543,9 +555,12 @@ function sprOf(name){return SPR[name]||SPR.Kaelen}
 function heroKey(h){return h==='Lyra'?'lyra':(h==='Dolmen'?'dolmen':(h==='Karai'?'karai':(h==='Vespera'?'vespera':'kaelen')))}
 function heroDisp(h){return h==='Karai'?'Karaí':h}
 function idleOf(h){return 'imagens/'+heroKey(h)+'_idle.png'}
+const HERO_CARD_ART={Kaelen:true,Lyra:true,Dolmen:true,Karai:true};   // V59: heróis com card dedicado em alta resolução (imagens/<herói>_card.png), usado também na pré-batalha; os demais usam o sprite parado
+function stageOf(h){return HERO_CARD_ART[h]?'imagens/'+heroKey(h)+'_card.png':idleOf(h)}
+function stageArt(h){return HERO_CARD_ART[h]?1:sprOf(h).art}   // todos os cards olham para a DIREITA (o sprite da Lyra olha para a esquerda: art=-1)
 function portraitOf(h){return h==='Lyra'?PORTRAIT_LYRA:(h==='Dolmen'?'imagens/av_dolmen.png':(h==='Karai'?'imagens/av_karai.png':(h==='Vespera'?'imagens/av_vespera.png':PORTRAIT_KAELEN)))}
 function muzOff(name){const m=sprOf(name).muz;return{dx:m[0]*CHAR_SCALE,dy:m[1]*CHAR_SCALE}}
-function renderAttrs(){document.querySelectorAll('.attrs').forEach(el=>{const st=CHARACTER_STATS[el.dataset.hero];if(!st)return;el.innerHTML=[['ATAQUE','attrA',st.attack],['DEFESA','attrD',st.defense]].map(([n,c,v])=>'<div class="attr '+c+'"><b>'+n+'</b><div class="attrTrack">'+Array.from({length:10},(_,i)=>'<i class="'+(i<v?'on':'')+'"></i>').join('')+'</div><span class="num">'+v+'</span></div>').join('')})}
+function renderAttrs(){document.querySelectorAll('.attrs').forEach(el=>{const h=el.dataset.hero,st=CHARACTER_STATS[h];if(!st)return;el.innerHTML=[['ATAQUE','attrA',st.attack],['DEFESA','attrD',st.defense],['MOVIM.','attrM',heroMovePts(h)]].map(([n,c,v])=>'<div class="attr '+c+'"><b>'+n+'</b><div class="attrTrack">'+Array.from({length:10},(_,i)=>'<i class="'+(i<v?'on':'')+'"></i>').join('')+'</div><span class="num">'+v+'</span></div>').join('')})}   // V57: + MOVIMENTO
 renderAttrs();
 document.addEventListener('contextmenu',e=>{if(document.body.classList.contains('playing'))e.preventDefault()});
 let specialEventId=0,shotEventId=0,lastSpecialAward={player:-1,enemy:-1};
@@ -602,11 +617,11 @@ let nfxP=[],nfxI=[];
 const NFX_CAP=240;
 // Arquivos que cada personagem usa (para a checagem de arquivos ausentes)
 const HERO_FILES={
-  Kaelen:['kaelen_idle.png','kaelen_walk.png','av_kaelen.png','ic_normal_kaelen.png','ic_especial_kaelen.png','proj_missil.png','proj_missil_grande.png'],
-  Lyra:['lyra_idle.png','lyra_walk.png','av_lyra.png','ic_normal_lyra.png','ic_especial_lyra.png','proj_lanca_gelo.png','proj_pedra_gelo.png'],
-  Dolmen:['dolmen_idle.png','dolmen_walk.png','dolmen_card.png','av_dolmen.png','ic_normal_dolmen.png','ic_especial_dolmen.png','proj_dolmen_pedra.png','proj_dolmen_especial.png'],
-  Vespera:['vespera_idle.png','vespera_anim.png','vespera_card.png','av_vespera.png','ic_normal_vespera.png','ic_especial_vespera.png','proj_vespera_ferrao.png'],
-  Karai:['karai_idle.png','karai_walk.png','karai_card.png','av_karai.png','ic_normal_karai.png','ic_especial_karai.png','proj_karai_lanca.png','proj_karai_especial.png']
+  Kaelen:['kaelen_idle.png','kaelen_walk.png','kaelen_card.png','kaelen_anim.png','av_kaelen.png','ic_normal_kaelen.png','ic_especial_kaelen.png','proj_missil.png','proj_missil_grande.png'],
+  Lyra:['lyra_idle.png','lyra_walk.png','lyra_card.png','lyra_anim.png','av_lyra.png','ic_normal_lyra.png','ic_especial_lyra.png','proj_lanca_gelo.png','proj_pedra_gelo.png'],
+  Dolmen:['dolmen_idle.png','dolmen_walk.png','dolmen_card.png','dolmen_anim.png','av_dolmen.png','ic_normal_dolmen.png','ic_especial_dolmen.png','proj_dolmen_pedra.png','proj_dolmen_especial.png'],
+  Vespera:['vespera_idle.png','vespera_anim.png','vespera_card.png','av_vespera.png','ic_normal_vespera.png','ic_especial_vespera.png','proj_vespera_ferrao.png','proj_vespera_especial.png'],
+  Karai:['karai_idle.png','karai_walk.png','karai_card.png','karai_anim.png','av_karai.png','ic_normal_karai.png','ic_especial_karai.png','proj_karai_lanca.png','proj_karai_especial.png']
 };
 
    // V35: CHAO = piso do mapa em uso
@@ -628,7 +643,10 @@ function hitsGround(x,y,r){
   const k=r*.7;
   return solidAt(x+r,y)||solidAt(x-r,y)||solidAt(x,y+r)||solidAt(x,y-r)||solidAt(x+k,y+k)||solidAt(x-k,y+k)||solidAt(x+k,y-k)||solidAt(x-k,y-k);
 }
-function slippingOffLedge(x,dir){
+// V56: a queda NÃO depende mais do lado para onde o personagem olha. Antes, em ~21 px de cada borda de ilha, quem olhava para dentro da ilha
+// ficava "flutuando" com metade do corpo no vazio; agora vale a pior das duas direções.
+function slippingOffLedge(x,dir){return slipDir(x,1)||slipDir(x,-1)}
+function slipDir(x,dir){
   if(!terrainLayer)buildTerrainLayer();
   dir=dir<0?-1:1;
   const mid=ground(x),back=ground(x-dir*22),front=ground(x+dir*22);
@@ -670,17 +688,17 @@ function hideEndScreen(){clearTimeout(endTimer);endShown=false;endOverlay.classN
 endAgain.addEventListener('click',()=>{if(online){hideEndScreen();backSelect();return}hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
 endChange.addEventListener('click',()=>{hideEndScreen();backSelect()});
 const TURN_SECONDS=25;   // V25: duração de cada turno (segundos). Antes: 15
-function showTurnIntro(side){stopTurnClock();turnNo++;turnIntro=true;turnOverlay.style.display=(online&&side!==mySide)?'none':'flex';if(online&&side!==mySide)showToast('Turno do oponente',1000);turnTimer.style.display='none';turnTimer.textContent=TURN_SECONDS;arenaTimer.textContent=TURN_SECONDS;setTimeout(()=>{turnOverlay.style.display='none';turnIntro=false;if(frozen[side==='player'?'player':'enemy'])showToast('\u2744 Você está CONGELADO: sem andar neste turno (ainda pode virar, mirar e atirar)',2600);else aimHintOnce(side);startTurnClock(side)},1100)}
+function showTurnIntro(side){stopTurnClock();turnNo++;turnIntro=true;turnOverlay.style.display=(online&&side!==mySide)?'none':'flex';if(online&&side!==mySide)showToast('Turno do oponente',1000);turnTimer.style.display='none';turnTimer.textContent=TURN_SECONDS;arenaTimer.textContent=TURN_SECONDS;setTimeout(()=>{turnOverlay.style.display='none';turnIntro=false;{const fr=fogTurnStart(side);if(fr.killed)return}if(frozen[side==='player'?'player':'enemy'])showToast('\u2744 Você está CONGELADO: sem andar neste turno (ainda pode virar, mirar e atirar)',2600);else aimHintOnce(side);startTurnClock(side)},1100)}
 function startTurnClock(side){stopTurnClock();if(side!=='player'&&!(multiplayer&&side==='enemy'))return;turnDeadline=performance.now()+TURN_SECONDS*1000;turnTimer.style.display='none';const tick=()=>{const left=Math.max(0,Math.ceil((turnDeadline-performance.now())/1000));turnTimer.textContent=left;arenaTimer.textContent=left;if(left<=3){turnTimer.style.color='#ff7676';arenaTimer.style.color='#ff7676'}else{turnTimer.style.color='#fff3c4';arenaTimer.style.color='#fff3c4'};if(left<=0){stopTurnClock();if(!online)timeoutTurn(side);else if(side===mySide){netAct({t:'timeout'});timeoutTurn(side)}}};tick();turnTimerHandle=setInterval(tick,100)}
-function timeoutTurn(side){if(shot||turn!==side)return;resetAimUI();const wasCharging=charging;turnEnded(side);turnFired=false;charging=false;chargePid=null;if(wasCharging){chargeBar.classList.add('hidden');chargeBarFill.style.width='0%';firePct.textContent='';mFirePct.textContent='';mFire.classList.remove('active');showToast('Tempo esgotado \u00b7 disparo cancelado',1800)}cancelAnimationFrame(raf);powerHud.classList.add('hidden');fire.classList.remove('active');attackMode='normal';stepsThisTurn=0;if(side==='player'){turn='enemy';update();if(multiplayer){status.textContent='Jogador 1 perdeu a vez';showTurnIntro('enemy')}else{status.textContent='Tempo esgotado · turno da IA';setTimeout(chooseAiShot,700)}}else{turn='player';wind=+((gameRng()*4)-2).toFixed(1);update();status.textContent='Jogador 2 perdeu a vez';showTurnIntro('player')}}
+function timeoutTurn(side){if(shot||turn!==side)return;resetAimUI();const wasCharging=charging;turnEnded(side);turnFired=false;charging=false;chargePid=null;if(wasCharging){chargeBar.classList.add('hidden');chargeBarFill.style.width='0%';firePct.textContent='';mFirePct.textContent='';mFire.classList.remove('active');showToast('Tempo esgotado \u00b7 disparo cancelado',1800)}cancelAnimationFrame(raf);powerHud.classList.add('hidden');fire.classList.remove('active');attackMode='normal';stepsThisTurn=0;if(side==='player'){turn='enemy';update();if(multiplayer){status.textContent='Jogador 1 perdeu a vez';showTurnIntro('enemy')}else{status.textContent='Tempo esgotado · turno da IA';setTimeout(aiTurnBegin,700)}}else{turn='player';wind=+((gameRng()*4)-2).toFixed(1);update();status.textContent='Jogador 2 perdeu a vez';showTurnIntro('player')}}
 function chooseMode(mode){if(mode==='online'){openOnlineLobby();return}online=false;mySide='player';gameRng=Math.random;NET.battleOn=false;multiplayer=mode==='local';selectionPhase='player';document.querySelectorAll('#selection .heroCard').forEach(c=>c.classList.remove('chosen-player','chosen-opponent'));modeScreen.classList.add('hidden');selection.classList.remove('hidden');selectTitle.textContent='ESCOLHA O PERSONAGEM DO JOGADOR 1';selectSub.textContent=multiplayer?'Depois, o Jogador 2 fará a escolha.':'Depois, escolha o personagem da IA.'}
 function markHeroChoice(h,role){document.querySelectorAll('#selection .heroCard').forEach(c=>c.classList.remove(role==='player'?'chosen-player':'chosen-opponent'));const card=document.querySelector('#selection .heroCard.'+heroKey(h));if(card)card.classList.add(role==='player'?'chosen-player':'chosen-opponent')}
 function selectHero(h){if(online){markHeroChoice(h,'player');onlinePickHero(h);return}if(selectionPhase==='player'){hero=h;markHeroChoice(h,'player');selectionPhase='opponent';selectTitle.textContent=multiplayer?'ESCOLHA O PERSONAGEM DO JOGADOR 2':'ESCOLHA O PERSONAGEM DA IA';selectSub.textContent=multiplayer?'Personagem controlado pelo segundo jogador.':'A IA controlará este personagem.';return}enemyHero=h;markHeroChoice(h,'opponent');selectTitle.textContent='CARREGANDO BATALHA...';selectSub.textContent='Preparando cenário e personagens.';preloadAssets().then(()=>{if(assetFailures.length){selectTitle.textContent='ERRO AO CARREGAR IMAGENS';selectSub.textContent='Arquivos ausentes: '+assetFailures.join(', ');return}selection.classList.add('hidden');startPreBattle()})}
 // V25: entra na arena (depois da pré-batalha)
 function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve()).then(()=>{if(t===pbToken)enterBattleNow()})}   // V35: espera o mapa sorteado terminar de carregar
-function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');heroLabel.textContent=heroDisp(hero)+(CHARACTER_STATS[hero].attack>CHARACTER_STATS[hero].defense?' · Ataque':' · Defesa');pname.textContent=heroDisp(hero).toUpperCase();pavatar.src=portraitOf(hero);reset();enemyName.textContent=(multiplayer?'JOGADOR 2 · ':'IA · ')+heroDisp(enemyHero).toUpperCase();status.textContent=multiplayer?'Jogador 1 · seu turno':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;endAgain.textContent=online?'VOLTAR AO MENU':'JOGAR NOVAMENTE';endChange.style.display=online?'none':'';if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
+function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');heroLabel.textContent=heroDisp(hero)+' · '+(HERO_ROLE[hero]||'');pname.textContent=heroDisp(hero).toUpperCase();pavatar.src=portraitOf(hero);reset();enemyName.textContent=(multiplayer?'JOGADOR 2 · ':'IA · ')+heroDisp(enemyHero).toUpperCase();status.textContent=multiplayer?'Jogador 1 · seu turno':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;endAgain.textContent=online?'VOLTAR AO MENU':'JOGAR NOVAMENTE';endChange.style.display=online?'none':'';if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
 function backSelect(){if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
-function reset(){try{v46Reset()}catch(_){}turnNo=0;debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();lyraTrail=[];turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=135;ex=745;php=ehp=100;turn='player';shot=null;power=0;charging=false;aimPanel=false;pullV={x:0,y:0};aimDrag=null;bombs=[];bombRun=null;emoFx=[];bleed={player:0,enemy:0};setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;frozen={player:0,enemy:0};specialFx=[];poisonClouds=[];hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
+function reset(){try{v46Reset()}catch(_){}turnNo=0;debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();lyraTrail=[];turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=135;ex=745;php=ehp=100;turn='player';shot=null;power=0;charging=false;aimPanel=false;pullV={x:0,y:0};aimDrag=null;bombs=[];bombRun=null;emoFx=[];bleed={player:0,enemy:0};setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;frozen={player:0,enemy:0};specialFx=[];poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
 function update(){document.getElementById('php').textContent=php+'/100 HP';document.getElementById('ehp').textContent=ehp+'/100 HP';pfill.style.width=php+'%';efill.style.width=ehp+'%';document.getElementById('wind').textContent=(wind>=0?'→ ':'← ')+Math.abs(wind)+' m/s';const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialText.textContent=activeSpecial+'/3';specialFill.style.width=(activeSpecial/3*100)+'%';specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();if(typeof eavatar!=='undefined'&&eavatar)eavatar.src=portraitOf(enemyHero);const eSpec=multiplayer?enemySpecial:aiSpecial;if(typeof enemySpecialText!=='undefined')enemySpecialText.textContent=eSpec+'/3';if(typeof enemySpecialFill!=='undefined')enemySpecialFill.style.width=(eSpec/3*100)+'%';{const pa='imagens/av_'+heroKey(hero)+'.png',ea='imagens/av_'+heroKey(enemyHero)+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):(multiplayer?'JOGADOR 1':'VOCÊ');hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):(multiplayer?'JOGADOR 2':'IA');hudPhp.textContent=php+'/100';hudEhp.textContent=ehp+'/100';hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';hudPSpecText.textContent=special+'/3';hudESpecText.textContent=eSpec+'/3';hudPSpec.style.width=(special/3*100)+'%';hudESpec.style.width=(eSpec/3*100)+'%';arenaWind.textContent=(wind>=0?'→ ':'← ')+Math.abs(wind).toFixed(1);if(typeof renderItemUI==='function')renderItemUI()}
 function tank(x,y,color,flip){cx.save();cx.translate(x,y);cx.scale(flip?-1:1,1);const recoilT=(performance.now()-recoilStart)/360;if(recoilShooter==='enemy'&&recoilT>=0&&recoilT<1){const kick=Math.sin(recoilT*Math.PI)*10*recoilPower*(1-recoilT*.35);const settle=Math.sin(recoilT*Math.PI*3)*1.7*(1-recoilT);cx.translate(-kick,Math.abs(kick)*.10);cx.rotate(-.018*kick/10+settle*.004)}cx.fillStyle='#20251f';cx.fillRect(-25,5,50,15);cx.fillStyle=color;cx.fillRect(-20,-8,40,19);cx.fillRect(-6,-16,21,10);cx.fillStyle='#252a24';cx.fillRect(10,-13,36,6);cx.restore()}
 function skinTank(x,y,img,flip,allowRecoil=false,role='auto'){
@@ -982,7 +1000,7 @@ function gainSpecialTurn(side){
   if(now>=3&&(side==='player'||multiplayer))showToast((multiplayer?(side==='player'?'Jogador 1':'Jogador 2')+' · ':'')+'ESPECIAL PRONTO!',1900);
 }
 // fim de turno de "side": +1 de especial para ele e passa 1 turno dos efeitos de item do OUTRO lado
-function turnEnded(side){frozen[side]=0;bleedTick(side);gainSpecialTurn(side);tickItemFx(side==='player'?'enemy':'player')}
+function turnEnded(side){fogTurnEnd(side);frozen[side]=0;bleedTick(side);gainSpecialTurn(side);tickItemFx(side==='player'?'enemy':'player')}
 function awardSpecial(side,eventId){if(lastSpecialAward[side]===eventId)return;lastSpecialAward[side]=eventId;if(side==='player')special=Math.min(3,Number(special||0)+1);else if(multiplayer)enemySpecial=Math.min(3,Number(enemySpecial||0)+1);else aiSpecial=Math.min(3,Number(aiSpecial||0)+1);update();}
 function addHitFx(x,y,dmg,heavy,k,mult){const now=performance.now();damageFx.push({x,y:y-(132*CHAR_SCALE+26),dmg,heavy:!!heavy,mult:mult||1,start:now});hitFx.push({x,y:y-25*CHAR_SCALE,start:now,k:k||1});}
 // ===== Special-attack impact effects (overlay canvas above the characters) =====
@@ -999,7 +1017,7 @@ function ensureFxCanvas(){
   aimCx=aimCv.getContext('2d');
 }
 function addSpecialImpactFx(x,y,hero,side,dir,blocked,skipBoom){
-  if(hero==='Vespera'){const now=performance.now();specialFx.push({x,y,start:now,dur:1050,k:1,poison:true,parts:[]});hitReact=blocked?null:{side,start:now,fire:false,dir};shakeDur=220;shakeAmp=4;shakeUntil=now+shakeDur;return}
+  if(hero==='Vespera'){const now=performance.now();shakeDur=150;shakeAmp=3;shakeUntil=now+shakeDur;return}   // V57: a animação do impacto agora é a da própria névoa (drawFogLayer)
   if(hero==='Dolmen'){if(!skipBoom)addQuakeFx(x,0,true);if(!blocked)hitReact={side,start:performance.now(),fire:true,dir};return}   // V26: terremoto do Dolmen
   if(hero==='Kaelen'){if(!skipBoom)addBigExplosion(x,y,dir);if(!blocked)hitReact={side,start:performance.now(),fire:true,dir};return}   // V24: o especial do Kaelen agora é a GRANDE EXPLOSÃO
   const now=performance.now(),fire=hero==='Kaelen',parts=[],R=Math.random,S=CHAR_SCALE*(fire?KAELEN_FX:1);
@@ -1015,13 +1033,16 @@ function addSpecialImpactFx(x,y,hero,side,dir,blocked,skipBoom){
 }
 // ===== V26: DOLMEN — constantes do especial TERREMOTO e do ataque comum =====
 const DOLMEN_SPECIAL_AREA=115;   // V37: antes 100 (área de DANO do terremoto, +15%)                       // área (px do jogo) em que o terremoto causa dano cheio, a partir do ponto de impacto
-const DOLMEN_QUAKE={n:3,gap:48,r:40};   // V40: r 38 -> 43 (+13%). Antes da V37: gap 46 / r 32   // V37: antes gap 46 / r 32 (raio de DESTRUIÇÃO de cada cratera +19%; largura total do buraco ~+15%)                // o terremoto abre 3 crateras em fila: espaçamento entre elas e raio de cada uma
+const DOLMEN_QUAKE={n:3,gap:48,r:40,center:1.10,outer:.90,onTarget:.70};   // V57: cratera do MEIO +10% (44), as de fora -10% (36); se o terremoto ACERTA o alvo, todas ficam 30% menores   // V40: r 38 -> 43 (+13%). Antes da V37: gap 46 / r 32   // V37: antes gap 46 / r 32 (raio de DESTRUIÇÃO de cada cratera +19%; largura total do buraco ~+15%)                // o terremoto abre 3 crateras em fila: espaçamento entre elas e raio de cada uma
+const DOLMEN_NORMAL_DMG_MULT=1.15;   // V57: ataque padrão do Dolmen causa +15% de dano
+function baseDmgOf(h,atk){return atk==='special'?(h==='Karai'?KARAI_SPEAR_DMG:SPECIAL_DMG):(h==='Dolmen'?10*DOLMEN_NORMAL_DMG_MULT:10)}
 const DOLMEN_NORMAL_CRATER=27;                       // cratera do ataque comum do Dolmen (a padrão é ~22)
 // V45: yRef (opcional) = altura REAL do impacto quando o tiro acertou a barriga de uma ilha: as crateras vizinhas procuram a borda de baixo mais próxima dessa altura
 function edgeYNear(x,yRef){const xi=Math.max(0,Math.min(GM_W-1,Math.floor(x)));for(let d=0;d<=60;d++){for(const y of [yRef+d,yRef-d]){if(y>=1&&y<GM_H-3&&solidAt(xi,y)&&!solidAt(xi,y+3))return y}}return yRef}
-function dolmenQuakeCraters(x,yRef){
+function dolmenQuakeCraters(x,yRef,onTarget){   // V57: onTarget=true quando o golpe acertou o alvo (direto ou na área): crateras 30% menores
   const offs=[0];for(let k=1;k<=(DOLMEN_QUAKE.n-1)/2;k++){offs.push(-k*DOLMEN_QUAKE.gap,k*DOLMEN_QUAKE.gap)}
-  for(const o of offs){const xx=Math.max(20,Math.min(880,x+o));addCrater(xx,yRef===undefined?ground(xx):(o===0?yRef:edgeYNear(xx,yRef)),1,DOLMEN_QUAKE.r)}
+  const kk=onTarget?DOLMEN_QUAKE.onTarget:1;
+  for(const o of offs){const xx=Math.max(20,Math.min(880,x+o)),rr=Math.round(DOLMEN_QUAKE.r*(o===0?DOLMEN_QUAKE.center:DOLMEN_QUAKE.outer)*kk*10)/10;addCrater(xx,yRef===undefined?ground(xx):(o===0?yRef:edgeYNear(xx,yRef)),1,rr)}
 }
 // ===== V26: efeito do TERREMOTO: anéis de poeira no chão, rachaduras incandescentes, pedras voando, poeira e tremor forte =====
 let quakeFx=[];
@@ -1137,26 +1158,184 @@ function drawBurstFx(){
   }
 }
 
-function addPoisonCloud(x,targetSide){
-  const now=performance.now();poisonClouds.push({x:Math.max(8,Math.min(892,x)),y:ground(Math.max(8,Math.min(892,x)))-18,target:targetSide,start:now,lastTick:now+650,duration:6000,radius:100});
-  showToast('☠ NÉVOA VENENOSA! Evite a área',1800);
+// ===================================================================================================================
+// V57: NÉVOA VERDE DA VÉSPERA
+//  Regra: o especial (projétil novo) deixa uma NÉVOA de raio FOG.r no ponto do impacto (chão OU alvo). O impacto não causa dano e não destrói o cenário.
+//  A névoa dura FOG.turns turnos (o do oponente e o seguinte). No INÍCIO do turno de quem NÃO é a dona e está dentro dela (depois da imagem "seu turno"),
+//  ela causa o dano do especial: ataque da dona e chip no momento do disparo × defesa, chip e escudo do alvo no momento do dano (sem bônus de altura).
+//  Contra a IA a imagem "seu turno" não aparece no turno dela: o dano sai logo antes de a IA jogar.
+//  Visual: duas camadas (atrás e na frente dos personagens), texturas de fumaça geradas por código (ruído fractal), sem arquivos extras.
+// ===================================================================================================================
+const FOG={r:80,turns:2,dyingMs:1100,enterMs:720,ends:0,last:-1};   // r = raio da névoa (px) | turns = duração em turnos | ends/last = contadores internos (1 dano por início de turno)
+let FOGTEX=null;
+function fogTextures(){
+  if(FOGTEX)return FOGTEX;
+  const S=160,puffs=[];
+  for(let k=0;k<4;k++){
+    let sd=(0x9E3779B1*(k+3))>>>0;
+    const rnd=()=>{sd=(sd+0x6D2B79F5)>>>0;let t=sd;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296};
+    const L=[];for(let o=0;o<4;o++){const n=3<<o,a=new Float32Array((n+1)*(n+1));for(let i=0;i<a.length;i++)a[i]=rnd();L.push([n,a])}
+    const sm=t=>t*t*(3-2*t);
+    const vn=(o,x,y)=>{const n=L[o][0],a=L[o][1];x*=n;y*=n;const xi=Math.min(n-1,Math.floor(x)),yi=Math.min(n-1,Math.floor(y)),fx=sm(x-xi),fy=sm(y-yi),i=yi*(n+1)+xi;return(a[i]*(1-fx)+a[i+1]*fx)*(1-fy)+(a[i+n+1]*(1-fx)+a[i+n+2]*fx)*fy};
+    const fbm=(x,y)=>vn(0,x,y)*.5+vn(1,x,y)*.27+vn(2,x,y)*.15+vn(3,x,y)*.08;
+    const cl=v=>v<0?0:(v>.999?.999:v);
+    const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),im=g.createImageData(S,S),d=im.data;
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+      const u=x/(S-1),v=y/(S-1),dx=u-.5,dy=v-.5,r=Math.hypot(dx,dy)*2,w=fbm(u,v),uw=cl(u+(w-.5)*.55),vw=cl(v+(w-.5)*.55),n=fbm(uw,vw);   // n = ruído com distorção (aspecto de fumaça)
+      const rid=1-Math.abs(vn(1,uw,vw)*2-1),fall=Math.max(0,1-r);   // rid = filamentos (cristas do ruído)
+      let a=Math.pow(fall,.65)*(.35+1.15*n)-.2+(rid-.5)*.3*fall;a=Math.max(0,Math.min(1,a*1.9))*.82;
+      const sh=Math.max(0,Math.min(1,.5-dx*.55-dy*.8+(n-.5)*1.3+(rid-.5)*.4));   // luz vinda de cima/esquerda + relevo do ruído
+      let R,G,B;if(sh<.5){const q=sh*2;R=6+30*q;G=62+96*q;B=38+30*q}else{const q=(sh-.5)*2;R=36+156*q;G=158+97*q;B=68+52*q}
+      const i=(y*S+x)*4;d[i]=R;d[i+1]=G;d[i+2]=B;d[i+3]=a*255;
+    }
+    g.putImageData(im,0,0);puffs.push(c);
+  }
+  const rad=(sz,stops)=>{const c=document.createElement('canvas');c.width=c.height=sz;const g=c.getContext('2d'),gr=g.createRadialGradient(sz/2,sz/2,0,sz/2,sz/2,sz/2);for(const [p,col] of stops)gr.addColorStop(p,col);g.fillStyle=gr;g.fillRect(0,0,sz,sz);return c};
+  return FOGTEX={puffs,
+    glow:rad(128,[[0,'rgba(200,255,140,.95)'],[.35,'rgba(90,225,95,.5)'],[1,'rgba(30,150,70,0)']]),
+    spore:rad(32,[[0,'rgba(235,255,190,1)'],[.4,'rgba(140,255,110,.7)'],[1,'rgba(60,200,80,0)']])};
 }
-function drawPoisonClouds(){
-  if(!fxCx)return;const g=fxCx,now=performance.now(),alive=[];
+setTimeout(()=>{try{fogTextures()}catch(_){}},2500);   // gera as texturas com o jogo parado (sem engasgo no primeiro impacto)
+function fogEO(u){u=u<0?0:(u>1?1:u);return 1-Math.pow(1-u,3)}
+function fogBack(u){u=u<0?0:(u>1?1:u);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)}   // easeOutBack (passa um pouco e volta)
+
+function addPoisonCloud(x,ownerSide,ownerHero,iy){
+  const now=performance.now(),R=Math.random,TAU=Math.PI*2,cxp=Math.max(10,Math.min(890,x)),g0=ground(cxp),gy=g0<FALL_Y-4?g0:(iy!==undefined?iy:g0);
+  if(gy>=FALL_Y-4)return;   // sobre o vazio: sem névoa
+  const aS=CHARACTER_STATS[ownerHero]||{attack:5,defense:5},chipA=(itemFx[ownerSide]&&itemFx[ownerSide].atk>0)?ITEM_CFG.atk:1,r=FOG.r;
+  const puffs=[];
+  for(let i=0;i<36;i++){
+    const bx=(((i+R()*.9)/36)*2-1)*r*.78,edge=Math.abs(bx)/(r*.78),by=Math.pow(R(),1.1)*r*.72*(1-Math.pow(edge,1.6)*.7),dist=Math.hypot(bx,by*1.3)/r;
+    puffs.push({bx,by,size:34+R()*24+(1-edge)*30,tex:(R()*4)|0,rot:R()*TAU,rv:(R()-.5)*.45,w1:.35+R()*.5,w2:.3+R()*.5,ph:R()*TAU,ax:3+R()*7,ay:2+R()*5,al:.45+R()*.3,z:((by>30||edge>.72)&&R()<.62)?1:-1,delay:dist*420+R()*120});
+  }
+  const spores=[],bubbles=[],burst=[];
+  for(let i=0;i<22;i++)spores.push({bx:(R()*2-1)*r*.8,ph:R(),T:2.2+R()*2,h:55+R()*45,sz:5+R()*6,wob:R()*TAU,z:R()<.5?1:-1});
+  for(let i=0;i<5;i++)bubbles.push({bx:(R()*2-1)*r*.55,ph:R(),T:3+R()*2,h:38+R()*34,sz:3+R()*3});
+  for(let i=0;i<20;i++)burst.push({a:-Math.PI*(.08+R()*.84),sp:1.8+R()*3.6,sz:5+R()*6,life:600+R()*600});
+  poisonClouds.push({x:cxp,gy,cy:gy-18,r,owner:ownerSide,ownerHero,born:now,turnsLeft:FOG.turns,dying:0,seed:R()*100,
+    atkMult:(1+(aS.attack-5)*.075)*chipA,puffs,spores,bubbles,burst,drops:[],pulseAt:0,pulseTo:null});
+  try{fogTextures()}catch(_){}
+  showToast('\u2620 NÉVOA VERDE! Dura '+FOG.turns+' turnos',1800);
+}
+// Início de um turno (depois da imagem "seu turno"): quem NÃO é a dona e está dentro da névoa leva o dano do especial. Devolve {killed,hit}.
+function fogTurnStart(side){
+  const res={killed:false,hit:false};
+  if(FOG.last===FOG.ends)return res;FOG.last=FOG.ends;   // no máximo 1 vez por início de turno (mesmo se a rotina de turno for repetida)
+  if(gameOver||!poisonClouds.length)return res;
+  const now=performance.now(),R=Math.random,tx=side==='player'?px:ex,ty=ground(tx)-43*CHAR_SCALE;
   for(const c of poisonClouds){
-    const age=now-c.start;if(age>=c.duration)continue;alive.push(c);
-    const u=age/c.duration,pulse=(Math.sin(now/210+c.x)*.5+.5),fade=Math.min(1,(1-u)*2.8),r=c.radius*(.82+.06*pulse);
-    g.save();g.translate(c.x,c.y);g.globalCompositeOperation='source-over';
-    const grad=g.createRadialGradient(0,0,8,0,0,r);grad.addColorStop(0,'rgba(70,220,95,'+(.20*fade)+')');grad.addColorStop(.55,'rgba(35,180,75,'+(.15*fade)+')');grad.addColorStop(1,'rgba(20,110,55,0)');g.fillStyle=grad;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill();
-    g.globalAlpha=.45*fade;g.strokeStyle='#7dff83';g.lineWidth=2;g.setLineDash([7,9]);g.beginPath();g.ellipse(0,18,r*.92,r*.34,0,0,Math.PI*2);g.stroke();g.setLineDash([]);
-    for(let i=0;i<7;i++){const ph=now/530+i*2.399,rr=r*(.18+((i*37)%7)/10),xx=Math.cos(ph)*rr,yy=Math.sin(ph*.8)*r*.25-18*Math.sin(ph*1.7);g.globalAlpha=(.12+.14*pulse)*fade;g.fillStyle=i%2?'#9dff8e':'#3ee66b';g.beginPath();g.arc(xx,yy,8+(i%3)*4,0,Math.PI*2);g.fill()}
-    g.restore();
-    if(!gameOver&&now>=c.lastTick){c.lastTick=now+1000;const tx=c.target==='player'?px:ex,ty=ground(tx)-43*CHAR_SCALE,inside=Math.hypot(tx-c.x,ty-c.y)<=c.radius;
-      if(inside){const d=3;if(c.target==='player')php=Math.max(0,php-d);else ehp=Math.max(0,ehp-d);hpBarUntil[c.target]=now+1800;damageFx.push({x:tx,y:ground(tx)-132*CHAR_SCALE,dmg:d,label:'-'+d,kind:'poison',heavy:false,mult:1,start:now});if((c.target==='player'?php:ehp)<=0){triggerDefeatFx();gameOver=true;stopTurnClock();endTimer=setTimeout(showEndScreen,900)}update()}
+    if(c.dying||c.owner===side)continue;
+    if(Math.hypot(tx-c.x,ty-c.cy)>c.r)continue;
+    const tHero=side==='player'?hero:enemyHero,dS=CHARACTER_STATS[tHero]||{attack:5,defense:5},chipD=itemFx[side].def>0?ITEM_CFG.def:1,blocked=itemFx[side].shield>0;
+    const dmg=blocked?0:Math.max(1,Math.round(SPECIAL_DMG*c.atkMult*(1-(dS.defense-5)*.05)*chipD));
+    c.pulseAt=now;c.pulseTo={x:tx,y:ty};c.drops=[];for(let i=0;i<12;i++)c.drops.push({sx:c.x+(R()*2-1)*c.r*.6,sy:c.gy-10-R()*50,delay:R()*260,sz:6+R()*5});
+    if(blocked){addBlockFx(side,tx)}
+    else{
+      if(side==='player')php=Math.max(0,php-dmg);else ehp=Math.max(0,ehp-dmg);
+      hpBarUntil[side]=now+3000;damageFx.push({x:tx,y:ground(tx)-(132*CHAR_SCALE+26),dmg,label:'-'+dmg,kind:'poison',heavy:false,mult:1,start:now});res.hit=true;
+      if((side==='player'?php:ehp)<=0){res.killed=true;break}
     }
   }
-  poisonClouds=alive;
+  if(!res.killed)for(const c of poisonClouds)if(!c.dying&&c.turnsLeft>0)c.turnsLeft--;   // envelhece 1 turno
+  if(res.killed){triggerDefeatFx();gameOver=true;stopTurnClock();update();endTimer=setTimeout(showEndScreen,1100)}
+  else if(res.hit)update();
+  return res;
 }
+function fogTurnEnd(side){   // fim do turno de alguém: a névoa que já usou os 2 turnos começa a se dissipar
+  FOG.ends++;const now=performance.now();
+  for(const c of poisonClouds)if(!c.dying&&c.turnsLeft<=0)c.dying=now;
+}
+function aiTurnBegin(){   // início do turno da IA (substitui a chamada direta da IA, com 700 ms de espera): aplica a névoa antes de ela jogar
+  if(gameOver)return;
+  const r=fogTurnStart('enemy');
+  if(r.killed)return;
+  if(r.hit)setTimeout(()=>{if(!gameOver)chooseAiShot()},1000);else chooseAiShot();
+}
+function drawFogLayer(g,front){   // front=false: atrás dos personagens (canvas principal) | front=true: na frente deles (canvas de efeitos)
+  if(!g||!poisonClouds.length)return;
+  const now=performance.now(),TAU=Math.PI*2;
+  if(front)poisonClouds=poisonClouds.filter(c=>!(c.dying&&now-c.dying>=FOG.dyingMs));
+  if(!poisonClouds.length)return;
+  const T=fogTextures();
+  for(const c of poisonClouds){
+    const t=now-c.born,gy=c.gy,X=c.x,r=c.r,dy=c.dying?Math.min(1,(now-c.dying)/FOG.dyingMs):0;
+    if(dy>=1)continue;
+    const fade=Math.pow(1-dy,1.3),ent=Math.min(1,t/FOG.enterMs),entA=Math.min(1,t/260),breath=.86+.14*Math.sin(t/430+c.seed),pul=c.pulseAt?Math.max(0,1-(now-c.pulseAt)/900):0;
+    g.save();
+    if(!front){
+      // névoa rasteira no chão + brilho do miolo
+      g.save();g.translate(X,gy-3);g.scale(1,.3);g.globalAlpha=Math.min(1,.42*fade*entA*(1+pul*.6));g.drawImage(T.glow,-r*1.12,-r*1.12,r*2.24,r*2.24);g.restore();
+      g.globalCompositeOperation='lighter';
+      {const gr0=r*.82*(.6+.4*fogBack(ent));g.globalAlpha=Math.min(1,(.2*breath+pul*.32)*fade*entA);g.drawImage(T.glow,X-gr0,gy-26-gr0,gr0*2,gr0*2)}
+      g.globalCompositeOperation='source-over';
+      // cúpula do campo: o círculo real de dano (centro a 18 px do chão), só acima do chão
+      g.save();g.globalAlpha=1;g.beginPath();g.rect(X-r-8,gy-18-r-8,2*r+16,r+8+18);g.clip();
+      {const fa=Math.min(1,t/420)*fade,cy0=gy-18;
+        const gr=g.createRadialGradient(X,cy0,r*.15,X,cy0,r);gr.addColorStop(0,'rgba(120,255,110,0)');gr.addColorStop(.7,'rgba(90,235,100,'+(.09*fa)+')');gr.addColorStop(1,'rgba(150,255,130,'+((.3+pul*.25)*fa)+')');
+        g.fillStyle=gr;g.beginPath();g.arc(X,cy0,r,0,TAU);g.fill();
+        g.lineWidth=3.4;g.strokeStyle='rgba(6,60,26,'+((.32+pul*.2)*fa)+')';g.beginPath();g.arc(X,cy0,r-1,0,TAU);g.stroke();
+        g.setLineDash([10,7]);g.lineDashOffset=-t/70;g.lineWidth=1.8;g.strokeStyle='rgba(190,255,150,'+((.78+pul*.22)*fa)+')';g.beginPath();g.arc(X,cy0,r-1,0,TAU);g.stroke();g.setLineDash([])}
+      g.restore();
+      // anel rúnico no chão (marca o raio real do dano)
+      g.save();g.translate(X,gy);g.scale(1,.24);
+      {const ra=Math.min(1,t/380)*fade;
+        g.globalAlpha=.4*ra;g.strokeStyle='#063c1a';g.lineWidth=9;g.beginPath();g.arc(0,0,r*.975,0,TAU);g.stroke();
+        g.globalAlpha=.85*ra;g.strokeStyle='#b4ff90';g.lineWidth=4.5;g.setLineDash([12,9]);g.lineDashOffset=-t/55;g.beginPath();g.arc(0,0,r*.975,0,TAU);g.stroke();
+        g.setLineDash([]);g.globalAlpha=.28*ra;g.lineWidth=2.4;g.beginPath();g.arc(0,0,r*.9,0,TAU);g.stroke();
+        g.globalAlpha=.55*ra;g.lineWidth=3;g.beginPath();for(let i=0;i<12;i++){const a=i/12*TAU+t/2600;g.moveTo(Math.cos(a)*r*.9,Math.sin(a)*r*.9);g.lineTo(Math.cos(a)*r*.99,Math.sin(a)*r*.99)}g.stroke()}
+      g.restore();
+      // onda de choque da entrada
+      if(t<720){const u=t/720,e=fogEO(u);g.save();g.globalAlpha=1;g.translate(X,gy);g.scale(1,.24);g.strokeStyle='rgba(205,255,160,'+(.9*(1-u))+')';g.lineWidth=9*(1-u)+1.5;g.beginPath();g.arc(0,0,12+r*1.18*e,0,TAU);g.stroke();g.restore()}
+      // clarão do impacto
+      if(t<280){const u=t/280;g.globalCompositeOperation='lighter';g.globalAlpha=.85*(1-u);const q=r*.9*(.5+.5*fogEO(u));g.drawImage(T.glow,X-q,gy-24-q,q*2,q*2);g.globalCompositeOperation='source-over'}
+      // pulso de dano: anel do centro até a borda
+      if(pul>0){const u=1-pul,e=fogEO(u);g.save();g.globalAlpha=1;g.translate(X,gy);g.scale(1,.24);g.strokeStyle='rgba(220,255,140,'+(.85*pul)+')';g.lineWidth=8*pul+1.5;g.beginPath();g.arc(0,0,10+r*e,0,TAU);g.stroke();g.restore()}
+    }
+    // fumaça (cada puff vive em UMA camada: atrás ou na frente dos personagens)
+    for(const p of c.puffs){
+      if((p.z>0)!==front)continue;
+      const lt=t-p.delay;if(lt<=0)continue;
+      const sc=fogBack(Math.min(1,lt/560)),mv=fogEO(Math.min(1,lt/650)),sw=Math.sin(t/1000*p.w1*TAU*.35+p.ph),sw2=Math.cos(t/1000*p.w2*TAU*.3+p.ph*1.7);
+      const tx=X+p.bx+sw*p.ax,ty=gy-6-p.by+sw2*p.ay-dy*(26+p.by*.5),x=X+(tx-X)*mv,y=(gy-14)+(ty-(gy-14))*mv;
+      const sz=p.size*Math.max(.01,sc)*(1+.05*Math.sin(t/700+p.ph))*(1+dy*.5);
+      g.globalAlpha=Math.min(1,p.al*Math.min(1,lt/260)*fade*(front?.48:.95)*(1+pul*.45));
+      g.save();g.translate(x,y);g.rotate(p.rot+p.rv*t/1000);g.drawImage(T.puffs[p.tex],-sz/2,-sz/2,sz,sz);g.restore();
+    }
+    // partículas luminosas
+    g.globalCompositeOperation='lighter';
+    for(const s of c.spores){   // esporos subindo
+      if((s.z>0)!==front)continue;
+      const u=((t/1000/s.T)+s.ph)%1,x=X+s.bx+Math.sin(u*7+s.wob)*7,y=gy-4-u*s.h,z=s.sz;
+      g.globalAlpha=Math.min(1,Math.sin(u*Math.PI)*.85*fade*entA);g.drawImage(T.spore,x-z/2,y-z/2,z,z);
+    }
+    if(front&&t<1300)for(const b of c.burst){   // jorro da entrada
+      if(t>b.life)continue;
+      const u=t/b.life,fr=t/16.667,D=15,k=b.sp*D*(1-Math.exp(-fr/D)),x=X+Math.cos(b.a)*k,y=gy-6+Math.sin(b.a)*k+.5*.075*fr*fr,z=b.sz*(1-.4*u);
+      g.globalAlpha=Math.min(1,(1-u)*.95);g.drawImage(T.spore,x-z/2,y-z/2,z,z);
+    }
+    if(front&&c.pulseAt&&c.pulseTo&&now-c.pulseAt<900)for(const d of c.drops){   // gotas que correm para a vítima no pulso de dano
+      const u=(now-c.pulseAt-d.delay)/560;if(u<=0||u>=1)continue;
+      const e=u*u*(3-2*u),x=d.sx+(c.pulseTo.x-d.sx)*e,y=d.sy+(c.pulseTo.y-d.sy)*e-Math.sin(u*Math.PI)*26;
+      g.globalAlpha=1-u*.5;g.drawImage(T.spore,x-d.sz/2,y-d.sz/2,d.sz,d.sz);
+    }
+    g.globalCompositeOperation='source-over';
+    if(front){   // bolhas que sobem e estouram
+      g.lineWidth=1.4;
+      for(const b of c.bubbles){
+        const u=((t/1000/b.T)+b.ph)%1,x=X+b.bx+Math.sin(u*9+b.ph*6)*4;
+        if(u<.82){const y=gy-8-(u/.82)*b.h,a=Math.min(1,u*6)*.7*fade*entA;g.globalAlpha=a;g.strokeStyle='rgba(215,255,185,1)';g.fillStyle='rgba(120,235,110,.25)';g.beginPath();g.arc(x,y,b.sz,0,TAU);g.fill();g.stroke();g.globalAlpha=a*.9;g.fillStyle='#fff';g.beginPath();g.arc(x-b.sz*.3,y-b.sz*.35,b.sz*.25,0,TAU);g.fill()}
+        else{const k=(u-.82)/.18,y=gy-8-b.h;g.globalAlpha=(1-k)*.7*fade*entA;g.strokeStyle='rgba(215,255,185,1)';g.beginPath();g.arc(x,y,b.sz*(1+k*1.8),0,TAU);g.stroke()}
+      }
+      if(!c.dying){   // selo com os turnos que faltam
+        const n=Math.min(FOG.turns,c.turnsLeft+1),bx=X,by=gy-r*.98,k=fogBack(Math.min(1,t/500));
+        g.globalAlpha=.92*entA;g.fillStyle='rgba(8,48,24,.88)';g.strokeStyle='#9dff7a';g.lineWidth=1.6;g.beginPath();g.arc(bx,by,9*k,0,TAU);g.fill();g.stroke();
+        g.fillStyle='#eaffc8';g.font='900 11px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(String(n),bx,by+.5);
+      }
+    }
+    g.restore();
+  }
+}
+function drawPoisonClouds(){drawFogLayer(fxCx,true)}   // camada da FRENTE (a de trás é desenhada em draw0, antes dos personagens)
 
 function drawSpecialFx(){
   if(!fxCx)return;
@@ -1248,7 +1427,7 @@ function drawHitFx(){
     const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:44):40))*aimK*pop,x=Math.max(36,Math.min(864,f.x)),y=f.y-rise*34*aimK,txt=f.label||('-'+f.dmg);
     G.save();G.globalAlpha=a;G.translate(x,y);G.font='900 '+size+'px Arial';G.textAlign='center';G.textBaseline='middle';G.lineJoin='round';
     G.lineWidth=Math.max(6,size*.22);G.strokeStyle='#2a0a06';G.strokeText(txt,0,0);
-    const gr=G.createLinearGradient(0,-size/2,0,size/2);if(f.kind==='heal'){gr.addColorStop(0,'#eaffd0');gr.addColorStop(.5,'#7ff08a');gr.addColorStop(1,'#18b04a')}else if(f.kind==='bleed'){gr.addColorStop(0,'#ffd0d0');gr.addColorStop(.5,'#ff5a5a');gr.addColorStop(1,'#a80f1f')}else if(f.kind==='block'){gr.addColorStop(0,'#e6fbff');gr.addColorStop(.5,'#7fe3ff');gr.addColorStop(1,'#2a8fd6')}else{gr.addColorStop(0,'#fff3a0');gr.addColorStop(.5,'#ffc83a');gr.addColorStop(1,'#ff6a1a')}
+    const gr=G.createLinearGradient(0,-size/2,0,size/2);if(f.kind==='heal'){gr.addColorStop(0,'#eaffd0');gr.addColorStop(.5,'#7ff08a');gr.addColorStop(1,'#18b04a')}else if(f.kind==='bleed'){gr.addColorStop(0,'#ffd0d0');gr.addColorStop(.5,'#ff5a5a');gr.addColorStop(1,'#a80f1f')}else if(f.kind==='poison'){gr.addColorStop(0,'#eaffb8');gr.addColorStop(.5,'#8cf04a');gr.addColorStop(1,'#1e9a2c')}else if(f.kind==='block'){gr.addColorStop(0,'#e6fbff');gr.addColorStop(.5,'#7fe3ff');gr.addColorStop(1,'#2a8fd6')}else{gr.addColorStop(0,'#fff3a0');gr.addColorStop(.5,'#ffc83a');gr.addColorStop(1,'#ff6a1a')}
     G.fillStyle=gr;G.fillText(txt,0,0);
       if(f.mult>=1.05){const lt='ALTURA \u00d7'+f.mult.toFixed(2),ls=Math.round(15*aimK);G.font='800 '+ls+'px Arial';G.lineWidth=Math.max(3,ls*.25);G.strokeStyle='#07101f';G.strokeText(lt,0,-size*.72);G.fillStyle='#a5f3fc';G.fillText(lt,0,-size*.72)}
       G.restore();return true});
@@ -1324,6 +1503,7 @@ function aiPickMove(){
 }
 
 function chooseAiShot(){
+  if(gameOver)return;   // V56: a IA não age (nem se cura) depois do fim da partida
   aiUseItems();   // V24: a IA também usa seus itens
   // AI repositions first (same stride / pit rule as the players), then calculates the shot.
   const pick=aiPickMove(),steps=pick.steps,target=pick.target;
@@ -1375,6 +1555,57 @@ function terrainImpactOnSegment(x0,y0,x1,y1){
   }
   return null;
 }
+// ===================================================================================================================
+// V60: PERSONAGENS EM CANVAS PRÓPRIO + FOLHAS DE ANIMAÇÃO (parado / preparando o ataque / disparando)
+//  - Cada herói é desenhado num <canvas> dele (heroCvP / heroCvE) na RESOLUÇÃO DO APARELHO. Antes, a Véspera e todo herói andando eram
+//    desenhados no canvas principal (900x470, esticado ~2,7x num celular 3x) e ficavam mais borrados que os parados.
+//  - Esses canvases são elementos normais da página: o piscar/tremer ao levar dano (applyReact), o congelamento (.frozen) e a queda no buraco
+//    (applyFall) voltam a funcionar também na Véspera (o elemento dela ficava oculto e nenhum desses efeitos aparecia).
+//  - kaelen/lyra/dolmen/karai _anim.png: grade 3x3 (linhas: parado, mirando, disparando; 3 quadros cada). Os quadros foram registrados ao sprite
+//    de arena original (ANIM_DESC): a caixa de acerto e o ponto de saída do tiro continuam valendo. Entre quadros e entre estados os desenhos se
+//    misturam (fusão com alfa pré-multiplicado), sem "pulo". A Véspera mantém a folha própria (vespera_anim.png, 6x3).
+// ===================================================================================================================
+const HERO_CV={p:document.getElementById('heroCvP'),e:document.getElementById('heroCvE')};
+const ANIM_DESC={"kaelen": {"cols": 3, "rows": 3, "cw": 335, "ch": 246, "a": 1.20483, "ox": -33.243, "oy": -5.424, "W": 332, "H": 288}, "lyra": {"cols": 3, "rows": 3, "cw": 336, "ch": 246, "a": 1.19851, "ox": -74.427, "oy": -17.0, "W": 325, "H": 269}, "dolmen": {"cols": 3, "rows": 3, "cw": 365, "ch": 266, "a": 1.24188, "ox": -28.348, "oy": -32.0, "W": 389, "H": 258}, "karai": {"cols": 3, "rows": 3, "cw": 308, "ch": 242, "a": 1.8346, "ox": 12.155, "oy": -29.706, "W": 560, "H": 398}};
+const animImg={};for(const k of Object.keys(ANIM_DESC)){const im=new Image();im.src='imagens/'+k+'_anim.png';animImg[k]=im}
+// pré-decodifica as folhas grandes durante o carregamento (senão a 1ª vez que cada uma é desenhada decodifica na hora e causa um engasgo no meio da partida).
+// Atenção: aqui só se pode citar o que já existe neste ponto do script; as folhas de andar (const mais adiante) entram depois, em setTimeout.
+const warmImgs=(list)=>{for(const im of list)try{if(im&&im.decode)im.decode().catch(()=>{})}catch(_){}};
+warmImgs(Object.values(animImg).concat([vesperaAnim]));
+setTimeout(()=>warmImgs([karaiWalk,lyraWalk,walkSheet,dolmenWalk]),1800);
+const HA={p:{name:'',k:'',ak:'',aks:0,last:null,prev:null,t0:0,dur:150},e:{name:'',k:'',ak:'',aks:0,last:null,prev:null,t0:0,dur:150}};
+const GEO1={fx0:0,fy0:0,fw:1,fh:1};
+function walkGeo(name){const pd=(typeof WALKPAD!=='undefined')?WALKPAD[name]:null;return pd?{fx0:-pd.l,fy0:-pd.t,fw:1+pd.l+pd.r,fh:1+pd.t+pd.b}:GEO1}
+function actGeo(name){const d=ANIM_DESC[name.toLowerCase()];return{fx0:d.ox/d.W,fy0:d.oy/d.H,fw:d.cw*d.a/d.W,fh:d.ch*d.a/d.H}}
+const _heroBox={};
+function heroBox(name){   // caixa do canvas do herói, em frações do retângulo do sprite: reúne o sprite, a folha de andar e a folha de animação
+  if(_heroBox[name])return _heroBox[name];
+  const g=[GEO1,walkGeo(name)];if(ANIM_DESC[name.toLowerCase()])g.push(actGeo(name));
+  let x0=0,y0=0,x1=1,y1=1;for(const q of g){x0=Math.min(x0,q.fx0);y0=Math.min(y0,q.fy0);x1=Math.max(x1,q.fx0+q.fw);y1=Math.max(y1,q.fy0+q.fh)}
+  return _heroBox[name]={x0,y0,x1,y1};
+}
+function layerOf(img,cols,rows,fi,ri,geo,w){const cw=img.naturalWidth/cols,ch=img.naturalHeight/rows;return{img,sx:fi*cw,sy:ri*ch,sw:cw,sh:ch,fx0:geo.fx0,fy0:geo.fy0,fw:geo.fw,fh:geo.fh,w:w===undefined?1:w}}
+function heroBlend(tkey,name,key,cur,now){   // troca de estado (parado/mira/tiro/andar): fusão rápida do último desenho para o novo
+  const A=HA[tkey];
+  if(A.name!==name){A.name=name;A.k=key;A.last=null;A.prev=null}
+  else if(A.k!==key){A.prev=A.last;A.t0=now;A.dur=(key==='fire')?70:(A.k==='fire'?260:150);A.k=key}
+  let out=cur;
+  if(A.prev){const s=(now-A.t0)/A.dur;if(s>=1)A.prev=null;else{const e=s*s*(3-2*s);out=[];for(const l of A.prev)out.push(Object.assign({},l,{w:l.w*(1-e)}));for(const l of cur)out.push(Object.assign({},l,{w:l.w*e}))}}
+  A.last=out;return out;
+}
+function paintHero(cvEl,box,layers,glowPx){   // soma ponderada (alfa pré-multiplicado): 'lighter' com pesos que somam 1 = interpolação correta
+  const g=cvEl.getContext('2d'),W=cvEl.width,Hh=cvEl.height,bwF=box.x1-box.x0,bhF=box.y1-box.y0;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,Hh);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  let first=true;
+  for(const L of layers){
+    if(L.w<.004)continue;
+    g.globalAlpha=L.w>1?1:L.w;g.globalCompositeOperation=first?'source-over':'lighter';
+    if(glowPx&&first){g.shadowColor='#59ff79';g.shadowBlur=glowPx}else{g.shadowBlur=0;g.shadowColor='rgba(0,0,0,0)'}
+    g.drawImage(L.img,L.sx,L.sy,L.sw,L.sh,(L.fx0-box.x0)/bwF*W,(L.fy0-box.y0)/bhF*Hh,L.fw/bwF*W,L.fh/bhF*Hh);
+    first=false;
+  }
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';g.shadowBlur=0;
+}
 function syncDomCharacters(){
  const rect=cv.getBoundingClientRect(),sx=rect.width/900,sy=rect.height/470,S=CHAR_SCALE,now=performance.now();
  const setSrc=(el,file)=>{if(!el.src.endsWith(file))el.src=file};
@@ -1383,49 +1614,74 @@ function syncDomCharacters(){
     const sp=sprOf(name),slope=slopeFor(tkey,x,sp.w*S);const xs=name==='Karai'?karaiWalk:(name==='Lyra'?lyraWalk:null),xsOk=!!(moving&&xs&&xs.complete&&xs.naturalWidth>0);   // V42: Karaí/Lyra com folha de andar
     if(!walkingKaelen&&!walkingKarai&&!xsOk)gaitFrame(tkey,x,false,name);
     const isFrozen=!!frozen[tkey==='p'?'player':'enemy'];
-    el.className='domSprite '+name.toLowerCase()+(moving?' walking':'')+(isFrozen?' frozen':'');
+    const hv=HERO_CV[tkey],cn='domSprite '+name.toLowerCase()+(moving?' walking':'')+(isFrozen?' frozen':'');
+    el.className=cn;hv.className=cn;
     const w=sp.w*S*sx,h=sp.h*S*sy,yb=y+sp.pb*S;
-    el.style.width=w+'px';el.style.height=h+'px';el.style.left=(cv.offsetLeft+x*sx-w/2)+'px';el.style.top=(cv.offsetTop+(yb-CAM.y)*sy-h)+'px';   // V29: -CAM.y = câmera
     const sheet=name==='Dolmen'?dolmenWalk:walkSheet,sheetOk=sheet.complete&&sheet.naturalWidth>0;
+    const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
+    let P=null;   // P = o que desenhar neste quadro: {key, layers, glow, bob, tilt}
     if(name==='Vespera' && vesperaAnim.complete && vesperaAnim.naturalWidth>0){
-      // V54.1: personagens sao DOM sprites, nao skinTank(). Renderizar aqui.
-      const sheet=vesperaAnim,fw=sheet.naturalWidth/6,fh=sheet.naturalHeight/3;
       const firing=(shot && shot.hero==='Vespera' && shot.player===(tkey==='p'));
-      const recoil=(recoilShooter===(tkey==='p'?'player':'enemy') && now-recoilStart<650 && now>=recoilStart);
+      const recoil=(recoilShooter===side && now-recoilStart<650 && now>=recoilStart);
       const specialFiring=(firing&&shot.attack==='special')||(!firing&&recoil&&recoilAttack==='special');
-      const aiming=!moving && !firing && !recoil && turn===(tkey==='p'?'player':'enemy') && (aimPanel||charging);
+      const aiming=!moving && !firing && !recoil && turn===side && (aimPanel||charging);
       const row=moving?1:(firing||recoil||aiming?2:0);
       let frame=0;
       if(moving){gaitFrame(tkey,x,true,name);frame=Math.floor(Math.max(0,now-moveStartTime)/86.7)%6;}
       else if(firing||recoil){const f=Math.min(5,Math.floor(Math.max(0,now-recoilStart)/(specialFiring?82:105)));frame=specialFiring?[0,1,3,5,4,2][f]:f;}
       else if(aiming){frame=2+Math.floor(now/340)%2;}
       else frame=Math.floor(now/270)%6;
-      el.style.visibility='hidden';
-      cx.save();cx.translate(x,yb);cx.rotate(slope*Math.PI/180);cx.scale(face?-1:1,1);
-      if(specialFiring){cx.shadowColor='#59ff79';cx.shadowBlur=18*S;}cx.drawImage(sheet,frame*fw,row*fh,fw,fh,-sp.w*S/2,-sp.h*S,sp.w*S,sp.h*S);
-      cx.restore();
+      P={key:'v'+row,layers:[layerOf(vesperaAnim,6,3,frame,row,GEO1)],glow:specialFiring,bob:0,tilt:0};
     }else if(xsOk){
-      // V42: imagens/karai_walk.png e imagens/lyra_walk.png: 8 quadros em loop enquanto anda (a fase vem da distância andada, como no Kaelen e no Dolmen).
-      el.style.visibility='hidden';
-      const NF=(name==='Karai'&&xs.naturalWidth/xs.naturalHeight>16)?16:8,frame=(NF===16?(Math.floor(GPH*16)%16,gaitFrame(tkey,x,true,name),Math.floor(GPH*16)%16):gaitFrame(tkey,x,true,name)),fw=xs.naturalWidth/NF,fh=xs.naturalHeight,pd=WALKPAD[name],wE=sp.w*S,hE=sp.h*S;
+      // V42: imagens/karai_walk.png e imagens/lyra_walk.png: quadros em loop enquanto anda (a fase vem da distância andada, como no Kaelen e no Dolmen).
+      const NF=(name==='Karai'&&xs.naturalWidth/xs.naturalHeight>16)?16:8,frame=(NF===16?(Math.floor(GPH*16)%16,gaitFrame(tkey,x,true,name),Math.floor(GPH*16)%16):gaitFrame(tkey,x,true,name));
       let bob=0,tilt=0;
-      if(name==='Lyra'){   // a Lyra continua deslizando: sobe, inclina para a frente e deixa o rastro de cristais (por cima das hélices/vela do quadro)
+      if(name==='Lyra'){   // a Lyra continua deslizando: sobe, inclina para a frente e deixa o rastro de cristais
         const pr=Math.max(0,Math.min(1,(now-moveStartTime)/Math.max(1,dur))),env=Math.sin(pr*Math.PI);
         bob=-env*(6*S+(Math.sin(now/190)+1)*1.3*S);tilt=mdir*env*5+Math.sin(now/230)*.7*env;
         emitLyraTrail(tkey,x,y,mdir,now);sfxGlide(tkey,x,now);
       }
-      cx.save();cx.translate(x,yb+bob/sy-hE/2);cx.rotate((slope+tilt)*Math.PI/180);cx.scale(face?-1:1,1);
-      cx.drawImage(xs,frame*fw,0,fw,fh,-wE/2-pd.l*wE,-hE/2-pd.t*hE,wE*(1+pd.l+pd.r),hE*(1+pd.t+pd.b));
-      cx.restore();
+      P={key:'walk',layers:[layerOf(xs,NF,1,frame,0,walkGeo(name))],glow:false,bob,tilt};
     }else if(walkingKaelen&&sheetOk){
-      // imagens/kaelen_walk.png: 8 quadros (tanque: pulso do motor, balanço, cubos/engrenagem girando, chama), em loop enquanto anda.
-      el.style.visibility='hidden';
-      const frame=gaitFrame(tkey,x,true,name),fw=sheet.naturalWidth/8,fh=sheet.naturalHeight;
-      cx.save();cx.translate(x,yb);cx.rotate(slope*Math.PI/180);cx.scale(face?-1:1,1);
-      cx.drawImage(sheet,frame*fw,0,fw,fh,-sp.w*S/2,-sp.h*S,sp.w*S,sp.h*S);
-      cx.restore();
+      // imagens/kaelen_walk.png (8 quadros: pulso do motor, balanço, engrenagem girando, chama) e dolmen_walk.png, em loop enquanto anda.
+      const frame=gaitFrame(tkey,x,true,name);
+      P={key:'walk',layers:[layerOf(sheet,8,1,frame,0,GEO1)],glow:false,bob:0,tilt:0};
       if(name==='Dolmen')emitDolmenSmoke(tkey,x,y,face,now);else emitKaelenFx(tkey,x,y,face,now);
-    }else{
+    }else if(!moving){
+      // V60: folha de animação (parado / mirando / disparando) do Kaelen, Lyra, Dolmen e Karaí
+      const aS=animImg[name.toLowerCase()];
+      if(aS&&aS.complete&&aS.naturalWidth>0){
+        const firing=(shot && shot.hero===name && shot.player===(tkey==='p'));
+        const recoil=(recoilShooter===side && now-recoilStart<650 && now>=recoilStart);
+        const aiming=!firing && !recoil && turn===side && (aimPanel||charging);
+        const key=(firing||recoil)?'fire':(aiming?'aim':'idle');
+        if(A.ak!==key){A.ak=key;A.aks=now}
+        let u;   // posição contínua na linha (0..2): o quadro inteiro e a fração de fusão com o próximo
+        if(key==='fire'){const t=Math.max(0,now-recoilStart);u=t<90?0:(t<140?(t-90)/50:(t<400?1:(t<480?1+(t-400)/80:2)))}   // clarão -> recuo/fumaça -> assenta (trocas curtas: quadros de pose muito diferente não podem virar "dupla exposição")
+        else if(key==='aim'){const t=now-A.aks;u=t<420?2*t/420:1.75+.25*Math.sin((t-420)/230)}                                     // sobe a tensão e fica pulsando
+        else u=isFrozen?0:1-Math.cos(((now/1700)%1)*Math.PI*2);                                                                      // respiração: 0 -> 2 -> 0 a cada 1,7 s
+        const r=key==='idle'?0:(key==='aim'?1:2),i0=Math.max(0,Math.min(2,Math.floor(u))),i1=Math.min(2,i0+1),fr=Math.max(0,Math.min(1,u-i0)),geo=actGeo(name);
+        const layers=[layerOf(aS,3,3,i0,r,geo,1-fr)];if(fr>.01&&i1!==i0)layers.push(layerOf(aS,3,3,i1,r,geo,fr));
+        P={key,layers,glow:false,bob:(name==='Lyra'&&!isFrozen)?Math.sin(now/420)*1.5*S:0,tilt:0};   // a Lyra paira (metade do balanço antigo: a folha já tem o dela)
+      }
+    }
+    if(P){
+      const layers=heroBlend(tkey,name,P.key,P.layers,now),box=heroBox(name),dp=Math.min(window.devicePixelRatio||1,3);
+      const bw=(box.x1-box.x0)*w,bh=(box.y1-box.y0)*h;
+      hv.style.width=bw+'px';hv.style.height=bh+'px';
+      hv.style.left=(cv.offsetLeft+x*sx-w/2+box.x0*w)+'px';hv.style.top=(cv.offsetTop+(yb-CAM.y)*sy-h+box.y0*h)+'px';   // V29: -CAM.y = câmera
+      hv.style.transformOrigin=((.5-box.x0)*w)+'px '+((1-box.y0)*h)+'px';   // gira e espelha em torno do centro/pé do sprite, não do canvas (que tem margem)
+      const pw=Math.max(16,Math.round(bw*dp)),ph=Math.max(16,Math.round(bh*dp));
+      if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
+      paintHero(hv,box,layers,P.glow?18*S*sx*dp:0);
+      hv.style.transform='translateY('+P.bob.toFixed(2)+'px) rotate('+(P.tilt+slope).toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
+      hv.style.visibility='visible';el.style.visibility='hidden';
+      return;
+    }
+    // caminho de segurança: a folha ainda não carregou -> sprite normal (como era antes da V60)
+    hv.style.visibility='hidden';
+    el.style.width=w+'px';el.style.height=h+'px';el.style.left=(cv.offsetLeft+x*sx-w/2)+'px';el.style.top=(cv.offsetTop+(yb-CAM.y)*sy-h)+'px';
+    {
       el.style.visibility='visible';
       setSrc(el,idleOf(name));
       el.style.objectFit='contain';el.style.objectPosition='50% 50%';
@@ -1459,6 +1715,7 @@ function syncDomCharacters(){
  set(domPlayer,vP,ground(vP)+5*S,hero,facing*sprOf(hero).art<0,now<moveFxUntil,moveStart,520,facing,'p');
  set(domEnemy,vE,ground(vE)+5*S,enemyHero,enemyFacing*sprOf(enemyHero).art<0,enemyMoving,enemyStart,aiMoving?Math.max(1,aiMovingUntil-aiMoveStart):520,enemyFacing,'e');
  applyReact(domPlayer,'player');applyReact(domEnemy,'enemy');applyFall(domPlayer,'player',sy);applyFall(domEnemy,'enemy',sy);
+ applyReact(HERO_CV.p,'player');applyReact(HERO_CV.e,'enemy');applyFall(HERO_CV.p,'player',sy);applyFall(HERO_CV.e,'enemy',sy);   // V60: os heróis agora são desenhados nestes canvases
  const chargingEnemy=multiplayer&&turn==='enemy';
  if(aimPanel&&canAct()){
    const bx=visPos[uiSide()],by=Math.min(ground(bx)+8+36*Math.max(1,aimK||1),440);   // V36: a barra fica abaixo da alça de potência
@@ -1587,12 +1844,11 @@ function drawSky(g){
   if(vh>0)g.drawImage(skyImg,0,(topW+extU)*sy,W,vh*sy,0,topW,900,vh);
 }
 function draw(){try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}}
-function draw0(){{const tn=performance.now();perfTick(tn);killVisTick(tn)}syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();cx.clearRect(0,0,900,470);camBegin(cx);drawSky(cx);drawPlatforms(true);drawTerrainLayer();drawPlatforms(false);drawAimGuide();syncDomCharacters();drawHpBars();if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}drawBombs();camEnd(cx);ensureFxCanvas();if(fxCx){fxCx.clearRect(0,0,900,470);camBegin(fxCx)}drawSpecialFx();drawPoisonClouds();drawDebrisFx();drawLyraTrail();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawBleedFx();drawRockFx();try{drawNfx()}catch(e){logErr('nfx',e)}drawAimOverlay();drawEmoFx();drawHitFx();camEnd(fxCx);if(aimCx){aimCx.clearRect(0,0,900,470);camBegin(aimCx);drawAimHandles();camEnd(aimCx)}applyShake();requestAnimationFrame(draw)}
+function draw0(){{const tn=performance.now();perfTick(tn);killVisTick(tn)}syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();cx.clearRect(0,0,900,470);camBegin(cx);drawSky(cx);drawPlatforms(true);drawTerrainLayer();drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}drawBombs();camEnd(cx);ensureFxCanvas();if(fxCx){fxCx.clearRect(0,0,900,470);camBegin(fxCx)}drawSpecialFx();drawPoisonClouds();drawDebrisFx();drawLyraTrail();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawBleedFx();drawRockFx();try{drawNfx()}catch(e){logErr('nfx',e)}drawAimOverlay();drawEmoFx();drawHitFx();camEnd(fxCx);if(aimCx){aimCx.clearRect(0,0,900,470);camBegin(aimCx);drawAimHandles();camEnd(aimCx)}applyShake();requestAnimationFrame(draw)}
 // ===== Walking: wider stride, max steps per turn, and the pit rule =====
 const CHAR_K=CHAR_SCALE/0.8;   // fator em relação ao tamanho da V16: a passada e a altura máxima de subida acompanham o tamanho do personagem
-const STEP_PX_DOLMEN=10*CHAR_K;   // V26: o Dolmen é LENTO: cada passo dele anda ~70% de um passo do Kaelen (14). Aumente para ele andar mais
-const STEP_PX=14*CHAR_K,STEP_PX_LYRA=17.5*CHAR_K,MAX_STEPS=10,STEP_PX_KARAI=15*CHAR_K;   // V38: o Karaí é ágil: passo um pouco maior que o do Kaelen   // V18: 10 passos por turno   // passada (px) por passo; a Lyra tem sprite ~16% maior, então a passada dela é proporcional
-function stepPx(side){const h=(side==='player'?hero:enemyHero);return h==='Lyra'?STEP_PX_LYRA:(h==='Dolmen'?STEP_PX_DOLMEN:(h==='Karai'?STEP_PX_KARAI:(h==='Vespera'?12:STEP_PX)))}
+const STEP_PX_DOLMEN=heroStepPx('Dolmen'),STEP_PX=heroStepPx('Kaelen'),STEP_PX_LYRA=heroStepPx('Lyra'),STEP_PX_KARAI=heroStepPx('Karai'),STEP_PX_VESPERA=heroStepPx('Vespera'),MAX_STEPS=10;   // V57: passos vêm da tabela HERO_STEP_BASE (início do script). 10 passos por turno
+function stepPx(side){return heroStepPx(side==='player'?hero:enemyHero)}
 const CLIMB_MAX=30*CHAR_K,CLIMB_LOOK=Math.round(16*CHAR_K);   // altura máxima de subida e alcance da "olhada à frente" acompanham o tamanho do personagem        // a wall taller than CLIMB_MAX within CLIMB_LOOK px ahead cannot be climbed
 let walkVis={player:null,enemy:null},toastTimer=0;const WALL_MSG='Preso! Destrua a borda do buraco para abrir uma rampa';
 function showToast(msg,ms){arenaToast.textContent=msg;arenaToast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>arenaToast.classList.remove('show'),ms||2400)}
@@ -1886,15 +2142,15 @@ function heightMult(h){return Math.min(HEIGHT_DMG.max,1+HEIGHT_DMG.per100*Math.m
 // --- Projectile sprites (optional images; falls back to the old glowing ball if a file is missing) ---
 const SPECIAL_MISSILE_SCALE=3;
 const SPECIAL_MISSILE_VIS=0.7;   // V27: tamanho do DESENHO do míssil grande do Kaelen (0.7 = 30% menor). Não muda o raio de colisão. Voltar ao antigo: 1
-const DOLMEN_SPECIAL_VIS=1.3;    // V27: tamanho do DESENHO da pedra do especial do Dolmen (1.3 = 30% maior). Não muda o raio de colisão. Voltar ao antigo: 1   // size of Kaelen's special missile relative to the normal missile (change here)
-const PROJ_IMG={missil:new Image(),missilGrande:new Image(),lanca:new Image(),pedra:new Image(),dPedra:new Image(),dEsp:new Image(),kLanca:new Image(),kEsp:new Image(),vFerr:new Image()};
-PROJ_IMG.vFerr.src='imagens/proj_vespera_ferrao.png';
+const DOLMEN_SPECIAL_VIS=1.625;   // V57: 1,3 -> 1,625 (+25% no desenho)     // V27: tamanho do DESENHO da pedra do especial do Dolmen (1.3 = 30% maior). Não muda o raio de colisão. Voltar ao antigo: 1   // size of Kaelen's special missile relative to the normal missile (change here)
+const PROJ_IMG={missil:new Image(),missilGrande:new Image(),lanca:new Image(),pedra:new Image(),dPedra:new Image(),dEsp:new Image(),kLanca:new Image(),kEsp:new Image(),vFerr:new Image(),vEsp:new Image()};
+PROJ_IMG.vFerr.src='imagens/proj_vespera_ferrao.png';PROJ_IMG.vEsp.src='imagens/proj_vespera_especial.png';
 PROJ_IMG.kLanca.src='imagens/proj_karai_lanca.png';PROJ_IMG.kEsp.src='imagens/proj_karai_especial.png';
 PROJ_IMG.missil.src='imagens/proj_missil.png';PROJ_IMG.missilGrande.src='imagens/proj_missil_grande.png';PROJ_IMG.lanca.src='imagens/proj_lanca_gelo.png';PROJ_IMG.pedra.src='imagens/proj_pedra_gelo.png';PROJ_IMG.dPedra.src='imagens/proj_dolmen_pedra.png';PROJ_IMG.dEsp.src='imagens/proj_dolmen_especial.png';
 function projectileSpec(p){
   const special=p.attack==='special';
   if(p.hero==='Dolmen')return special?{img:PROJ_IMG.dEsp,w:92*CHAR_SCALE*DOLMEN_SPECIAL_VIS,anchor:.82,radius:12*CHAR_SCALE,spin:false}:{img:PROJ_IMG.dPedra,w:58*CHAR_SCALE,anchor:.62,radius:6*CHAR_SCALE,spin:false};   // V26: pedra de morteiro / pedra-meteoro
-  if(p.hero==='Vespera')return special?{img:PROJ_IMG.vFerr,w:70*CHAR_SCALE,anchor:.8,radius:8*CHAR_SCALE,spin:false}:{img:PROJ_IMG.vFerr,w:72*CHAR_SCALE,anchor:.8,radius:5*CHAR_SCALE,spin:false};
+  if(p.hero==='Vespera')return special?{img:PROJ_IMG.vEsp,w:96*CHAR_SCALE,anchor:.92,radius:8*CHAR_SCALE,spin:false}:{img:PROJ_IMG.vFerr,w:72*CHAR_SCALE,anchor:.8,radius:5*CHAR_SCALE,spin:false};
   if(p.hero==='Karai')return special?{img:PROJ_IMG.kEsp,w:88*CHAR_SCALE,anchor:.92,radius:5*CHAR_SCALE,spin:false}:{img:PROJ_IMG.kLanca,w:84*CHAR_SCALE,anchor:.92,radius:4*CHAR_SCALE,spin:false};   // V38: lança do Karaí (a ponta fica no ponto de impacto)
   if(p.hero==='Kaelen')return special?{img:PROJ_IMG.missilGrande,w:56*CHAR_SCALE*SPECIAL_MISSILE_SCALE*SPECIAL_MISSILE_VIS,anchor:.76,radius:(6+4*SPECIAL_MISSILE_SCALE)*CHAR_SCALE,spin:false}:{img:PROJ_IMG.missil,w:56*CHAR_SCALE,anchor:.76,radius:5*CHAR_SCALE,spin:false};
   return special?{img:PROJ_IMG.pedra,w:66*CHAR_SCALE,anchor:.5,radius:10*CHAR_SCALE,spin:true}:{img:PROJ_IMG.lanca,w:96*CHAR_SCALE,anchor:.78,radius:4*CHAR_SCALE,spin:false};
@@ -2013,7 +2269,7 @@ function animateShot(){try{animateShot0()}catch(e){logErr('tiro',e);try{finishSh
 function animateShot0(){
   if(!shot)return;
   if(shot.meteor&&performance.now()<shot.delayUntil){requestAnimationFrame(animateShot);return}
-  {const dv=killDiv(shot);shot.slowDiv=dv;if(dv>1){shot.sa=(shot.sa||0)+1;const ph=shot.sa%dv;if(ph){const f=ph/dv;shot.rx=shot.x+shot.vx*f;shot.ry=shot.y+shot.vy*f;requestAnimationFrame(animateShot);return}}shot.rx=undefined;shot.ry=undefined}   // V46: câmera lenta do golpe final
+  {const dv=killDivG();shot.slowDiv=dv;if(dv>1){shot.sa=(shot.sa||0)+1;const ph=shot.sa%dv;if(ph){const f=ph/dv;shot.rx=shot.x+shot.vx*f;shot.ry=shot.y+shot.vy*f;requestAnimationFrame(animateShot);return}}shot.rx=undefined;shot.ry=undefined}   // V46: câmera lenta do golpe final
   sfxFlightStart(shot);
   const x0=shot.x,y0=shot.y,x1=x0+shot.vx,y1=y0+shot.vy;
   const charImpact=projectileCharacterImpact(shot,x0,y0,x1,y1);
@@ -2037,20 +2293,21 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   const reachH=shot.meteor?(shot.apexH||0):Math.max(0,(shot.y0!==undefined?shot.y0:shot.y)-(shot.minY!==undefined?shot.minY:shot.y)),hMult=heightMult(reachH),wasPlayer=shot.player,shotAttack=shot.attack,shotHero=shot.hero,fxK=shotHero==='Kaelen'?KAELEN_FX:1;
   const tx=wasPlayer?ex:px,ty=ground(tx)-48*CHAR_SCALE,impactX=impact?impact.x:shot.x,impactY=impact?impact.y:shot.y;
   const kSpecial=(shotAttack==='special'&&shotHero==='Kaelen'),dSpecial=(shotAttack==='special'&&shotHero==='Dolmen'),impactRadius=kSpecial?KAELEN_SPECIAL_AREA:(dSpecial?DOLMEN_SPECIAL_AREA:50*CHAR_SCALE),craterReach=(kSpecial||dSpecial)?72*CHAR_SCALE:50*CHAR_SCALE,craterR=(kSpecial&&KAELEN_SPECIAL_CRATER>0)?KAELEN_SPECIAL_CRATER:((shotHero==='Dolmen'&&!dSpecial)?DOLMEN_NORMAL_CRATER:0);
-  const directHit=impactType==='character';
+  const directHit=impactType==='character',vSpecial=(shotAttack==='special'&&shotHero==='Vespera');   // V57: vSpecial = especial da Véspera: sem dano de impacto e sem destruir o cenário
   const hit=directHit||Math.hypot(impactX-tx,impactY-ty)<impactRadius;
   const floorAtImpact=impactX>=0&&impactX<=900?ground(impactX):9999;
   const underHit=!!(impact&&impact.under&&impactType==='terrain'),craterY=underHit?impactY:floorAtImpact,fxY=underHit?impactY:Math.min(impactY,floorAtImpact);   // V45: tiro pela barriga: cratera e efeito no ponto real do impacto
-  if(impactType==='terrain'){hitFx.push({x:impactX,y:fxY-4,start:performance.now(),heavy:(shotAttack==='special'&&shotHero!=='Karai'),k:fxK});if(dSpecial){dolmenQuakeCraters(impactX,underHit?impactY:undefined);addQuakeFx(impactX,underHit?impactY:0,!underHit)}else{addCrater(impactX,craterY,(shotAttack==='special'&&shotHero!=='Karai'?1.55:1),craterR);if(shotAttack==='special'&&shotHero==='Kaelen')addBigExplosion(impactX,fxY-8,shot.dir||(wasPlayer?1:-1))}}
+  if(vSpecial){}
+  else if(impactType==='terrain'){hitFx.push({x:impactX,y:fxY-4,start:performance.now(),heavy:(shotAttack==='special'&&shotHero!=='Karai'),k:fxK});if(dSpecial){dolmenQuakeCraters(impactX,underHit?impactY:undefined,hit);addQuakeFx(impactX,underHit?impactY:0,!underHit)}else{addCrater(impactX,craterY,(shotAttack==='special'&&shotHero!=='Karai'?1.55:1),craterR);if(shotAttack==='special'&&shotHero==='Kaelen')addBigExplosion(impactX,fxY-8,shot.dir||(wasPlayer?1:-1))}}
   else if(impactType==='platform'){hitFx.push({x:impactX,y:impactY,start:performance.now(),heavy:(shotAttack==='special'&&shotHero!=='Karai'),k:fxK});damagePlatform(impact.plat,impactX,impactY,shotAttack==='special'&&shotHero!=='Karai');if(shotAttack==='special'&&shotHero==='Kaelen')addBigExplosion(impactX,impactY,shot.dir||(wasPlayer?1:-1));if(dSpecial)addQuakeFx(impactX,impactY,false)}
   else if(directHit&&kSpecial){addCrater(impactX,floorAtImpact,1,0)}   // V27: especial do Kaelen que acerta o oponente destrói o cenário com a MESMA cratera do ataque padrão
-  else if(directHit&&dSpecial){dolmenQuakeCraters(impactX)}   // V36: o terremoto do Dolmen destrói o chão MESMO acertando o alvo (o grande diferencial dele)
+  else if(directHit&&dSpecial){dolmenQuakeCraters(impactX,undefined,true)}   // V36: o terremoto do Dolmen destrói o chão MESMO acertando o alvo (o grande diferencial dele)
   else if(directHit&&floorAtImpact-impactY<=craterReach){addCrater(impactX,floorAtImpact,(shotAttack==='special'&&shotHero!=='Karai'?1.55:1),craterR)}
   {try{islandCheck()}catch(e){logErr('ilha',e)}const pf=slippingOffLedge(px,facing||1),ef=slippingOffLedge(ex,enemyFacing||-1);if(pf||ef)startFall(pf&&ef?(wasPlayer?'player':'enemy'):(pf?'player':'enemy'))}
-  if(shotAttack==='special'&&(shotHero==='Vespera'||shotHero==='Lyra')&&!hit&&impactType!=='outside')addSpecialImpactFx(impactX,fxY,shotHero,wasPlayer?'enemy':'player',shot.dir||(wasPlayer?1:-1),false,false);
-  if(shotAttack==='special'&&shotHero==='Vespera'&&impactType!=='outside')addPoisonCloud(impactX,wasPlayer?'enemy':'player');
-  if(hit){
-    const boteM=karaiBote(shotHero,shotAttack,impactX,shot.sx!==undefined?shot.sx:(wasPlayer?px:ex)),baseDmg=shotAttack==='special'?(shotHero==='Karai'?KARAI_SPEAR_DMG:SPECIAL_DMG):10,attackerStats=CHARACTER_STATS[shotHero]||{attack:5,defense:5},targetHero=wasPlayer?enemyHero:hero,defenderStats=CHARACTER_STATS[targetHero]||{attack:5,defense:5},attackMultiplier=1+(attackerStats.attack-5)*.075,defenseMultiplier=1-(defenderStats.defense-5)*.05,atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0,dmg=blocked?0:Math.max(1,Math.round(baseDmg*attackMultiplier*defenseMultiplier*hMult*chipA*chipD*boteM)),dirS0=shot.dir||(wasPlayer?1:-1),boomDone=!!(impactType==='terrain'||impactType==='platform')&&shotAttack==='special'&&(shotHero==='Kaelen'||shotHero==='Dolmen');
+  if(shotAttack==='special'&&impactType!=='outside'&&(shotHero==='Vespera'||(shotHero==='Lyra'&&!hit)))addSpecialImpactFx(impactX,fxY,shotHero,wasPlayer?'enemy':'player',shot.dir||(wasPlayer?1:-1),false,false);
+  if(vSpecial&&impactType!=='outside')addPoisonCloud(impactX,wasPlayer?'player':'enemy',shotHero,impactY);   // V57: névoa verde no ponto do impacto (chão ou alvo)
+  if(hit&&!vSpecial){
+    const boteM=karaiBote(shotHero,shotAttack,impactX,shot.sx!==undefined?shot.sx:(wasPlayer?px:ex)),baseDmg=baseDmgOf(shotHero,shotAttack),attackerStats=CHARACTER_STATS[shotHero]||{attack:5,defense:5},targetHero=wasPlayer?enemyHero:hero,defenderStats=CHARACTER_STATS[targetHero]||{attack:5,defense:5},attackMultiplier=1+(attackerStats.attack-5)*.075,defenseMultiplier=1-(defenderStats.defense-5)*.05,atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0,dmg=blocked?0:Math.max(1,Math.round(baseDmg*attackMultiplier*defenseMultiplier*hMult*chipA*chipD*boteM)),dirS0=shot.dir||(wasPlayer?1:-1),boomDone=!!(impactType==='terrain'||impactType==='platform')&&shotAttack==='special'&&(shotHero==='Kaelen'||shotHero==='Dolmen');
     const ix=directHit?(impactX+tx)/2:tx,iy=directHit?(impactY+ty)/2:ty;
     if(shotAttack==='special'&&shotHero!=='Karai'){addSpecialImpactFx(ix,iy,shotHero,defSide,dirS0,blocked,boomDone)}
     else if(!blocked){addHitReact(defSide,dirS0,shotHero==='Karai'?'Dolmen':shotHero);addHitBurst(directHit?impactX:tx,directHit?impactY:ty,shotHero==='Karai'?'Dolmen':shotHero);shakeDur=170;shakeAmp=4;shakeUntil=performance.now()+170}
@@ -2073,8 +2330,8 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   const _after=()=>{
   netShotDone(wasPlayer?'player':'enemy',shotTn);if(ehp<=0||php<=0){gameOver=true;status.textContent=fellSide?(fellSide==='player'?'Caiu no buraco!':'O oponente caiu no buraco!'):(ehp<=0?'VITÓRIA!':'DERROTA');endTimer=setTimeout(showEndScreen,fellSide?1900:1300);return}
   status.textContent='Finalizando jogada...';
-  setTimeout(()=>{aimLock=false;turnFired=false;turnEnded(wasPlayer?'player':'enemy');
-    if(wasPlayer){turn='enemy';stepsThisTurn=0;attackMode='normal';if(multiplayer){update();status.textContent='Jogador 2 · toque no personagem para mirar';showTurnIntro('enemy')}else{status.textContent='Turno inimigo';setTimeout(chooseAiShot,700)}}
+  setTimeout(()=>{if(gameOver)return;aimLock=false;turnFired=false;turnEnded(wasPlayer?'player':'enemy');
+    if(wasPlayer){turn='enemy';stepsThisTurn=0;attackMode='normal';if(multiplayer){update();status.textContent='Jogador 2 · toque no personagem para mirar';showTurnIntro('enemy')}else{status.textContent='Turno inimigo';setTimeout(aiTurnBegin,700)}}
     else{if(!multiplayer&&shotAttack==='special')aiSpecial=0;turn='player';attackMode='normal';stepsThisTurn=0;wind=+((gameRng()*4)-2).toFixed(1);update();status.textContent=multiplayer?'Jogador 1 · seu turno':'Seu turno';showTurnIntro('player')}
   },1200);
   };
@@ -2368,7 +2625,7 @@ function runBombs(plan,tn,done){
     if(gameOver||fellSide||ehp<=0||php<=0){run.left=0;bombCheckEnd();return}
     run.left--;
     const p=plan.path,b={x:p.x,y:p.y,vx:p.vx,vy:p.vy,player:plan.player,dir:plan.dir,y0:p.y,minY:p.y,rot:0,trail:[]};
-    bombs.push(b);sndAny('bomba_lanca','k_tiro',{pan:sfxPan(p.x),rate:rr(.03)});
+    bombs.push(b);killPrepBomb(b);sndAny('bomba_lanca','k_tiro',{pan:sfxPan(p.x),rate:rr(.03)});
     if(!bombLoop){bombLoop=1;requestAnimationFrame(bombTick)}
   },BOMB_DELAY_MS+k*BOMB_GAP_MS);
 }
@@ -2379,6 +2636,7 @@ function bombCheckEnd(){
 function bombTick(){
   if(!bombs.length){bombLoop=0;bombCheckEnd();return}
   for(const b of bombs.slice()){
+    {const dv=killDivG();if(dv>1){b.sa=(b.sa||0)+1;const ph=b.sa%dv;if(ph){const f=ph/dv;b.rx=b.x+b.vx*f;b.ry=b.y+b.vy*f;continue}}b.rx=undefined;b.ry=undefined}   // V56: câmera lenta também para bomba/lança fatal
     const x0=b.x,y0=b.y,x1=x0+b.vx,y1=y0+b.vy;
     const ci=projectileCharacterImpact(b,x0,y0,x1,y1),gi=terrainImpactOnSegment(x0,y0,x1,y1),pi=platformImpactOnSegment(x0,y0,x1,y1);
     let impact=null,type='';
@@ -2420,7 +2678,8 @@ function bombImpact(b,impact,type){
   update();
 }
 function drawBombs(){
-  for(const b of bombs){
+  for(const b0 of bombs){
+    const b=b0.rx!==undefined?Object.assign({},b0,{x:b0.rx,y:b0.ry}):b0;   // V56: posição suavizada durante a câmera lenta
     const spear=b.kind==='lanca';
     for(let i=0;i<b.trail.length;i++){const q=b.trail[i],u=(i+1)/b.trail.length;cx.beginPath();cx.arc(q.x,q.y,(1.2+2.6*u)*CHAR_SCALE*1.5,0,Math.PI*2);cx.fillStyle=spear?'rgba(110,225,255,'+(.08+.34*u).toFixed(2)+')':'rgba(255,'+Math.round(110+100*u)+',50,'+(.1+.4*u).toFixed(2)+')';cx.fill()}
     if(spear){
@@ -2543,12 +2802,12 @@ function pbClear(){pbToken++;for(const t of pbTimers){clearTimeout(t);clearInter
 function pbTick(){const n=performance.now();if(n-pbLastTick<55)return;pbLastTick=n;sndPlay('pb_tick',{rate:.94+Math.random()*.14})}
 function pbFillSide(side,heroName,role){
   const L=side==='L';
-  const img=document.getElementById('pbImg'+side);img.src=idleOf(heroName);
+  const img=document.getElementById('pbImg'+side);img.src=stageOf(heroName);
   // os desenhos originais olham: Kaelen -> direita, Lyra -> esquerda. O jogador 1 fica à esquerda (olhando para a direita) e o oponente à direita (olhando para a esquerda)
-  img.style.transform='';img.style.setProperty('--pbFlip',(sprOf(heroName).art===(L?1:-1))?'1':'-1');
+  img.style.transform='';img.style.setProperty('--pbFlip',(stageArt(heroName)===(L?1:-1))?'1':'-1');
   document.getElementById('pbName'+side).textContent=heroDisp(heroName).toUpperCase();
   document.getElementById('pbRole'+side).textContent=role;
-  const tag=document.getElementById('pbTag'+side);const isAtk=CHARACTER_STATS[heroName].attack>CHARACTER_STATS[heroName].defense;tag.textContent=isAtk?'ATAQUE':'DEFESA';tag.className='pbTag '+(isAtk?'atk':'def');
+  const tag=document.getElementById('pbTag'+side);const roleTxt=(HERO_ROLE[heroName]||'Ataque'),isAtk=roleTxt!=='Defesa';tag.textContent=roleTxt.toUpperCase();tag.className='pbTag '+(isAtk?'atk':'def');   // V58: segue o selo do card (Lyra e Véspera 7/6 já mostravam ATAQUE)
 }
 function pbBuildItemSlots(){   // V37: UM quadro de sorteio no centro (os mesmos itens valem para os dois jogadores)
   const box=document.getElementById('pbSlotsC');box.innerHTML='';
@@ -2730,7 +2989,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V46'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V60'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3052,8 +3311,8 @@ try{const q=new URLSearchParams(location.search).get('sala');if(q&&/^[A-Za-z0-9]
 const SPECIAL_INFO={   // ds = texto completo (telas grandes) | ds2 = texto curto (celular deitado)
   Kaelen:{ic:'kaelen',nm:'Míssil Pesado',dmg:()=>SPECIAL_DMG+' dano',ds:()=>'Explosão de raio '+KAELEN_SPECIAL_AREA+' que abre uma cratera no chão',ds2:()=>'Explosão raio '+KAELEN_SPECIAL_AREA+' + cratera'},
   Lyra:{ic:'lyra',nm:'Meteoro de Gelo',dmg:()=>SPECIAL_DMG+' dano',ds:()=>'Cai do céu sobre o alvo e o congela: sem andar no turno seguinte',ds2:()=>'Congela o alvo (sem andar 1 turno)'},
-  Dolmen:{ic:'dolmen',nm:'Terremoto',dmg:()=>SPECIAL_DMG+' dano',ds:()=>'Abre '+DOLMEN_QUAKE.n+' crateras e destrói o chão mesmo acertando o alvo',ds2:()=>DOLMEN_QUAKE.n+' crateras, mesmo acertando o alvo'},
-  Vespera:{ic:'vespera',nm:'Veneno Corrosivo',dmg:()=>SPECIAL_DMG+' dano',ds:()=>'Cria névoa venenosa de raio 100; causa dano enquanto o inimigo permanecer na área',ds2:()=>'Névoa venenosa · raio 100'},
+  Dolmen:{ic:'dolmen',nm:'Terremoto',dmg:()=>SPECIAL_DMG+' dano',ds:()=>'Abre '+DOLMEN_QUAKE.n+' crateras (a do meio é a maior) e destrói o chão mesmo acertando o alvo, com crateras 30% menores',ds2:()=>DOLMEN_QUAKE.n+' crateras, mesmo acertando o alvo'},
+  Vespera:{ic:'vespera',nm:'Veneno Corrosivo',dmg:()=>SPECIAL_DMG+' dano',ds:()=>'Deixa uma névoa verde de raio '+FOG.r+' onde cair (chão ou alvo): quem estiver dentro no início do próprio turno leva '+SPECIAL_DMG+' de dano. Dura '+FOG.turns+' turnos e não destrói o cenário',ds2:()=>'Névoa verde · raio '+FOG.r+' · '+FOG.turns+' turnos'},
   Karai:{ic:'karai',nm:'Garras da Noite',dmg:()=>'3\u00d7'+KARAI_SPEAR_DMG+' dano',ds:()=>'3 lanças em leque; quem leva sangra '+KARAI_BLEED+' por turno ('+KARAI_BLEED_TURNS+' turnos)',ds2:()=>'3 lanças + sangramento '+KARAI_BLEED+'\u00d7'+KARAI_BLEED_TURNS}
 };
 function renderSpecials(){document.querySelectorAll('.spBox').forEach(el=>{const d=SPECIAL_INFO[el.dataset.hero];if(!d)return;
@@ -3095,7 +3354,7 @@ if(/[?&]hud4(=|&|$)/.test(location.search)){const _e0=enterBattleNow;enterBattle
 // O toque libera o áudio do navegador (a música do menu começa aqui). Para trocar a arte: mude ABERTURA_ARTE (1, 2 ou 3) ou abra com ?arte=2 no endereço.
 // ===================================================================================================================
 const ABERTURA_ARTE=1,ABERTURA_TELA_CHEIA=false,ABERTURA_MIN_MS=1500;   // ABERTURA_TELA_CHEIA=true: no celular, o toque também pede tela cheia e horizontal
-const SPLASH_PRELOAD=["imagens/av_dolmen.png", "imagens/av_kaelen.png", "imagens/av_karai.png", "imagens/av_lyra.png", "imagens/cenario_ceu_lyra_alto.jpg", "imagens/cenario_caverna_alto.jpg", "imagens/cenario_ceu_lyra_alto.jpg", "imagens/cenario_selva_alto.jpg", "imagens/ceu_alto.jpg", "imagens/derrota.png", "imagens/dolmen_card.png", "imagens/dolmen_obstaculo.png", "imagens/dolmen_walk.png", "imagens/emoji_risada.png", "imagens/ic_especial_kaelen.png", "imagens/ic_mira.png", "imagens/ic_normal_kaelen.png", "imagens/image_05.png", "imagens/image_06.png", "imagens/item_bomba.png", "imagens/item_chip_ataque.png", "imagens/item_chip_defesa.png", "imagens/item_escudo.png", "imagens/item_kit_socorro.png", "imagens/kaelen_walk.png", "imagens/karai_card.png", "imagens/karai_walk.png", "imagens/lyra_walk.png", "imagens/pilar_kaelen.png", "imagens/piso_caverna.png", "imagens/piso_ceu_lyra.png", "imagens/piso_kaelen.png", "imagens/piso_selva.png", "imagens/proj_dolmen_especial.png", "imagens/proj_dolmen_pedra.png", "imagens/proj_karai_especial.png", "imagens/proj_karai_lanca.png", "imagens/proj_lanca_gelo.png", "imagens/proj_missil.png", "imagens/proj_missil_grande.png", "imagens/proj_pedra_gelo.png", "imagens/seu_turno_centrado.png", "imagens/vitoria.png"];
+const SPLASH_PRELOAD=["imagens/kaelen_anim.png", "imagens/lyra_anim.png", "imagens/dolmen_anim.png", "imagens/karai_anim.png", "imagens/kaelen_card.png", "imagens/lyra_card.png", "imagens/dolmen_card.png", "imagens/karai_card.png", "imagens/av_dolmen.png", "imagens/av_kaelen.png", "imagens/av_karai.png", "imagens/av_lyra.png", "imagens/cenario_ceu_lyra_alto.jpg", "imagens/cenario_caverna_alto.jpg", "imagens/cenario_ceu_lyra_alto.jpg", "imagens/cenario_selva_alto.jpg", "imagens/ceu_alto.jpg", "imagens/derrota.png", "imagens/dolmen_card.png", "imagens/dolmen_obstaculo.png", "imagens/dolmen_walk.png", "imagens/emoji_risada.png", "imagens/ic_especial_kaelen.png", "imagens/ic_mira.png", "imagens/ic_normal_kaelen.png", "imagens/image_05.png", "imagens/image_06.png", "imagens/item_bomba.png", "imagens/item_chip_ataque.png", "imagens/item_chip_defesa.png", "imagens/item_escudo.png", "imagens/item_kit_socorro.png", "imagens/kaelen_walk.png", "imagens/karai_card.png", "imagens/karai_walk.png", "imagens/lyra_walk.png", "imagens/pilar_kaelen.png", "imagens/piso_caverna.png", "imagens/piso_ceu_lyra.png", "imagens/piso_kaelen.png", "imagens/piso_selva.png", "imagens/proj_dolmen_especial.png", "imagens/proj_dolmen_pedra.png", "imagens/proj_karai_especial.png", "imagens/proj_karai_lanca.png", "imagens/proj_lanca_gelo.png", "imagens/proj_missil.png", "imagens/proj_missil_grande.png", "imagens/proj_pedra_gelo.png", "imagens/seu_turno_centrado.png", "imagens/vitoria.png"];
 (function(){
   const sp=document.getElementById('splash');if(!sp)return;
   const q=new URLSearchParams(location.search);
@@ -3439,46 +3698,78 @@ function simShot(s){   // simula o voo SEM efeitos colaterais (mesma lógica do 
     if(ci&&(!gi||ci.t<=gi.t)){impact=ci;type='character'}else if(gi){impact=gi;type='terrain'}
     const pl=(s.meteor&&!s.meteorPlat)?null:platformImpactOnSegment(x,y,x1,y1);
     if(pl&&(!impact||pl.t<impact.t)){impact=pl;type='platform'}
-    if(impact)return{impact,type,minY};
+    if(impact)return{impact,type,minY,n};
     x=x1;y=y1;if(y1<minY)minY=y1;if(!s.meteor){vx+=wind*.004;vy+=.115}
     if(x<0||x>900||y>520)return{impact:null,type:'outside',minY};
   }
   return null;
 }
 function shotDamage(shotHero,shotAttack,wasPlayer,impactX,shx,hMult){   // mesma conta do finishShot
-  const boteM=karaiBote(shotHero,shotAttack,impactX,shx),baseDmg=shotAttack==='special'?(shotHero==='Karai'?KARAI_SPEAR_DMG:SPECIAL_DMG):10,
+  const boteM=karaiBote(shotHero,shotAttack,impactX,shx),baseDmg=baseDmgOf(shotHero,shotAttack),
     attackerStats=CHARACTER_STATS[shotHero]||{attack:5,defense:5},targetHero=wasPlayer?enemyHero:hero,defenderStats=CHARACTER_STATS[targetHero]||{attack:5,defense:5},
     attackMultiplier=1+(attackerStats.attack-5)*.075,defenseMultiplier=1-(defenderStats.defense-5)*.05,
     atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',
     chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0;
   return{dmg:blocked?0:Math.max(1,Math.round(baseDmg*attackMultiplier*defenseMultiplier*hMult*chipA*chipD*boteM)),blocked};
 }
+// V56: previsão do GOLPE FATAL para qualquer projétil: tiro principal, lanças do leque do Karaí e bombas do item.
+// Cada projétil que acerta é simulado (voo + dano, com a mesma conta do impacto real); somam-se os danos na ordem de chegada e
+// quem leva a vida a 0 recebe .kill (é ele que ganha câmera lenta + escurecimento).
+function projDmgPred(spear,wasPlayer,hMult){   // mesma conta do bombImpact
+  const heroA=wasPlayer?hero:enemyHero,targetHero=wasPlayer?enemyHero:hero,ds=CHARACTER_STATS[targetHero]||{attack:5,defense:5},as=CHARACTER_STATS[heroA]||{attack:5,defense:5},
+    defSide=wasPlayer?'enemy':'player',atkSide=wasPlayer?'player':'enemy',defMult=1-(ds.defense-5)*.05,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0,
+    atkMult=spear?(1+(as.attack-5)*.075)*(itemFx[atkSide].atk>0?ITEM_CFG.atk:1):1,base=spear?KARAI_SPEAR_DMG:BOMB_DAMAGE;
+  return{dmg:blocked?0:Math.max(1,Math.round(base*atkMult*defMult*hMult*chipD)),blocked};
+}
+function killEntry(o,isMain){
+  if(isMain&&o.attack==='special'&&o.hero==='Vespera')return null;   // V57: o especial da Véspera não causa dano no impacto (só a névoa)
+  const sim=simShot(o);if(!sim||!sim.impact)return null;
+  const wasPlayer=o.player,tx=wasPlayer?ex:px,ty=ground(tx)-48*CHAR_SCALE,impact=sim.impact;let hit,r;
+  if(isMain){
+    const kSp=(o.attack==='special'&&o.hero==='Kaelen'),dSp=(o.attack==='special'&&o.hero==='Dolmen'),rad=kSp?KAELEN_SPECIAL_AREA:(dSp?DOLMEN_SPECIAL_AREA:50*CHAR_SCALE);
+    hit=sim.type==='character'||Math.hypot(impact.x-tx,impact.y-ty)<rad;
+    const reachH=o.meteor?(o.apexH||0):Math.max(0,(o.y0!==undefined?o.y0:o.y)-sim.minY);
+    r=shotDamage(o.hero,o.attack,wasPlayer,impact.x,o.sx!==undefined?o.sx:(wasPlayer?px:ex),heightMult(reachH));
+  }else{
+    const spear=o.kind==='lanca';hit=sim.type==='character'||Math.hypot(impact.x-tx,impact.y-ty)<(spear?50*CHAR_SCALE:BOMB_AREA);
+    r=projDmgPred(spear,wasPlayer,heightMult(Math.max(0,(o.y0!==undefined?o.y0:o.y)-sim.minY)));
+  }
+  return{o,hit:!!hit&&!r.blocked,dmg:r.dmg,T:sim.n,tx,ty,side:wasPlayer?'enemy':'player'};
+}
 function killPrep(s){   // chamado logo depois do disparo
   try{
     if(!s||s.kill)return;
-    const sim=simShot(s);if(!sim||!sim.impact)return;
-    const wasPlayer=s.player,tx=wasPlayer?ex:px,ty=ground(tx)-48*CHAR_SCALE,hpT=wasPlayer?ehp:php,impact=sim.impact;
-    const kSp=(s.attack==='special'&&s.hero==='Kaelen'),dSp=(s.attack==='special'&&s.hero==='Dolmen');
-    const rad=kSp?KAELEN_SPECIAL_AREA:(dSp?DOLMEN_SPECIAL_AREA:50*CHAR_SCALE);
-    const hit=sim.type==='character'||Math.hypot(impact.x-tx,impact.y-ty)<rad;
-    if(!hit)return;
-    const reachH=s.meteor?(s.apexH||0):Math.max(0,(s.y0!==undefined?s.y0:s.y)-sim.minY);
-    const r=shotDamage(s.hero,s.attack,wasPlayer,impact.x,s.sx!==undefined?s.sx:(wasPlayer?px:ex),heightMult(reachH));
-    if(!r.blocked&&r.dmg>=hpT)s.kill={tx,ty,side:wasPlayer?'enemy':'player',dmg:r.dmg};
+    const list=[],m=killEntry(s,true);if(m)list.push(m);
+    if(s.attack==='special'&&s.hero==='Karai')for(const b of bombs)if(b.kind==='lanca'&&b.player===s.player&&!b.kill){const e=killEntry(b,false);if(e)list.push(e)}
+    const now=performance.now();let hp=s.player?ehp:php;list.sort((a,b)=>a.T-b.T);
+    for(const e of list){if(!e.hit)continue;e.o.arr=now+e.T*16.7;e.o.pdmg=e.dmg;hp-=e.dmg;if(hp<=0){e.o.kill={tx:e.tx,ty:e.ty,side:e.side,dmg:e.dmg};break}}
   }catch(e){logErr('golpe-final',e)}
 }
+function killPrepBomb(b){   // bomba do item acabou de sair: soma o dano das que ainda estão no ar e vê se esta é a fatal
+  try{
+    const e=killEntry(b,false);if(!e||!e.hit)return;
+    const now=performance.now();b.arr=now+e.T*16.7;b.pdmg=e.dmg;
+    let hp=b.player?ehp:php;for(const o of bombs)if(o!==b&&o.player===b.player&&o.pdmg&&o.arr<=b.arr)hp-=o.pdmg;
+    if(hp-e.dmg<=0)b.kill={tx:e.tx,ty:e.ty,side:e.side,dmg:e.dmg};
+  }catch(e){logErr('golpe-final-bomba',e)}
+}
+// V56: a câmera lenta vale para TODOS os projéteis no ar (não só o fatal), para a ordem de chegada prevista continuar valendo
+function killDivG(){const kc=defeatFxTriggered?null:killCarrier();return kc?killDiv(kc):1}
+function killCarrier(){if(shot&&shot.kill)return shot;for(const b of bombs)if(b.kill)return b;return null}
 function killDiv(s){   // quantos quadros por passo de física (1 = normal)
-  const k=s&&s.kill;if(!k)return 1;
+  const k=s&&s.kill;if(!k||defeatFxTriggered)return 1;   // V56: depois que alguém já morreu, nenhum outro projétil entra em câmera lenta
   const d=Math.hypot(s.x-k.tx,s.y-k.ty);return 1+Math.round((KC.slow-1)*smooth01((KC.out-d)/(KC.out-KC.in)));
 }
 function killOnImpact(wasKill){if(!wasKill)return;KCV.state='impact';KCV.hold=560;KCV.flash=1;const nw=performance.now();shakeDur=620;shakeAmp=12;shakeUntil=nw+620}
 function killReset(){KCV.state='idle';KCV.lvl=0;KCV.zoom=1;KCV.flash=0;KCV.hold=0;killApply()}
 function killVisTick(now){
   const dt=Math.min(80,KCV.last?now-KCV.last:16);KCV.last=now;
-  if(KCV.state==='idle'&&!(shot&&shot.kill))return;
+  const kc=defeatFxTriggered?null:killCarrier();   // V56: o projétil que traz o golpe fatal (tiro, bomba ou lança)
+  if(KCV.state==='idle'&&!kc)return;
   let tl=0,tz=1;
-  if(shot&&shot.kill){const k=shot.kill,d=Math.hypot(shot.x-k.tx,shot.y-k.ty),p=smooth01((KC.out-d)/(KC.out-KC.in));tl=KC.gray*p;tz=1+KC.zoom*p;KCV.ox=k.tx;KCV.oy=k.ty;KCV.state='approach'}
+  if(kc){const k=kc.kill,d=Math.hypot(kc.x-k.tx,kc.y-k.ty),p=smooth01((KC.out-d)/(KC.out-KC.in));tl=KC.gray*p;tz=1+KC.zoom*p;KCV.ox=k.tx;KCV.oy=k.ty;KCV.state='approach'}
   else if(KCV.state==='impact'){KCV.hold-=dt;if(KCV.hold>0){tl=KC.gray;tz=1+KC.zoom}else KCV.state='recover'}
+  else if(KCV.state==='approach')KCV.state='recover';   // V56: a previsão não se confirmou (ou outro golpe já matou): volta ao normal em vez de ficar preso em 'approach'
   const up=tl>KCV.lvl,a=1-Math.exp(-dt/(up?120:430)),az=1-Math.exp(-dt/(up?170:560));
   KCV.lvl+=(tl-KCV.lvl)*a;KCV.zoom+=(tz-KCV.zoom)*az;KCV.flash=Math.max(0,KCV.flash-dt/300);
   if(KCV.state!=='idle'&&KCV.state!=='approach'&&KCV.lvl<.012&&KCV.flash<=0&&Math.abs(KCV.zoom-1)<.004){KCV.state='idle';KCV.lvl=0;KCV.zoom=1}
@@ -3486,7 +3777,7 @@ function killVisTick(now){
 }
 function killApply(){
   const host=cv.parentElement;if(!host||!host.style)return;
-  const layers=[cv,fxCv,document.querySelector('.sceneBg')],sprites=[domPlayer,domEnemy];
+  const layers=[cv,fxCv,document.querySelector('.sceneBg')],sprites=[domPlayer,domEnemy,HERO_CV.p,HERO_CV.e];
   if(KCV.state==='idle'){
     if(KCV.on){host.style.filter='';for(const el of layers.concat(sprites))if(el){el.style.scale='';el.style.translate='';if(layers.includes(el))el.style.transformOrigin=''}KCV.on=false}
     return;
@@ -3540,7 +3831,7 @@ const WD={sig:'',since:0,shotRef:null,shotSince:0,aiTries:0};
 function wdForceNext(){   // refaz a passagem de turno quando a sequência normal se perdeu
   const wasPlayer=turn==='player';aimLock=false;turnFired=false;shot=null;bombs=[];bombRun=null;attackMode='normal';stepsThisTurn=0;
   try{turnEnded(wasPlayer?'player':'enemy')}catch(e){logErr('vigia-turno',e)}
-  if(wasPlayer){turn='enemy';update();if(multiplayer)showTurnIntro('enemy');else setTimeout(chooseAiShot,700)}
+  if(wasPlayer){turn='enemy';update();if(multiplayer)showTurnIntro('enemy');else setTimeout(aiTurnBegin,700)}
   else{turn='player';wind=+((gameRng()*4)-2).toFixed(1);update();showTurnIntro('player')}
 }
 setInterval(()=>{
@@ -3582,7 +3873,7 @@ function v46Audit(){   // testa de verdade se cada arquivo dos personagens exist
 setTimeout(v46Audit,2500);
 hardenAll();
 try{new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.tagName==='IMG')hardenImg(n);else if(n.querySelectorAll)n.querySelectorAll('img').forEach(hardenImg)}}).observe(document.body,{childList:true,subtree:true})}catch(_){}
-for(const im of [skinKaelen,skinLyra,skinDolmen,skinKarai,skinVespera,battleBg,skyImg,walkSheet,dolmenWalk,karaiWalk,lyraWalk,bombImg,kaelenWalk8,kaelenNatural8].concat(Object.values(PROJ_IMG),Object.values(itemImg)))hardenImg(im);
+for(const im of [skinKaelen,skinLyra,skinDolmen,skinKarai,skinVespera,battleBg,skyImg,walkSheet,dolmenWalk,karaiWalk,lyraWalk,bombImg,kaelenWalk8,kaelenNatural8].concat(Object.values(PROJ_IMG),Object.values(itemImg),Object.values(animImg)))hardenImg(im);
 if(/[?&]diag(=|&|$)/.test(location.search)){setTimeout(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:3000;max-width:92vw;max-height:40vh;overflow:auto;padding:8px 10px;border-radius:10px;background:rgba(4,10,20,.92);border:1px solid #67e8f9;color:#cfe;font:12px/1.4 Arial';
   const upd=()=>{d.textContent='V46 diag · arquivos ausentes: '+([...DIAG.missing].join(', ')||'nenhum')+' · erros: '+(DIAG.errs.join(' | ')||'nenhum')+' · PERF '+PERF.k+' ('+PERF.ema.toFixed(0)+' ms)'};upd();setInterval(upd,1000);document.body.appendChild(d)},3000)}
 

@@ -1,3 +1,4 @@
+<!-- V71: TRANSIÇÕES entre repouso, movimento e ataque. (1) MESMA ARTE em parado e andando: o andar do KARAÍ e do DOLMEN foi refeito por recorte (rig 2D) a partir do próprio quadro PARADO de cada um (antes eram desenhos diferentes e a troca dava um "salto"); o KAELEN anda com a própria arte parada + RODAS GIRANDO de verdade (proporcional à distância) + trepidação do motor. (2) ARRANQUE e FREADA: as folhas do Karaí e do Dolmen têm 3 linhas de amplitude (passo cheio, médio e curto); ao começar a andar o passo cresce, ao parar ele diminui até a pose parada (sem estalo). (3) CAMADA DE MOVIMENTO com MOLAS para todos os heróis: inclina para a frente ao andar e volta balançando ao parar; agacha ao começar a mirar; tranco de recuo + inclinação para trás + compressão ao disparar; tudo se acomoda sozinho (sem troca brusca). (4) Fim do efeito "fantasma": as trocas de estado não misturam mais dois desenhos (só a Lyra, que plana, mantém uma fusão curta de 120 ms). Só visual: física, dano e online não mudam. Versão online V71. -->
 <!-- V70: ANDAR do KARAÍ refeito com RECORTE (rig 2D) a partir da arte do card: corpo + rabo + 4 pernas em 2 peças (perna e pata) que GIRAM nas articulações, sem esticar nem deformar; pata apoiada plantada no chão (passada GAIT_CFG.Karai = 12,35, casada com a folha); a pata no ar sobe e dobra os dedos; corpo sobe/desce a cada apoio. Nova imagens/karai_walk.png (16 quadros 365x268, mesmo formato). Versão online V70. -->
 <!-- V69: (1) DERROTA da LYRA refeita: o navio leva o golpe (tranco, clarão e estouro de cristais), balança sem controle, mergulha de bico soltando fumaça e se despedaça ao bater no chão; (2) DERROTA da VÉSPERA refeita: convulsiona dando ferroadas no ar (quadros do ataque), empina, desaba com um estouro de veneno e se desfaz em névoa verde que sobe girando; (3) ANDAR do KARAÍ sem arrasto: a pata no chão agora anda para trás exatamente na velocidade do deslocamento (fica PLANTADA) e todas as patas têm a mesma passada; GAIT_CFG.Karai.stride ajustado para 17,5. Kaelen e Dolmen iguais à V68. Versão online V69. -->
 <!-- V68: ANIMAÇÕES EXCLUSIVAS DE DERROTA por herói (só visual). A tela de fim espera a animação. Queda no buraco e rendição continuam como antes. -->
@@ -1787,7 +1788,7 @@ function layerOf(img,cols,rows,fi,ri,geo,w){const cw=img.naturalWidth/cols,ch=im
 function heroBlend(tkey,name,key,cur,now){   // troca de estado (parado/mira/tiro/andar): fusão rápida do último desenho para o novo
   const A=HA[tkey];
   if(A.name!==name){A.name=name;A.k=key;A.last=null;A.prev=null}
-  else if(A.k!==key){A.prev=(key==='fire')?null:A.last;A.t0=now;A.dur=(A.k==='fire'?220:100);A.k=key}   // V62: o disparo entra em CORTE SECO (clarão imediato, sem fantasma); as outras trocas misturam por só 100 ms
+  else if(A.k!==key){const lyraGlide=(name==='Lyra'&&(key==='walk'||A.k==='walk'));A.prev=lyraGlide?A.last:null;A.t0=now;A.dur=120;A.k=key}   // V71: sem fusão de desenhos (era o efeito fantasma); só a Lyra planando mistura 120 ms   // V62: o disparo entra em CORTE SECO (clarão imediato, sem fantasma); as outras trocas misturam por só 100 ms
   let out=cur;
   if(A.prev){const s=(now-A.t0)/A.dur;if(s>=1)A.prev=null;else{const e=s*s*(3-2*s);out=[];for(const l of A.prev)out.push(Object.assign({},l,{w:l.w*(1-e)}));for(const l of cur)out.push(Object.assign({},l,{w:l.w*e}))}}
   A.last=out;return out;
@@ -1804,6 +1805,48 @@ function paintHero(cvEl,box,layers,glowPx){   // soma ponderada (alfa pré-multi
     first=false;
   }
   g.globalAlpha=1;g.globalCompositeOperation='source-over';g.shadowBlur=0;
+}
+
+// ===================================================================================================================
+// V71: TRANSIÇÕES. HM[tkey] = estado das molas (inclinação, compressão, tranco) + amplitude do passo (arranque/freada).
+// Só visual (CSS do canvas do herói). Sinais: mdir = para onde o herói olha na tela (+1 direita, -1 esquerda).
+// ===================================================================================================================
+const HM={p:null,e:null};
+const HM_CFG={   // lean = inclinação ao andar (graus) | fk/fl/fs = tranco, inclinação para trás e compressão no disparo
+  Kaelen:{lean:1.6,fk:5,fl:3.2,fs:.05},Lyra:{lean:0,fk:4,fl:4.5,fs:.03},Dolmen:{lean:1.1,fk:2.5,fl:1.6,fs:.04},
+  Karai:{lean:2.4,fk:4,fl:3,fs:.05},Vespera:{lean:1.8,fk:3.5,fl:2.6,fs:.05}};
+function hmGet(tkey,name,now){let h=HM[tkey];if(!h||h.name!==name)h=HM[tkey]={name,t:now,st:'idle',rs:-1,amp:0,wf:0,wd:0,wx:null,
+  lean:0,leanV:0,sq:0,sqV:0,kick:0,kickV:0};return h}
+function hmSpring(v,vel,target,dt,w,z){const a=w*w*(target-v)-2*z*w*vel;vel+=a*dt;v+=vel*dt;return[v,vel]}
+function hmStep(h,state,now,mdir,side,name){   // devolve {tx,rot,sx,sy} (tx em px do jogo, rot em graus de tela)
+  const dt=Math.min(.05,Math.max(0,(now-h.t)/1000));h.t=now;const c=HM_CFG[name]||HM_CFG.Kaelen;
+  if(state!==h.st){   // eventos de troca de estado
+    if(state==='walk'&&h.st!=='walk')h.leanV-=c.lean*14;            // antecipação: recua um tiquinho antes de inclinar para a frente
+    if(h.st==='walk'&&state!=='walk')h.sqV-=.9;                     // freada: assenta o peso
+    if(state==='aim'&&h.st==='idle')h.sqV-=.7;                      // começa a mirar: agacha de leve
+    h.st=state;
+  }
+  if(recoilShooter===side&&recoilStart!==h.rs&&now>=recoilStart&&now-recoilStart<200){   // disparo: tranco + inclina para trás + comprime
+    h.rs=recoilStart;h.kickV-=c.fk*40;h.leanV-=c.fl*20;h.sqV-=c.fs*30;
+  }
+  const leanT=state==='walk'?c.lean:(state==='aim'?-.6:0),sqT=state==='aim'?-.018:0;
+  [h.lean,h.leanV]=hmSpring(h.lean,h.leanV,leanT,dt,14,.42);
+  [h.sq,h.sqV]=hmSpring(h.sq,h.sqV,sqT,dt,22,.38);
+  [h.kick,h.kickV]=hmSpring(h.kick,h.kickV,0,dt,16,.55);
+  const sq=Math.max(-.08,Math.min(.06,h.sq));
+  return{tx:h.kick*mdir,rot:h.lean*mdir,sx:1-sq*.55,sy:1+sq};
+}
+// rodas do Kaelen: discos da própria arte parada girando em volta do eixo (cx,cy,r em px da célula de kaelen_anim.png)
+const KAELEN_WHEELS=[[63.33,209.33,17.4],[106.67,199.67,12.4],[139,218.33,13.1],[90.67,223.67,6.8],[207.33,221.67,6.5]];
+function kaelenWheels(cvEl,box,L,dist,gpp){
+  const g=cvEl.getContext('2d'),W=cvEl.width,H=cvEl.height,bwF=box.x1-box.x0,bhF=box.y1-box.y0;
+  const X0=(L.fx0-box.x0)/bwF*W,Y0=(L.fy0-box.y0)/bhF*H,kx=(L.fw/bwF*W)/L.sw,ky=(L.fh/bhF*H)/L.sh;
+  g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  for(const [cx,cy,r] of KAELEN_WHEELS){
+    const X=X0+cx*kx,Y=Y0+cy*ky,a=dist/(r*gpp),m=r+1.5;
+    g.save();g.beginPath();g.arc(X,Y,r*kx,0,Math.PI*2);g.clip();g.translate(X,Y);g.rotate(a);
+    g.drawImage(L.img,L.sx+cx-m,L.sy+cy-m,2*m,2*m,-m*kx,-m*ky,2*m*kx,2*m*ky);g.restore();
+  }
 }
 function syncDomCharacters(){
  const rect=cv.getBoundingClientRect(),sx=rect.width/900,sy=rect.height/470,S=CHAR_SCALE,now=performance.now();
@@ -1833,19 +1876,31 @@ function syncDomCharacters(){
       P={key:'v'+row,layers:[layerOf(vesperaAnim,6,3,frame,row,GEO1)],glow:specialFiring,bob:0,tilt:0};
     }else if(xsOk){
       // V42: imagens/karai_walk.png e imagens/lyra_walk.png: quadros em loop enquanto anda (a fase vem da distância andada, como no Kaelen e no Dolmen).
-      const NF=(name==='Karai'&&xs.naturalWidth/xs.naturalHeight>16)?16:8,frame=(NF===16?(Math.floor(GPH*16)%16,gaitFrame(tkey,x,true,name),Math.floor(GPH*16)%16):gaitFrame(tkey,x,true,name));
+      const NF=(name==='Karai'&&xs.naturalWidth/xs.naturalHeight>6)?16:8,frame=(NF===16?(Math.floor(GPH*16)%16,gaitFrame(tkey,x,true,name),Math.floor(GPH*16)%16):gaitFrame(tkey,x,true,name));
       let bob=0,tilt=0;
       if(name==='Lyra'){   // a Lyra continua deslizando: sobe, inclina para a frente e deixa o rastro de cristais
         const pr=Math.max(0,Math.min(1,(now-moveStartTime)/Math.max(1,dur))),env=Math.sin(pr*Math.PI);
         bob=-env*(6*S+(Math.sin(now/190)+1)*1.3*S);tilt=mdir*env*5+Math.sin(now/230)*.7*env;
         emitLyraTrail(tkey,x,y,mdir,now);sfxGlide(tkey,x,now);
       }
-      P={key:'walk',layers:[layerOf(xs,NF,1,frame,0,walkGeo(name))],glow:false,bob,tilt};
-    }else if(walkingKaelen&&sheetOk){
-      // imagens/kaelen_walk.png (8 quadros: pulso do motor, balanço, engrenagem girando, chama) e dolmen_walk.png, em loop enquanto anda.
-      const frame=gaitFrame(tkey,x,true,name);
-      P={key:'walk',layers:[layerOf(sheet,8,1,frame,0,GEO1)],glow:false,bob:0,tilt:0};
-      if(name==='Dolmen')emitDolmenSmoke(tkey,x,y,face,now);else emitKaelenFx(tkey,x,y,face,now);
+      let rowK=0;if(name==='Karai'&&xs.naturalHeight/xs.naturalWidth>.1){const hm=hmGet(tkey,name,now);hm.wf=frame;rowK=hm.amp>.78?0:(hm.amp>.38?1:2)}   // V71: arranque com passo crescente
+      P={key:'walk',layers:[layerOf(xs,NF,name==='Karai'&&rowK>=0&&xs.naturalHeight/xs.naturalWidth>.1?3:1,frame,rowK,walkGeo(name))],glow:false,bob,tilt};
+    }else if(name==='Kaelen'&&moving&&animImg.kaelen&&animImg.kaelen.complete&&animImg.kaelen.naturalWidth>0){
+      // V71: o Kaelen anda com a PRÓPRIA arte parada (quadro 0): rodas girando conforme a distância + trepidação do motor
+      gaitFrame(tkey,x,true,name);
+      const L0=layerOf(animImg.kaelen,3,3,0,0,actGeo(name),1);
+      P={key:'walk',layers:[L0],glow:false,bob:Math.sin(now/27)*.45*S*sx,tilt:Math.sin(now/41)*.3,wheels:true};
+      emitKaelenFx(tkey,x,y,face,now);
+    }else if(name==='Dolmen'&&moving&&sheetOk){
+      // V71: dolmen_walk.png refeita a partir do quadro parado (8 quadros x 3 linhas de amplitude), na mesma geometria da folha de animação
+      const frame=gaitFrame(tkey,x,true,name),hm=hmGet(tkey,name,now);hm.wf=frame;
+      const row=hm.amp>.78?0:(hm.amp>.38?1:2);
+      P={key:'walk',layers:[layerOf(sheet,8,3,frame,row,actGeo(name))],glow:false,bob:0,tilt:0};
+      emitDolmenSmoke(tkey,x,y,face,now);
+    }else if(!moving&&(name==='Karai'||name==='Dolmen')&&HM[tkey]&&HM[tkey].name===name&&HM[tkey].amp>.12&&!(shot&&shot.hero===name&&shot.player===(tkey==='p'))&&!(recoilShooter===side&&now-recoilStart<650&&now>=recoilStart)){
+      // V71: FREADA: depois de parar, o passo vai diminuindo (linhas de amplitude) até a pose parada
+      const hm=HM[tkey],isK=name==='Karai',img=isK?karaiWalk:sheet;
+      if(img.complete&&img.naturalWidth>0){const row=hm.amp>.6?1:2;P={key:'walk',layers:[layerOf(img,isK?16:8,3,hm.wf,row,isK?walkGeo(name):actGeo(name))],glow:false,bob:0,tilt:0}}
     }else if(!moving){
       // V60: folha de animação (parado / mirando / disparando) do Kaelen, Lyra, Dolmen e Karaí
       const aS=animImg[name.toLowerCase()];
@@ -1878,8 +1933,16 @@ function syncDomCharacters(){
       const pw=Math.max(16,Math.round(bw*dp)),ph=Math.max(16,Math.round(bh*dp));
       if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
       paintHero(hv,box,layers,P.glow?18*S*sx*dp:0);
+      let mo=null;
+      if(!dD){   // V71: camada de movimento (molas) + amplitude do passo
+        const hm=hmGet(tkey,name,now),stK=(P.key==='walk'||P.key==='v1')?'walk':((P.key==='fire'||P.key==='aim'||P.key==='v2')?(P.key==='fire'?'fire':'aim'):'idle');
+        const dtA=Math.min(.05,Math.max(0,(now-(hm.ta||now))/1000));hm.ta=now;
+        hm.amp=moving?Math.min(1,hm.amp+dtA/.2):Math.max(0,hm.amp-dtA/.24);
+        mo=hmStep(hm,stK==='fire'?'aim':stK,now,mdir,side,name);
+        if(P.wheels){if(hm.wx===null)hm.wx=x;hm.wd+=(x-hm.wx)*mdir;hm.wx=x;const L0=P.layers[0];kaelenWheels(hv,box,L0,hm.wd,L0.fw*sp.w*S/L0.sw)}else if(hm.wx!==null)hm.wx=x;
+      }
       if(dO){defPost(hv,dO,(tkey==='p'?13:29));hv.style.filter=dO.f;hv._def=true}else if(hv._def){hv.style.filter='';hv._def=false}   // V68
-      hv.style.transform=(dO?'translate('+dO.tx.toFixed(2)+'px,'+dO.ty.toFixed(2)+'px) ':'')+'translateY('+P.bob.toFixed(2)+'px) rotate('+(P.tilt+slope+(dO?dO.rot:0)).toFixed(2)+'deg) scaleX('+(face?-1:1)+')'+(dO?' scale('+dO.sx.toFixed(3)+','+dO.sy.toFixed(3)+')':'');
+      hv.style.transform=(dO?'translate('+dO.tx.toFixed(2)+'px,'+dO.ty.toFixed(2)+'px) ':'')+(mo?'translateX('+(mo.tx*S*sx).toFixed(2)+'px) ':'')+'translateY('+P.bob.toFixed(2)+'px) rotate('+(P.tilt+slope+(dO?dO.rot:0)+(mo?mo.rot:0)).toFixed(2)+'deg) scaleX('+(face?-1:1)+')'+(dO?' scale('+dO.sx.toFixed(3)+','+dO.sy.toFixed(3)+')':(mo?' scale('+mo.sx.toFixed(4)+','+mo.sy.toFixed(4)+')':''));
       hv.style.visibility='visible';el.style.visibility='hidden';
       return;
     }
@@ -1942,8 +2005,8 @@ function slopeFor(key,x,spriteW){
 // ===== V19: pernas do Kaelen acompanham o deslocamento (sem "deslizar") =====
 const KAELEN_STRIDE_PX=14;   // quanto o Kaelen avança (px do jogo) a cada ciclo completo de 8 quadros (= 2 passos). MAIOR = pernas mais lentas; MENOR = mais rápidas
 const gait={p:{on:false,dist:0,lastX:0,carry:0,lastFr:-1},e:{on:false,dist:0,lastX:0,carry:0,lastFr:-1}};
-const DOLMEN_STRIDE_PX=14;   // V26: quanto o Dolmen avança (px do jogo) a cada ciclo de 8 quadros (4 patas, 2 pisadas pesadas por ciclo). MAIOR = pisadas mais espaçadas
-const GAIT_CFG={Vespera:{stride:12,steps:[0,4]},Kaelen:{stride:KAELEN_STRIDE_PX,steps:[2,6]},Dolmen:{stride:DOLMEN_STRIDE_PX,steps:[0,4]},Karai:{stride:12.35,steps:[0,4]},Lyra:{stride:26,steps:[]}};   // steps = quadros em que o(s) pé(s) encosta(m) no chão
+const DOLMEN_STRIDE_PX=13.32;   // V71: casada com a nova folha (rig)   // V26: quanto o Dolmen avança (px do jogo) a cada ciclo de 8 quadros (4 patas, 2 pisadas pesadas por ciclo). MAIOR = pisadas mais espaçadas
+const GAIT_CFG={Vespera:{stride:12,steps:[0,4]},Kaelen:{stride:KAELEN_STRIDE_PX,steps:[2,6]},Dolmen:{stride:DOLMEN_STRIDE_PX,steps:[0,4]},Karai:{stride:11.39,steps:[0,4]},Lyra:{stride:26,steps:[]}};   // steps = quadros em que o(s) pé(s) encosta(m) no chão
 function gaitFrame(key,x,walking,heroName){
   const g=gait[key],cfg=GAIT_CFG[heroName||'Kaelen']||GAIT_CFG.Kaelen;
   if(!walking){if(g.on){g.on=false;g.carry=Math.round((((g.carry+g.dist/(g.stride||KAELEN_STRIDE_PX))%1+1)%1)*16)/16}return 0}   // ao parar, guarda a fase: o próximo passo começa na outra perna
@@ -3266,7 +3329,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V70'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V71'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -4350,7 +4413,7 @@ function defPost(cvEl,o,seed){   // pós-processo no canvas do herói (já pinta
     g.globalAlpha=1;g.globalCompositeOperation='source-over';
   }
 }
-function v46Reset(){try{defReset()}catch(_){}try{progMatchReset()}catch(_){}IMPX=[];nfxP=[];nfxI=[];surrenderSide='';try{closeSurrender()}catch(_){}try{killReset()}catch(_){}WD.sig='';WD.aiTries=0;ISL=null}
+function v46Reset(){HM.p=null;HM.e=null;try{defReset()}catch(_){}try{progMatchReset()}catch(_){}IMPX=[];nfxP=[];nfxI=[];surrenderSide='';try{closeSurrender()}catch(_){}try{killReset()}catch(_){}WD.sig='';WD.aiTries=0;ISL=null}
 function v46Enter(){
   setTimeout(()=>{try{
     const mine=[].concat(HERO_FILES[hero]||[],HERO_FILES[enemyHero]||[]),miss=[...DIAG.missing].filter(f=>mine.some(m=>f.endsWith(m)));

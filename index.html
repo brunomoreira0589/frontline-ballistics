@@ -1,4 +1,6 @@
-<!-- V68: ANIMAÇÕES EXCLUSIVAS DE DERROTA (só visual; não mexe em física, dano nem online). Quando a vida chega a 0 (qualquer causa: tiro, especial, bomba, lança, névoa), o herói derrotado faz a sua sequência (~1,5-1,8 s) e só depois aparece a tela de fim: Kaelen (o tanque engasga, tomba para a frente, apaga e solta fumaça e faíscas), Lyra (velas e cristais apagam, o navio inclina e afunda devagar soltando cacos de cristal), Dolmen (as runas se apagam, a carcaça racha e desmorona em blocos, com pedras e poeira), Karaí (a onça cede e cai de lado, poeira e folhas no chão), Véspera (o corpo se encolhe e se desfaz em névoa verde). Queda no buraco continua com a animação de queda. Versão online V68. -->
+<!-- V70: ANDAR do KARAÍ refeito com RECORTE (rig 2D) a partir da arte do card: corpo + rabo + 4 pernas em 2 peças (perna e pata) que GIRAM nas articulações, sem esticar nem deformar; pata apoiada plantada no chão (passada GAIT_CFG.Karai = 12,35, casada com a folha); a pata no ar sobe e dobra os dedos; corpo sobe/desce a cada apoio. Nova imagens/karai_walk.png (16 quadros 365x268, mesmo formato). Versão online V70. -->
+<!-- V69: (1) DERROTA da LYRA refeita: o navio leva o golpe (tranco, clarão e estouro de cristais), balança sem controle, mergulha de bico soltando fumaça e se despedaça ao bater no chão; (2) DERROTA da VÉSPERA refeita: convulsiona dando ferroadas no ar (quadros do ataque), empina, desaba com um estouro de veneno e se desfaz em névoa verde que sobe girando; (3) ANDAR do KARAÍ sem arrasto: a pata no chão agora anda para trás exatamente na velocidade do deslocamento (fica PLANTADA) e todas as patas têm a mesma passada; GAIT_CFG.Karai.stride ajustado para 17,5. Kaelen e Dolmen iguais à V68. Versão online V69. -->
+<!-- V68: ANIMAÇÕES EXCLUSIVAS DE DERROTA por herói (só visual). A tela de fim espera a animação. Queda no buraco e rendição continuam como antes. -->
 <!-- V67: (1) ícone do ESPECIAL pronto: fogo REALISTA por partículas (corpo da chama atrás do ícone, lambidas, fagulhas, fumaça e brilho tremulando; canvas, sem imagem); (2) especial da Véspera: quem estiver dentro da névoa leva o 1º dano NA HORA do impacto; depois a névoa continua os 2 turnos normais; (3) PROGRESSÃO DA CONTA: 24 patentes (Novato I a Lendário III), XP por vitória (+120) e derrota (+50), abandono/rendição = 0, sem XP para quem fica parado; patente na tela inicial e painel de XP no fim da partida; (4) impactos mais fortes: clarão, linhas de impacto, onda de choque no chão e tremor proporcional ao dano. Inclui tudo da V66. Versão online V67. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V66: (1) Karaí: andar refeito com a PERNA INTEIRA balançando; (2) Lyra parada flutua como navio voador; (3) HUD sem a barra de especial; (5) especial do Dolmen com poeira e pedrinhas (sem fogo); (6) área de impacto por PIXEL (HIT_MASKS); (7) especial da Véspera sem efeito de impacto além da névoa. -->
 <!-- V65: (1) a IA foge da névoa da Véspera; (2) especial do Dolmen: pedra girando no ar (proj_dolmen_rocha.png), rastro de fogo e brasas; (3) especial do Kaelen: fogo na ponta de trás do míssil; (4) Véspera maior e SEM ESTICAR (a arte era esticada ~40%); (5) folha da Véspera mais nítida, com contorno fino (vespera_anim.png refeita); (6) desfoque leve no cenário (BG_BLUR). Versão online V65. Visual in this file was generated with Microsoft Copilot. -->
@@ -1862,23 +1864,22 @@ function syncDomCharacters(){
         P={key,layers,glow:false,bob:isFrozen?0:(name==='Lyra'?Math.sin(now/560)*4*S*sx:(key==='idle'?Math.sin(now/680)*1.1*S:0)),tilt:(name==='Lyra'&&!isFrozen)?Math.sin(now/830+1.3)*.55:0};   // V66: a Lyra flutua devagar, como um navio voador   // balanço contínuo e bem pequeno entre as trocas de quadro (a Lyra já paira)
       }
     }
-    const dD=DEFS[side];
-      if(dD){   // V68: derrotado: pose parada (quadro 0) e sem balanço
-        if(name==='Vespera'&&vesperaAnim.complete&&vesperaAnim.naturalWidth)P={key:'v0',layers:[layerOf(vesperaAnim,6,3,0,0,GEO1)],glow:false,bob:0,tilt:0};
-        else{const aS=animImg[name.toLowerCase()];if(aS&&aS.complete&&aS.naturalWidth)P={key:'idle',layers:[layerOf(aS,3,3,0,0,actGeo(name),1)],glow:false,bob:0,tilt:0}}
-      }
+    const dD=DEFS[side],dO=dD?defPose(dD,now,S*sx):null;
+    if(dD){   // V68: derrotado: pose fixa (ou os quadros que a derrota pedir) e sem balanço
+      if(name==='Vespera'&&vesperaAnim.complete&&vesperaAnim.naturalWidth){const f=dO.fr||[0,0];P={key:'vd'+f[0]+'_'+f[1],layers:[layerOf(vesperaAnim,6,3,f[0],f[1],GEO1)],glow:false,bob:0,tilt:0}}
+      else{const aS=animImg[name.toLowerCase()];if(aS&&aS.complete&&aS.naturalWidth)P={key:'idle',layers:[layerOf(aS,3,3,0,0,actGeo(name),1)],glow:false,bob:0,tilt:0}}
+    }
     if(P){
-      const layers=heroBlend(tkey,name,P.key,P.layers,now),box=heroBox(name),dp=Math.min(window.devicePixelRatio||1,3);
+      const layers=dD?P.layers:heroBlend(tkey,name,P.key,P.layers,now),box=heroBox(name),dp=Math.min(window.devicePixelRatio||1,3);
       const bw=(box.x1-box.x0)*w,bh=(box.y1-box.y0)*h;
       hv.style.width=bw+'px';hv.style.height=bh+'px';
       hv.style.left=(cv.offsetLeft+x*sx-w/2+box.x0*w)+'px';hv.style.top=(cv.offsetTop+(yb-CAM.y)*sy-h+box.y0*h)+'px';   // V29: -CAM.y = câmera
       hv.style.transformOrigin=((.5-box.x0)*w)+'px '+((1-box.y0)*h)+'px';   // gira e espelha em torno do centro/pé do sprite, não do canvas (que tem margem)
       const pw=Math.max(16,Math.round(bw*dp)),ph=Math.max(16,Math.round(bh*dp));
       if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
-        paintHero(hv,box,layers,P.glow?18*S*sx*dp:0);
-        const dO=dD?defPose(dD,now,S*sx):null;   // V68
-        if(dO){defPost(hv,dO,(tkey==='p'?13:29));hv.style.filter=dO.f;hv._def=true}else if(hv._def){hv.style.filter='';hv._def=false}
-        hv.style.transform=(dO?'translate('+dO.tx.toFixed(2)+'px,'+dO.ty.toFixed(2)+'px) ':'')+'translateY('+P.bob.toFixed(2)+'px) rotate('+(P.tilt+slope+(dO?dO.rot:0)).toFixed(2)+'deg) scaleX('+(face?-1:1)+')'+(dO?' scale('+dO.sx.toFixed(3)+','+dO.sy.toFixed(3)+')':'');
+      paintHero(hv,box,layers,P.glow?18*S*sx*dp:0);
+      if(dO){defPost(hv,dO,(tkey==='p'?13:29));hv.style.filter=dO.f;hv._def=true}else if(hv._def){hv.style.filter='';hv._def=false}   // V68
+      hv.style.transform=(dO?'translate('+dO.tx.toFixed(2)+'px,'+dO.ty.toFixed(2)+'px) ':'')+'translateY('+P.bob.toFixed(2)+'px) rotate('+(P.tilt+slope+(dO?dO.rot:0)).toFixed(2)+'deg) scaleX('+(face?-1:1)+')'+(dO?' scale('+dO.sx.toFixed(3)+','+dO.sy.toFixed(3)+')':'');
       hv.style.visibility='visible';el.style.visibility='hidden';
       return;
     }
@@ -1942,7 +1943,7 @@ function slopeFor(key,x,spriteW){
 const KAELEN_STRIDE_PX=14;   // quanto o Kaelen avança (px do jogo) a cada ciclo completo de 8 quadros (= 2 passos). MAIOR = pernas mais lentas; MENOR = mais rápidas
 const gait={p:{on:false,dist:0,lastX:0,carry:0,lastFr:-1},e:{on:false,dist:0,lastX:0,carry:0,lastFr:-1}};
 const DOLMEN_STRIDE_PX=14;   // V26: quanto o Dolmen avança (px do jogo) a cada ciclo de 8 quadros (4 patas, 2 pisadas pesadas por ciclo). MAIOR = pisadas mais espaçadas
-const GAIT_CFG={Vespera:{stride:12,steps:[0,4]},Kaelen:{stride:KAELEN_STRIDE_PX,steps:[2,6]},Dolmen:{stride:DOLMEN_STRIDE_PX,steps:[0,4]},Karai:{stride:28,steps:[0,4]},Lyra:{stride:26,steps:[]}};   // steps = quadros em que o(s) pé(s) encosta(m) no chão
+const GAIT_CFG={Vespera:{stride:12,steps:[0,4]},Kaelen:{stride:KAELEN_STRIDE_PX,steps:[2,6]},Dolmen:{stride:DOLMEN_STRIDE_PX,steps:[0,4]},Karai:{stride:12.35,steps:[0,4]},Lyra:{stride:26,steps:[]}};   // steps = quadros em que o(s) pé(s) encosta(m) no chão
 function gaitFrame(key,x,walking,heroName){
   const g=gait[key],cfg=GAIT_CFG[heroName||'Kaelen']||GAIT_CFG.Kaelen;
   if(!walking){if(g.on){g.on=false;g.carry=Math.round((((g.carry+g.dist/(g.stride||KAELEN_STRIDE_PX))%1+1)%1)*16)/16}return 0}   // ao parar, guarda a fase: o próximo passo começa na outra perna
@@ -3265,7 +3266,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V68'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V70'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -4246,17 +4247,17 @@ setInterval(()=>{
 // ===================================================================================================================
 // V46 · BLOCO 7 — ganchos de início/fim de partida e checagem de arquivos
 // ===================================================================================================================
-// V68
 
 // ===================================================================================================================
-// V68: DERROTA EXCLUSIVA POR HERÓI (só visual). DEFS[side] = {hero,t0,dur,d (direção para onde olha),seed,ev}
-// defTick: começa a sequência quando a vida chega a 0 e solta as partículas | defPose: movimento/cor do herói | defPost: desmoronar/dissolver no canvas
+// V68/V69: DERROTA EXCLUSIVA POR HERÓI (só visual). DEFS[side] = {hero,t0,dur,d (direção para onde olha),ev,last}
+// defTick: começa a sequência quando a vida chega a 0 e solta as partículas | defPose: movimento/cor/quadro | defPost: desmoronar/dissolver no canvas
 // ===================================================================================================================
-const DEF_MS={Kaelen:1500,Lyra:1800,Dolmen:1700,Karai:1500,Vespera:1800};
+const DEF_MS={Kaelen:1500,Lyra:1900,Dolmen:1700,Karai:1500,Vespera:2000};
 let DEFS={player:null,enemy:null};
 function defReset(){DEFS={player:null,enemy:null};for(const k of ['p','e']){const c=HERO_CV[k];if(c&&c._def){c.style.filter='';c._def=false}}}
 function defRemain(){const now=performance.now();let w=0;for(const k of ['player','enemy']){const d=DEFS[k];if(d)w=Math.max(w,d.t0+d.dur+300-now)}return w}
 const defSm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+function defShake(amp,ms){const nw=performance.now();if(nw>shakeUntil||amp>shakeAmp){shakeAmp=amp;shakeDur=ms;shakeUntil=nw+ms}}
 function defTick(now){
   for(const side of ['player','enemy']){
     const hp=side==='player'?php:ehp;
@@ -4270,32 +4271,62 @@ function defTick(now){
       for(const [k,at] of [['a',.06],['b',.3],['c',.55],['e',.8]])if(u>=at&&once(k)){const px_=X+(R()-.5)*b.w*.6,py_=top+b.h*(.3+R()*.4);addHitBurst(px_,py_,'Kaelen');for(let i=0;i<9;i++)nfxP.push({k:'sp',x:px_,y:py_,vx:(R()-.5)*3,vy:-1-R()*2.5,s:1.2+R()*1.4,g:.12,t:now,l:380+R()*300})}
       if(every(70))nfxP.push({k:'sm',x:X-d.d*b.w*.25+(R()-.5)*10,y:top+b.h*.2,vx:(R()-.5)*.3,vy:-.4-R()*.35,s:(6+R()*6)*S*1.6,am:1.3,t:now,l:1200+R()*700});
     }else if(d.hero==='Lyra'){
-      if(every(55)&&u<.85){nfxP.push({k:'st',x:X+(R()-.5)*b.w*.8,y:top+b.h*(.2+R()*.5),vx:(R()-.5)*.5,vy:.3+R()*.4,g:.05,s:(2.4+R()*2.4)*S*1.5,rot:R()*6.28,vr:(R()-.5)*.3,t:now,l:700+R()*400});
-        nfxP.push({k:'cp',c:'170,225,255',a0:.3,add:true,x:X+(R()-.5)*b.w*.6,y:b.yb-b.h*.3,vx:(R()-.5)*.3,vy:.15,s:(7+R()*6)*S*1.5,t:now,l:700+R()*400})}
+      if(once('hit')){defShake(5,260);addHitBurst(X,top+b.h*.45,'Lyra');   // tranco: estouro de cristais e faíscas
+        for(let i=0;i<14;i++)nfxP.push({k:'st',x:X+(R()-.5)*b.w*.5,y:top+b.h*(.3+R()*.4),vx:(R()-.5)*4,vy:-1.5-R()*2.5,g:.1,s:(2.6+R()*2.6)*S*1.5,rot:R()*6.28,vr:(R()-.5)*.4,t:now,l:800+R()*400});
+        for(let i=0;i<10;i++)nfxP.push({k:'sp',x:X,y:top+b.h*.45,vx:(R()-.5)*4,vy:-1-R()*2.5,s:1.2+R()*1.4,g:.1,t:now,l:350+R()*300})}
+      if(u>.2&&u<.74&&every(40)){   // mergulho: rastro de fumaça e cacos
+        nfxP.push({k:'sm',x:X-d.d*b.w*.15+(R()-.5)*b.w*.3,y:top+b.h*(.35+R()*.3),vx:(R()-.5)*.3,vy:-.5-R()*.4,s:(6+R()*7)*S*1.6,am:1.4,t:now,l:1000+R()*600});
+        if(R()<.5)nfxP.push({k:'st',x:X+(R()-.5)*b.w*.6,y:top+b.h*(.3+R()*.4),vx:(R()-.5)*1.5,vy:-.5-R()*1,g:.08,s:(2+R()*2)*S*1.5,rot:R()*6.28,vr:(R()-.5)*.4,t:now,l:700+R()*400})}
+      if(u>=.72&&once('crash')){defShake(8,380);   // bate no chão e se despedaça
+        for(let i=0;i<22;i++)nfxP.push({k:'st',x:X+(R()-.5)*b.w*.8,y:gy-R()*b.h*.3,vx:(R()-.5)*5,vy:-1.5-R()*3.5,g:.13,s:(2.6+R()*3)*S*1.5,rot:R()*6.28,vr:(R()-.5)*.5,t:now,l:900+R()*500});
+        for(let i=0;i<10;i++)nfxP.push({k:'du',c:'170,170,180',am:1.5,x:X+(R()-.5)*b.w,y:gy,vx:(R()-.5)*1.2,vy:-.2-R()*.4,s:(9+R()*10)*S*1.6,t:now,l:1100+R()*600});
+        for(let i=0;i<6;i++)nfxP.push({k:'cp',c:'170,225,255',a0:.45,add:true,x:X+(R()-.5)*b.w*.7,y:gy-b.h*.2,vx:(R()-.5)*.8,vy:-.3-R()*.3,s:(8+R()*8)*S*1.5,t:now,l:800+R()*400})}
     }else if(d.hero==='Dolmen'){
-      if(u>=.3&&once('crack')){const nw=performance.now();shakeDur=420;shakeAmp=7;shakeUntil=nw+420;
+      if(u>=.3&&once('crack')){defShake(7,420);
         for(let i=0;i<16;i++)nfxP.push({k:'pb',c:['#7a746b','#5f5a53','#8a8378','#6b4f35'][i%4],x:X+(R()-.5)*b.w*.8,y:top+b.h*(.2+R()*.6),vx:(R()-.5)*3.2,vy:-1.5-R()*2.5,g:.14,s:(2.5+R()*3.5)*S*1.7,rot:R()*6.28,vr:(R()-.5)*.5,t:now,l:900+R()*500});
         for(let i=0;i<7;i++)nfxP.push({k:'du',c:'150,122,88',am:1.6,x:X+(R()-.5)*b.w,y:gy,vx:(R()-.5)*.9,vy:-.2-R()*.3,s:(10+R()*10)*S*1.6,t:now,l:1300+R()*700})}
       if(u>=.3&&every(110))nfxP.push({k:'du',c:'140,112,80',am:1.3,x:X+(R()-.5)*b.w*.8,y:gy-R()*b.h*.3,vx:(R()-.5)*.6,vy:-.15-R()*.25,s:(8+R()*8)*S*1.6,t:now,l:1100+R()*600});
     }else if(d.hero==='Karai'){
-      if(u>=.45&&once('land')){const nw=performance.now();shakeDur=220;shakeAmp=4;shakeUntil=nw+220;
+      if(u>=.45&&once('land')){defShake(4,220);
         for(let i=0;i<9;i++)nfxP.push({k:'du',c:'150,128,96',am:1.4,x:X+(R()-.5)*b.w*1.1,y:gy,vx:(R()<.5?-1:1)*(.4+R()*.8),vy:-.15-R()*.3,s:(7+R()*8)*S*1.6,t:now,l:900+R()*500});
         for(let i=0;i<6;i++)nfxP.push({k:'lf',x:X+(R()-.5)*b.w*.8,y:top+b.h*(.3+R()*.4),vx:(R()-.5)*1.2,vy:-.6-R()*.8,g:.03,s:(2.4+R()*1.8)*S*1.5,rot:R()*6.28,vr:(R()-.5)*.4,w:90+R()*60,wa:.35,c:R()<.6?'96,196,86':'80,214,236',t:now,l:1100+R()*500})}
     }else if(d.hero==='Vespera'){
-      if(every(45)){const k=defSm(.15,.9,u);nfxP.push({k:'cp',c:R()<.6?'44,170,70':'120,230,100',a0:.55+.2*k,add:false,x:X+(R()-.5)*b.w*.8,y:top+b.h*(.2+R()*.7),vx:(R()-.5)*.5,vy:-.25-R()*.35,s:(8+R()*9)*S*1.5*(1+k),t:now,l:1000+R()*700});
-        if(R()<.5)nfxP.push({k:'gd',x:X+(R()-.5)*b.w*.6,y:top+b.h*(.3+R()*.5),vx:(R()-.5)*.4,vy:R()*.3,g:.09,s:(1.6+R()*1.6)*S*1.5,t:now,l:600+R()*400});
-        if(R()<.6)nfxP.push({k:'gl',x:X+(R()-.5)*b.w*.7,y:top+b.h*(.2+R()*.6),vx:(R()-.5)*1.2,vy:-.5-R()*.8,s:1.2+R()*1.4,g:.01,t:now,l:400+R()*300})}
+      if(u<.4&&every(90)){const tx_=X+d.d*b.w*.15,ty_=top+b.h*.15;nfxP.push({k:'gd',x:tx_,y:ty_,vx:(R()-.5)*1.6,vy:-.6-R()*.8,g:.1,s:(1.6+R()*1.4)*S*1.5,t:now,l:500+R()*300});nfxP.push({k:'gl',x:tx_,y:ty_,vx:(R()-.5)*2,vy:-.5-R()*1.2,s:1.2+R()*1.2,g:.02,t:now,l:300+R()*250})}   // ferroadas no ar: gotas de veneno
+      if(u>=.42&&once('slam')){defShake(7,360);   // desaba: estouro de veneno
+        for(let i=0;i<22;i++){const a=R()*Math.PI*2,sp=1+R()*2.6;nfxP.push({k:'cp',c:R()<.6?'44,170,70':'120,230,100',a0:.65,add:false,x:X+Math.cos(a)*b.w*.15,y:gy-b.h*.25+Math.sin(a)*b.h*.1,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*.5-.4,s:(9+R()*10)*S*1.5,t:now,l:1100+R()*700})}
+        for(let i=0;i<12;i++)nfxP.push({k:'gd',x:X+(R()-.5)*b.w*.4,y:gy-b.h*.3,vx:(R()-.5)*3.5,vy:-1.5-R()*2.5,g:.12,s:(1.8+R()*1.8)*S*1.5,t:now,l:700+R()*400})}
+      if(u>=.5&&every(35)){const a=now/180+R()*.6,r=b.w*(.15+R()*.25);   // névoa subindo em espiral
+        nfxP.push({k:'cp',c:R()<.6?'44,170,70':'120,230,100',a0:.6,add:false,x:X+Math.cos(a)*r,y:top+b.h*(.3+R()*.6),vx:-Math.sin(a)*1.1,vy:-.6-R()*.6,s:(8+R()*9)*S*1.5,t:now,l:1100+R()*700});
+        if(R()<.6)nfxP.push({k:'gl',x:X+(R()-.5)*b.w*.7,y:top+b.h*(.2+R()*.6),vx:(R()-.5)*1.2,vy:-.6-R()*.9,s:1.2+R()*1.4,g:.01,t:now,l:450+R()*300})}
     }
   }
   if(nfxP.length>NFX_CAP)nfxP.splice(0,nfxP.length-NFX_CAP);
 }
-function defPose(d,now,k){   // k = 1 unidade do desenho em px de tela. Devolve deslocamento, giro, escala, filtro e pós-processo
-  const u=Math.min(1,(now-d.t0)/d.dur),o={tx:0,ty:0,rot:0,sx:1,sy:1,f:'',post:null,c:0};
+function defPose(d,now,k){   // k = 1 unidade do desenho em px de tela
+  const u=Math.min(1,(now-d.t0)/d.dur),o={tx:0,ty:0,rot:0,sx:1,sy:1,f:'',post:null,c:0,fr:null};
   if(d.hero==='Kaelen'){const s=defSm(.1,.7,u);o.tx=u<.22?Math.sin(now/16)*3*k*(1-u/.22):0;o.rot=d.d*9*s;o.ty=5*k*s;o.f='brightness('+(1-.5*s).toFixed(3)+') saturate('+(1-.6*s).toFixed(3)+') sepia('+(.35*s).toFixed(3)+')'}
-  else if(d.hero==='Lyra'){const s=defSm(0,1,u);o.rot=d.d*18*s+Math.sin(now/140)*2*(1-s);o.ty=38*k*s*s;o.f='saturate('+(1-.65*s).toFixed(3)+') brightness('+(1-.4*s).toFixed(3)+')'}
+  else if(d.hero==='Lyra'){
+    const des=defSm(.15,.8,u);o.f='saturate('+(1-.7*des).toFixed(3)+') brightness('+(1-.4*des).toFixed(3)+')';
+    if(u<.22){const a=u/.22;   // tranco: é jogada para trás e para cima, balança sem controle, clarão
+      o.tx=-d.d*12*k*Math.sin(Math.min(1,a*2)*Math.PI/2);o.ty=-16*k*Math.sin(a*Math.PI);o.rot=-d.d*14*Math.sin(a*Math.PI)+Math.sin(now/32)*7*(1-a);
+      o.f='brightness('+(1+1.4*Math.pow(1-a,3)).toFixed(3)+') saturate('+(1-.3*a).toFixed(3)+')'}
+    else if(u<.72){const b=(u-.22)/.5,e=b*b;   // mergulho de bico, acelerando
+      o.tx=-d.d*12*k+d.d*34*k*e;o.ty=26*k*e;o.rot=d.d*42*e+Math.sin(now/55)*5*(1-b)}
+    else{const c=(u-.72)/.28;o.tx=d.d*22*k;o.ty=26*k;o.rot=d.d*(42-30*defSm(0,.35,c));o.ty=26*k+4*k*defSm(0,.35,c);o.post='crumble';o.c=c}   // bateu: se despedaça
+  }
   else if(d.hero==='Dolmen'){const s=defSm(0,.35,u);o.tx=u<.3?Math.sin(now/14)*2*k*(u/.3):0;o.f='grayscale('+(.8*s).toFixed(3)+') brightness('+(1-.35*s).toFixed(3)+')';o.post='crumble';o.c=Math.max(0,(u-.3)/.7)}
   else if(d.hero==='Karai'){const p=defSm(0,.45,u),q=Math.max(0,(u-.45)/.55),bo=Math.sin(Math.min(1,q*2)*Math.PI)*(1-q)*.04;o.sy=1-.27*p+bo;o.sx=1+.08*p;o.rot=-d.d*10*p;o.ty=3*k*p;const s=defSm(.2,1,u);o.f='brightness('+(1-.3*s).toFixed(3)+') saturate('+(1-.4*s).toFixed(3)+')'}
-  else if(d.hero==='Vespera'){const s=defSm(0,.5,u),g=defSm(0,1,u);o.sy=1-.28*s;o.sx=1+.05*s;o.f='sepia('+(.5*g).toFixed(3)+') hue-rotate('+(60*g).toFixed(1)+'deg) saturate('+(1+g).toFixed(3)+') brightness('+(1-.2*g).toFixed(3)+')';o.post='dissolve';o.c=Math.max(0,(u-.3)/.7)}
+  else if(d.hero==='Vespera'){
+    if(u<.42){const a=u/.42,pl=.5+.5*Math.sin(now/55);   // convulsão: ferroadas no ar (quadros do ataque), empina e treme
+      o.fr=[[2,3,4,3][Math.floor(now/75)%4],2];o.tx=Math.sin(now/21)*4*k*(1-a*.4);o.rot=-d.d*12*Math.sin(Math.min(1,a*1.4)*Math.PI/2)+Math.sin(now/40)*3;o.ty=-8*k*Math.sin(a*Math.PI);
+      o.f='brightness('+(1+.45*pl).toFixed(3)+') drop-shadow(0 0 '+(6+8*pl).toFixed(1)+'px rgba(90,255,120,.85))'}
+    else if(u<.52){const b=(u-.42)/.1;   // desaba
+      o.fr=[0,2];o.rot=-d.d*12+d.d*22*b;o.sy=1-.24*b;o.sx=1+.08*b;o.ty=6*k*b;o.f='brightness(1.3) drop-shadow(0 0 14px rgba(90,255,120,.9))'}
+    else{const c=(u-.52)/.48;   // se desfaz em névoa verde subindo
+      o.fr=[0,2];o.rot=d.d*10;o.sy=.76+.1*c;o.sx=1.08-.1*c;o.ty=(6-16*c)*k;
+      o.f='sepia('+(.5*c).toFixed(3)+') hue-rotate('+(60*c).toFixed(1)+'deg) saturate('+(1+c).toFixed(3)+') brightness('+(1.1-.2*c).toFixed(3)+') drop-shadow(0 0 '+(10+10*c).toFixed(1)+'px rgba(90,255,120,.9))';
+      o.post='dissolve';o.c=c*1.05}
+  }
   return o;
 }
 let DEF_DOTS=null;

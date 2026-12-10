@@ -1,3 +1,5 @@
+<!-- V65: (1) a IA foge da névoa da Véspera; (2) especial do Dolmen: pedra girando no ar (proj_dolmen_rocha.png), rastro de fogo e brasas; (3) especial do Kaelen: fogo na ponta de trás do míssil; (4) Véspera maior e SEM ESTICAR (a arte era esticada ~40%); (5) folha da Véspera mais nítida, com contorno fino (vespera_anim.png refeita); (6) desfoque leve no cenário (BG_BLUR). Versão online V65. Visual in this file was generated with Microsoft Copilot. -->
+<!-- V64: ABERTURA nova, cinemática e em camadas: fundo novo (abertura_fundo.jpg), os 5 heróis (cards) entrando em cena com parallax e poeira, emblema novo (abertura_emblema.png) e logotipo em curvas (nítido em qualquer tela, letras animadas), dicas de jogo no carregamento, tela de créditos, modo econômico automático e proporção que preenche qualquer aparelho (antes: arte 3:2 com barras borradas nas laterais, só 4 dos 5 heróis, logo desenhado por IA dentro da imagem). Versão online V64. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V63: o dano da névoa da Véspera passou do INÍCIO para o FIM do turno do alvo (ele joga e pode sair da área antes de levar o dano); versão online V63. -->
 <!-- V62: (1) repouso/mira/disparo dos heróis com TROCA SECA de quadros (o cross-fade de poses diferentes gerava efeito fantasma); (2) rastro de percurso para os ESPECIAIS de Kaelen, Lyra, Dolmen, Karaí (inclui as lanças do leque) e Véspera; (3) névoa da Véspera dá dano em CADA um dos 2 turnos do alvo (antes envelhecia também no turno da dona e sumia após o 1º dano); (4) vida mostrada em percentual (100%); versão online V62. -->
 <!-- V61 (cumulativa sobre a V60): limpeza de imagens e código inativo. Removidos do código: tank()/skinTank()/drawOpponent() (desenho antigo dos heróis, sem chamadas desde a V54.1), drawFrozenFx()+ICE_PTS, awardSpecial(), mobileAngle(), platformTopY(), sndSetOn(), drawTerrainDamage(), constantes SKIN_KAELEN/SKIN_LYRA/BATTLE_BG, imagens kaelenWalk8/kaelenNatural8, skinKaelen/skinLyra/skinDolmen/skinKarai, 3 referências a arquivos inexistentes (ceu_alto.jpg, image_05.png, image_06.png) e o parâmetro ?arte=. Correção: no desktop os dois botões de andar mostravam a seta para a direita; agora o esquerdo é a seta da direita espelhada. O jogo passa a aguardar as 5 folhas de animação no carregamento (sem elas aparece a mensagem de arquivo ausente). Arquivos a apagar de imagens/: ic_atirar.png, proj_vespera_ferrão.png, ic_andar_esquerda.png, kaelen_idle.png, lyra_idle.png, dolmen_idle.png, karai_idle.png. ic_andar_direita.png reduzido para 256 px. Nenhuma regra de jogo mudou. -->
@@ -374,39 +376,116 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
     .hudCard.dead{filter:grayscale(1);opacity:.5}
     @media(min-width:900px) and (min-height:561px){.arenaHud .hudTeam.duo .hudCard{max-width:210px}.hudTeam.duo .hudAv{width:34px;height:34px}.hudTeam.duo .hudLine{font-size:10px}}
 
-    /* ===== V44: TELA DE ABERTURA ===== */
-    #splash{position:fixed;inset:0;z-index:1500;background:#050b16;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:opacity .6s ease,transform .6s ease}
-    #splash.out{opacity:0;transform:scale(1.04)}   /* continua segurando o toque até sumir: o 'clique' do mesmo toque não pode cair num botão do menu que está embaixo */
-    #splash .spBg{position:absolute;inset:-8%;background:#0b1a33 center/cover no-repeat;filter:blur(22px) brightness(.55) saturate(1.25)}
-    #splash .spArt{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;animation:spKen 22s ease-in-out infinite alternate;will-change:transform}
-    @keyframes spKen{from{transform:scale(1) translate3d(0,0,0)}to{transform:scale(1.055) translate3d(-.5%,.6%,0)}}
-    #splash .spShade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 45%,rgba(2,6,16,.72) 100%),linear-gradient(180deg,rgba(3,8,20,.55) 0%,rgba(3,8,20,0) 24%,rgba(3,8,20,0) 70%,rgba(3,8,20,.7) 100%)}
+    /* ===== V64: ABERTURA CINEMÁTICA EM CAMADAS (fundo + 5 heróis + emblema + logo em curvas) =====
+       Camadas: fundo (imagens/abertura_fundo.jpg) -> raios de luz -> heróis (cards) -> partículas -> vinheta -> logo -> interface.
+       --u = unidade de tamanho: a menor entre a altura da tela e 47% da largura (os heróis e o logo se medem por ela, então servem em qualquer proporção). */
+    #splash{position:fixed;inset:0;z-index:1500;background:#0a0820;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation;--u:min(100vh,47vw);--lw:calc(var(--u)*.98)}
+    @supports (height:100dvh){#splash{--u:min(100dvh,47vw)}}
+    @media (max-aspect-ratio:8/5){#splash{--u:min(100vh,58vw)}}   /* telas menos largas (tablet 4:3, 16:10): os heróis e o logo ganham escala */
+    @media (max-aspect-ratio:8/5){@supports (height:100dvh){#splash{--u:min(100dvh,58vw)}}}
+    #splash .abBg{position:absolute;inset:-5%;background:#241552 url('imagens/abertura_fundo.jpg') 50% 56%/cover no-repeat;will-change:transform;opacity:0;transition:opacity 1.2s ease}
+    #splash.play .abBg{opacity:1;animation:abKen 34s ease-in-out infinite alternate}
+    @keyframes abKen{from{scale:1}to{scale:1.07}}
+    #splash .abRays{position:absolute;left:50%;top:18%;width:100vmax;height:100vmax;margin:-50vmax 0 0 -50vmax;pointer-events:none;opacity:0;transition:opacity 2s ease 1.7s;
+      background:repeating-conic-gradient(from 0deg,rgba(255,226,160,.2) 0 3deg,transparent 3deg 11deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 46%);mask:radial-gradient(circle,#000 0,transparent 46%)}
+    #splash.play .abRays{opacity:.7;animation:abBreath 7s ease-in-out 3.7s infinite alternate}
+    @keyframes abBreath{from{opacity:.5}to{opacity:.85}}
+    #splash .abShade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 58%,rgba(0,0,0,0) 48%,rgba(8,4,26,.62) 100%),linear-gradient(180deg,rgba(8,4,26,.5) 0%,rgba(8,4,26,0) 26%,rgba(8,4,26,0) 66%,rgba(8,4,26,.72) 100%)}
     #splash canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-    #splash .spTitle{position:absolute;top:calc(3vh + env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;animation:spTitleIn 1.1s cubic-bezier(.2,.9,.3,1.15) .25s both}
-    @keyframes spTitleIn{from{opacity:0;transform:translateX(-50%) translateY(-26px) scale(.86)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
-    .spT{position:relative;display:inline-block;font-family:Impact,Haettenschweiler,'Arial Black','Arial Narrow',Arial,sans-serif;font-weight:900;text-transform:uppercase;line-height:.95}
-    .spT::before{content:attr(data-t);position:absolute;left:0;top:0;z-index:0;color:#2b1305;-webkit-text-stroke:.24em #2b1305;text-shadow:0 .09em 0 #2b1305,0 .2em .32em rgba(0,0,0,.65)}
-    .spT span{position:relative;z-index:1;color:transparent;-webkit-background-clip:text;background-clip:text;background-size:260% 100%,100% 100%;animation:spShine 3.8s ease-in-out 1.4s infinite}
-    .spT1{font-size:clamp(34px,13.5vh,104px);letter-spacing:.05em}
-    .spT1 span{background-image:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.9) 50%,transparent 58%),linear-gradient(180deg,#fff7cf 0%,#ffd75f 36%,#e58f1d 62%,#ffe590 100%)}
-    .spT2{font-size:clamp(22px,8.2vh,62px);letter-spacing:.34em;margin:.1em -.34em 0 0}
-    .spT2 span{background-image:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.85) 50%,transparent 58%),linear-gradient(180deg,#e9fdff 0%,#6fdcf5 40%,#1d86b3 66%,#8fe9ff 100%)}
-    @keyframes spShine{0%,18%{background-position:130% 0,0 0}58%,100%{background-position:-60% 0,0 0}}
-    #splash .spTag{display:table;margin:1.2vh auto 0;padding:.7em 1.4em .7em 1.7em;border-radius:99px;background:rgba(6,14,30,.5);font:800 clamp(8px,1.9vh,13px)/1 Inter,Arial,sans-serif;letter-spacing:.34em;color:#ffe9b0;text-shadow:0 1px 6px #000,0 0 12px rgba(255,190,80,.5)}
-    #splash .spTag::before,#splash .spTag::after{content:'';display:inline-block;width:clamp(14px,5vw,56px);height:2px;margin:0 .8em;vertical-align:middle;background:linear-gradient(90deg,transparent,#ffd166,transparent)}
-    #splash .spBottom{position:absolute;left:0;right:0;bottom:calc(4.2vh + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:1.1vh}
-    #splash .spLoad{width:min(56vw,380px);text-align:center;font:800 clamp(8px,1.8vh,11px)/1 Inter,Arial,sans-serif;letter-spacing:.2em;color:#cfe6f5;text-shadow:0 1px 5px #000;transition:opacity .4s}
-    #splash .spBar{height:7px;margin-top:.8vh;border-radius:9px;background:rgba(5,14,30,.75);border:1px solid rgba(255,214,120,.55);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.6)}
-    #splash .spBar i{display:block;height:100%;width:0%;border-radius:9px;background:linear-gradient(90deg,#ff9a3c,#ffd75f);transition:width .25s ease;box-shadow:0 0 10px rgba(255,200,90,.7)}
-    #splash .spTap{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s;font:900 clamp(13px,3.6vh,24px)/1 Inter,Arial,sans-serif;letter-spacing:.2em;color:#fff;text-shadow:0 0 14px rgba(255,214,120,.9),0 2px 8px #000;padding:1.3vh 2.6vh;border:2px solid rgba(255,214,120,.85);border-radius:99px;background:rgba(6,16,34,.62);box-shadow:0 0 22px rgba(255,190,80,.35)}
-    #splash.ready .spLoad{opacity:0;pointer-events:none;position:absolute}
-    #splash.ready .spTap{opacity:1;transform:none;animation:spPulse 1.5s ease-in-out infinite}
-    @keyframes spPulse{0%,100%{box-shadow:0 0 14px rgba(255,190,80,.25);transform:scale(1)}50%{box-shadow:0 0 30px rgba(255,200,90,.75);transform:scale(1.045)}}
-    #splash .spCredit{position:absolute;left:10px;bottom:calc(5px + env(safe-area-inset-bottom));font:600 9px Inter,Arial,sans-serif;color:rgba(220,235,250,.55);letter-spacing:.04em}
-    #splash .spVer{position:absolute;right:10px;bottom:calc(5px + env(safe-area-inset-bottom));font:700 9px Inter,Arial,sans-serif;color:rgba(220,235,250,.55);letter-spacing:.12em}
-    #splash .spFade{position:absolute;inset:0;background:#000;pointer-events:none;animation:spFade 1s ease .05s both}
-    @keyframes spFade{from{opacity:1}to{opacity:0;visibility:hidden}}
-    @media(prefers-reduced-motion:reduce){#splash .spArt,#splash .spT span,#splash.ready .spTap{animation:none}}
+    /* ----- heróis ----- */
+    #splash .abH{position:absolute;left:var(--x);bottom:var(--b);height:calc(var(--u)*var(--hh));aspect-ratio:var(--ar);transform:translateX(-50%);pointer-events:none;z-index:var(--z)}
+    #splash .abHp{position:absolute;inset:0;will-change:transform}
+    #splash .abHi{position:absolute;inset:0;opacity:0;will-change:transform,opacity}
+    #splash .abHi img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;transform:scaleX(var(--flip))}
+    #splash .abSh{position:absolute;left:8%;right:8%;bottom:-1%;height:9%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(8,4,20,.62) 0,rgba(8,4,20,0) 70%);transform:scaleX(var(--flip))}
+    #splash .abH.in .abHi{animation:abIn 1.15s cubic-bezier(.17,.9,.27,1.08) both}
+    @keyframes abIn{0%{opacity:0;transform:translate(var(--fx),var(--fy)) scale(1.18)}38%{opacity:1}100%{opacity:1;transform:none}}
+    #splash .abH.in.idle .abHi{animation:abIn 1.15s cubic-bezier(.17,.9,.27,1.08) both,abBob var(--bob,3.4s) ease-in-out 1.2s infinite alternate}
+    @keyframes abBob{from{transform:translateY(0) rotate(0)}to{transform:translateY(calc(var(--u)*-.008)) rotate(var(--rot,0deg))}}
+    /* ----- logo ----- */
+    #splash .abLogoWrap{position:absolute;top:calc(2.2vh + env(safe-area-inset-top));left:50%;width:var(--lw);margin-left:calc(var(--lw)*-.5);display:flex;flex-direction:column;align-items:center;pointer-events:none;will-change:transform}
+    #splash .abEmbW{position:relative;width:calc(var(--lw)*.3);margin-bottom:calc(var(--lw)*-.07);z-index:0}
+    #splash .abEmbGlow{position:absolute;left:-32%;right:-32%;top:-45%;bottom:-45%;border-radius:50%;background:radial-gradient(circle,rgba(130,235,255,.6) 0,rgba(130,235,255,0) 60%);opacity:0;pointer-events:none}
+    #splash.play .abEmbGlow{animation:abGlowIn .9s ease 1.6s both,abGlowPulse 3.6s ease-in-out 2.6s infinite alternate}
+    @keyframes abGlowIn{to{opacity:.75}}
+    @keyframes abGlowPulse{from{opacity:.4}to{opacity:.85}}
+    #splash .abEmb{display:block;width:100%;height:auto;opacity:0;transform-origin:50% 60%;filter:drop-shadow(0 calc(var(--lw)*.012) calc(var(--lw)*.02) rgba(10,4,30,.6))}
+    #splash.play .abEmb{animation:abEmb 1.1s cubic-bezier(.2,.9,.25,1.15) 1.55s both}
+    @keyframes abEmb{0%{opacity:0;transform:scale(.45) rotate(-8deg)}55%{opacity:1;transform:scale(1.1) rotate(2deg)}100%{opacity:1;transform:none}}
+    #splash .abLogo{display:block;width:var(--lw);height:auto;overflow:visible;position:relative;z-index:1}
+    #splash .abL{opacity:0;transform-box:fill-box;transform-origin:50% 100%}
+    #splash.play .abL{animation:abLetter .75s cubic-bezier(.2,.9,.25,1.18) var(--d) both}
+    @keyframes abLetter{0%{opacity:0;transform:translateY(-90px) scale(1.55)}50%{opacity:1}100%{opacity:1;transform:none}}
+    #splash .abGlowAll{fill:#ff9d28;stroke:#ff9d28;stroke-width:20;stroke-linejoin:round;opacity:0}
+    #splash.play .abGlowAll{animation:abGlowAllIn 1s ease 2.7s both}
+    @keyframes abGlowAllIn{to{opacity:.4}}
+    #splash .abL .st{fill:#1d0d06;stroke:#1d0d06;stroke-width:21;stroke-linejoin:round}
+    #splash .abL1 .fi{fill:url(#abGold);stroke:url(#abGold);stroke-width:2.5;stroke-linejoin:round}
+    #splash .abL2 .st{stroke-width:11}
+    #splash .abL2 .fi{fill:url(#abIce);stroke:url(#abIce);stroke-width:1.2;stroke-linejoin:round}
+    #splash .abL .hl{fill:none;stroke:#fffbe2;stroke-width:5;opacity:.75;stroke-linejoin:round}
+    #splash .abL .sh{fill:none;stroke:#7a3504;stroke-width:6;opacity:.5;stroke-linejoin:round}
+    #splash .abL .shn{fill:url(#abShn);opacity:.9}
+    #splash.play .abL .shn{animation:abSheen 6.5s ease-in-out 3.9s 3}
+    @keyframes abSheen{0%,14%{transform:skewX(-18deg) translateX(0)}56%,100%{transform:skewX(-18deg) translateX(1960px)}}
+    #splash .abPlaq{opacity:0;transform-box:fill-box;transform-origin:50% 50%}
+    #splash.play .abPlaq{animation:abPlaq .7s cubic-bezier(.2,.9,.3,1.05) 2.55s both}
+    @keyframes abPlaq{0%{opacity:0;transform:scaleX(.1)}100%{opacity:1;transform:none}}
+    #splash .abPlaq .pl0{fill:url(#abPlB)}
+    #splash .abPlaq .pl1{fill:url(#abPl);stroke:#ffd98a;stroke-width:1.5}
+    #splash .abPlaq .pd{fill:#ffd77a;stroke:#5a2a05;stroke-width:3}
+    #splash .abTag{margin-top:calc(var(--lw)*.014);padding:.6em 1.5em .6em 1.8em;border-radius:99px;background:rgba(10,6,30,.52);font:800 clamp(8px,calc(var(--lw)*.026),14px)/1 Inter,Arial,sans-serif;letter-spacing:.34em;color:#ffe9b0;text-shadow:0 1px 6px #000,0 0 12px rgba(255,190,80,.5);white-space:nowrap;opacity:0;transform:translateY(6px)}
+    #splash.play .abTag{animation:abFadeUp .8s ease 3.3s both}
+    @keyframes abFadeUp{to{opacity:1;transform:none}}
+    #splash .abRing{position:absolute;left:50%;top:calc(2.2vh + var(--lw)*.1);width:calc(var(--lw)*.34);aspect-ratio:1;margin:calc(var(--lw)*-.17) 0 0 calc(var(--lw)*-.17);border-radius:50%;border:3px solid rgba(170,240,255,.9);opacity:0;pointer-events:none;box-shadow:0 0 30px rgba(120,230,255,.8)}
+    #splash.play .abRing{animation:abRing 1.2s ease-out 1.8s both}
+    @keyframes abRing{0%{opacity:.95;transform:scale(.3)}100%{opacity:0;transform:scale(3.4)}}
+    /* ----- interface inferior ----- */
+    #splash .abBottom{position:absolute;left:0;right:0;bottom:calc(3.4vh + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:1vh;z-index:5}
+    #splash .abLoad{width:min(56vw,380px);padding:1.4vh 2vh 1.2vh;border-radius:14px;background:rgba(8,6,28,.5);box-shadow:0 0 22px 8px rgba(8,6,28,.45);text-align:center;font:800 clamp(8px,1.8vh,11px)/1 Inter,Arial,sans-serif;letter-spacing:.2em;color:#e1ecff;text-shadow:0 1px 5px #000;transition:opacity .45s}
+    #splash .abBar{height:7px;margin-top:.9vh;border-radius:9px;background:rgba(8,6,28,.78);border:1px solid rgba(255,214,120,.6);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.6)}
+    #splash .abBar i{display:block;height:100%;width:0%;border-radius:9px;background:linear-gradient(90deg,#ff9a3c,#ffd75f,#fff1b0);transition:width .3s ease;box-shadow:0 0 10px rgba(255,200,90,.75);position:relative;overflow:hidden}
+    #splash .abBar i::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);transform:translateX(-100%);animation:abBarShine 1.4s linear infinite}
+    @keyframes abBarShine{to{transform:translateX(100%)}}
+    #splash .abTip{margin-top:1.1vh;min-height:1.4em;font:600 clamp(9px,2vh,12px)/1.25 Inter,Arial,sans-serif;letter-spacing:.02em;color:#d4def5;text-shadow:0 1px 6px #000;opacity:0;transition:opacity .5s}
+    #splash .abTip.on{opacity:.95}
+    #splash .abTip b{color:#ffd166;font-weight:800;letter-spacing:.14em;margin-right:.5em}
+    #splash .abTap{opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .55s,transform .55s;font:900 clamp(13px,3.5vh,23px)/1 Inter,Arial,sans-serif;letter-spacing:.2em;color:#fff;text-shadow:0 0 14px rgba(255,214,120,.9),0 2px 8px #000;padding:1.35vh 3vh;border:2px solid rgba(255,214,120,.95);border-radius:99px;background:linear-gradient(180deg,rgba(52,30,92,.88),rgba(14,8,38,.9));box-shadow:0 0 18px rgba(255,190,80,.35)}
+    #splash.ready .abLoad{opacity:0;pointer-events:none;position:absolute}
+    #splash.tap .abTap{opacity:1;transform:none;animation:abPulse 1.6s ease-in-out infinite}
+    @keyframes abPulse{0%,100%{box-shadow:0 0 14px rgba(255,190,80,.25);transform:scale(1)}50%{box-shadow:0 0 32px rgba(255,200,90,.8);transform:scale(1.045)}}
+    #splash .abCredBtn{position:absolute;left:10px;bottom:calc(6px + env(safe-area-inset-bottom));padding:6px 8px;font:700 10px Inter,Arial,sans-serif;letter-spacing:.1em;color:rgba(226,238,255,.78);text-shadow:0 1px 5px #000,0 0 8px rgba(0,0,0,.8);background:none;border:0;cursor:pointer;z-index:6;text-transform:uppercase}
+    #splash .abCredBtn:hover{color:#fff}
+    #splash .abVer{position:absolute;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));font:700 10px Inter,Arial,sans-serif;color:rgba(226,238,255,.7);text-shadow:0 1px 5px #000;letter-spacing:.12em;z-index:6}
+    #splash .abCred{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(6,4,20,.82);cursor:default}
+    #splash .abCred.show{display:flex}
+    #splash .abCredBox{width:min(86vw,520px);max-height:86vh;overflow:auto;padding:22px 24px;border-radius:16px;border:1.5px solid rgba(255,214,120,.7);background:linear-gradient(180deg,rgba(40,24,78,.96),rgba(12,8,34,.97));color:#e4ecff;font:500 13px/1.5 Inter,Arial,sans-serif;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+    #splash .abCredBox h3{margin:0 0 2px;font:900 18px/1.2 Inter,Arial,sans-serif;letter-spacing:.12em;color:#ffd166}
+    #splash .abCredBox small{display:block;margin-bottom:12px;color:#9fb2d8;letter-spacing:.1em}
+    #splash .abCredBox p{margin:8px 0}
+    #splash .abCredBox button{margin-top:14px;padding:9px 26px;border-radius:99px;border:1.5px solid rgba(255,214,120,.9);background:rgba(255,214,120,.12);color:#fff;font:800 12px Inter,Arial,sans-serif;letter-spacing:.16em;cursor:pointer}
+    /* ----- entrada e saída ----- */
+    #splash .abFade{position:absolute;inset:0;background:#05030f;pointer-events:none;animation:abFade 1.1s ease .05s both}
+    @keyframes abFade{from{opacity:1}to{opacity:0;visibility:hidden}}
+    #splash .abFlash{position:absolute;inset:0;background:radial-gradient(circle at 50% 55%,#fff 0,rgba(255,236,190,.9) 35%,rgba(255,210,120,0) 75%);opacity:0;pointer-events:none;z-index:30}
+    /* a abertura continua capturando o toque até sumir (pointer-events ativos de propósito): o 'clique' do mesmo toque não pode cair num botão do menu que está embaixo */
+    #splash.out .abFlash{animation:abFlash .72s ease-out both}
+    @keyframes abFlash{0%{opacity:0}34%{opacity:.88}100%{opacity:0}}
+    #splash.out .abHp{animation:abGo .62s cubic-bezier(.5,0,.9,.4) both}
+    @keyframes abGo{to{transform:translateY(7%) scale(1.45);opacity:0}}
+    #splash.out .abLogoWrap,#splash.out .abBottom{transition:opacity .35s,transform .5s;opacity:0;transform:scale(1.12)}
+    #splash.out{animation:abOut .4s ease .36s forwards}
+    @keyframes abOut{to{opacity:0}}
+    /* modo econômico (automático): se a abertura parada não sustenta ~30 quadros/s, desliga os efeitos de fundo e mantém só o essencial */
+    #splash.lite .abRays,#splash.lite .abEmbGlow,#splash.lite .abGlowAll{display:none}
+    #splash.lite .abBg,#splash.lite.play .abBg{animation:none}
+    #splash.lite .abL .shn{animation:none;display:none}
+    #splash.lite .abSh{display:none}
+    @media(prefers-reduced-motion:reduce){
+      #splash.play .abBg,#splash.play .abRays,#splash.play .abEmbGlow,#splash.play .abGlowAll,#splash .abH.in.idle .abHi,#splash.play .abL .shn,#splash .abBar i::after,#splash.tap .abTap{animation:none}
+      #splash .abH.in .abHi,#splash .abH.in.idle .abHi{animation:abFadeUp .5s ease both}
+      #splash.play .abEmb,#splash.play .abL,#splash.play .abPlaq,#splash.play .abTag{animation:abFadeUp .6s ease .2s both}
+      #splash.play .abRing{display:none}}
 .surBtn{position:absolute;right:8px;top:166px;z-index:24;width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #ff9b9b;background:rgba(5,18,33,.84);color:#fff;font-size:17px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;-webkit-user-select:none;user-select:none;box-shadow:0 3px 10px #0008}
 .surBtn:active{transform:scale(.92)}
 @media (max-width:700px),(hover:none) and (pointer:coarse){.surBtn{top:130px;right:6px;width:32px;height:32px;font-size:15px}}
@@ -505,10 +584,7 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 #selection .card.heroCard.chosen-player{outline:4px solid #54e6ff!important;outline-offset:2px!important;box-shadow:0 0 0 3px rgba(84,230,255,.3),0 0 28px rgba(84,230,255,.75)!important}
 #selection .card.heroCard.chosen-opponent{outline:4px solid #ffc15c!important;outline-offset:2px!important;box-shadow:0 0 0 3px rgba(255,193,92,.25),0 0 28px rgba(255,193,92,.65)!important}
 @media(max-width:700px){#selection .card.heroCard{flex-basis:calc((100% - 18px)/3)!important;min-height:245px!important}#selection .card.heroCard .imgBox{flex-basis:31%!important;min-height:70px!important}#selection .card.heroCard .info h2{font-size:clamp(10px,3vw,14px)!important}#selection .card.heroCard .info h2 small{font-size:8px!important}#selection .card.heroCard .info p{display:-webkit-box!important;font-size:9px!important;-webkit-line-clamp:2!important}#selection .card.heroCard .spBox{display:none!important}#selection .card.heroCard .choose{padding:7px 3px!important;font-size:9px!important}}
-</style></head><body><section id="splash" aria-label="Abertura"><div class="spBg" id="spBg"></div><img class="spArt" id="spArt" alt=""><div class="spShade"></div><canvas id="spFx"></canvas>
-<div class="spTitle"><div class="spT spT1" data-t="Frontline"><span>Frontline</span></div><br><div class="spT spT2" data-t="Ballistics"><span>Ballistics</span></div><div class="spTag">ARTILHARIA POR TURNOS</div></div>
-<div class="spBottom"><div class="spLoad" id="spLoad"><span id="spLoadTx">CARREGANDO...</span><div class="spBar"><i id="spBarFill"></i></div></div><div class="spTap" id="spTap">TOQUE PARA COMEÇAR</div></div>
-<div class="spCredit">Arte gerada com Microsoft Copilot</div><div class="spVer" id="spVer"></div><div class="spFade"></div></section>
+</style></head><body><section id="splash" aria-label="Abertura"><div class="abBg" id="abBg"></div><div class="abRays"></div><div class="abH" data-dl="500" data-dep="1" data-side="l" data-dust="1" style="--x:15%;--b:-1%;--hh:.60;--ar:1024/691;--flip:1;--z:4;--fx:-62vw;--fy:0;--bob:3.6s;--rot:.5deg"><div class="abHp"><div class="abHi"><i class="abSh"></i><img src="imagens/karai_card.png" alt="" draggable="false"></div></div></div><div class="abH" data-dl="680" data-dep="1" data-side="r" data-dust="1" style="--x:86%;--b:-1%;--hh:.47;--ar:1024/691;--flip:-1;--z:4;--fx:62vw;--fy:0;--bob:3.9s;--rot:-.4deg"><div class="abHp"><div class="abHi"><i class="abSh"></i><img src="imagens/dolmen_card.png" alt="" draggable="false"></div></div></div><div class="abH" data-dl="860" data-dep=".55" data-side="l" data-dust="1" style="--x:35%;--b:11%;--hh:.42;--ar:1024/691;--flip:1;--z:2;--fx:-52vw;--fy:0;--bob:3.3s;--rot:.4deg"><div class="abHp"><div class="abHi"><i class="abSh"></i><img src="imagens/kaelen_card.png" alt="" draggable="false"></div></div></div><div class="abH" data-dl="1040" data-dep=".55" data-side="r" data-dust="1" style="--x:64%;--b:11%;--hh:.46;--ar:1024/1024;--flip:-1;--z:2;--fx:52vw;--fy:0;--bob:3.7s;--rot:-.4deg"><div class="abHp"><div class="abHi"><i class="abSh"></i><img src="imagens/vespera_card.png" alt="" draggable="false"></div></div></div><div class="abH" data-dl="1220" data-dep=".3" data-side="r" data-dust="0" style="--x:79%;--b:50%;--hh:.30;--ar:1024/691;--flip:-1;--z:1;--fx:26vw;--fy:-46vh;--bob:2.8s;--rot:-1.4deg"><div class="abHp"><div class="abHi"><img src="imagens/lyra_card.png" alt="" draggable="false"></div></div></div><canvas id="abFx"></canvas><div class="abShade"></div><div class="abRing"></div><div class="abLogoWrap" id="abLogo"><div class="abEmbW"><i class="abEmbGlow"></i><img class="abEmb" id="abEmb" src="imagens/abertura_emblema.png" alt="" draggable="false"></div><svg class="abLogo" viewBox="0 0 1647 410" aria-label="Frontline Ballistics" role="img" overflow="visible"><defs><linearGradient id="abGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".28" stop-color="#ffd860"/><stop offset=".56" stop-color="#e48a16"/><stop offset=".8" stop-color="#b85a0a"/><stop offset="1" stop-color="#ffcf6a"/></linearGradient><linearGradient id="abIce" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3feff"/><stop offset=".4" stop-color="#7ee6fb"/><stop offset=".72" stop-color="#1f8fc0"/><stop offset="1" stop-color="#9aeeff"/></linearGradient><linearGradient id="abPl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1f4a"/><stop offset="1" stop-color="#070a22"/></linearGradient><linearGradient id="abPlB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#d9962a"/><stop offset="1" stop-color="#ffd77a"/></linearGradient><linearGradient id="abShn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="abGlow" x="-15%" y="-25%" width="130%" height="150%"><feGaussianBlur stdDeviation="10"/></filter><path id="a0" d="M10.5 0V-14.8H31.5V-167.5H10.5V-182.3H156.7V-139.3H141.7V-165.5H74.1V-107.1H115.7V-130.2H130.7V-67.3H115.7V-90.5H74.1V-14.8H99.9V0Z"/><clipPath id="c0"><use href="#a0"/></clipPath><path id="a1" d="M119.4 -89Q129.2 -87.4 135.9 -81.8Q142.6 -76.2 147.6 -65.6L171.5 -14.8H188.4V0H134.4L108.2 -55.1Q100.6 -72.1 95.3 -76.8Q90 -81.5 80.6 -81.5H73.9V-14.8H95V0H10.5V-14.8H31.5V-167.5H10.5V-182.3H104.1Q132.7 -182.3 148.3 -169.5Q163.8 -156.7 163.8 -133.3Q163.8 -114.3 152.8 -103.2Q141.7 -92.2 119.4 -89ZM73.9 -96.2H88.3Q103.6 -96.2 111.9 -105.5Q120.2 -114.7 120.2 -132Q120.2 -149.2 111.9 -158.3Q103.6 -167.5 88.3 -167.5H73.9Z"/><clipPath id="c1"><use href="#a1"/></clipPath><path id="a2" d="M97.9 -11.2Q118.9 -11.2 129.1 -30.9Q139.3 -50.5 139.3 -90.9Q139.3 -131.5 129.1 -151.1Q118.9 -170.8 97.9 -170.8Q77 -170.8 66.8 -150.9Q56.5 -131.1 56.5 -90.9Q56.5 -50.9 66.8 -31.1Q77 -11.2 97.9 -11.2ZM97.9 3.5Q56.5 3.5 33 -21.6Q9.4 -46.8 9.4 -90.9Q9.4 -135.1 33 -160.3Q56.6 -185.5 97.9 -185.5Q139.3 -185.5 162.8 -160.4Q186.3 -135.3 186.3 -90.9Q186.3 -46.8 162.7 -21.6Q139.2 3.5 97.9 3.5Z"/><clipPath id="c2"><use href="#a2"/></clipPath><path id="a3" d="M9.9 0V-14.8H30.9V-167.5H9.9V-182.3H61.2L160.2 -53.2V-167.5H139.3V-182.3H196.7V-167.5H175.7V0H146.9L46.4 -131.7V-14.8H67.3V0Z"/><clipPath id="c3"><use href="#a3"/></clipPath><path id="a4" d="M40.8 0V-14.8H62.5V-165.5H17.6V-136.7H2.6V-182.3H165.2V-136.7H150.3V-165.5H105V-14.8H127V0Z"/><clipPath id="c4"><use href="#a4"/></clipPath><path id="a5" d="M10.5 0V-14.8H31.5V-167.5H10.5V-182.3H95V-167.5H73.9V-16.7H138.4V-45.5H153.3V0Z"/><clipPath id="c5"><use href="#a5"/></clipPath><path id="a6" d="M10.5 0V-14.8H31.5V-167.5H10.5V-182.3H95V-167.5H73.9V-14.8H95V0Z"/><clipPath id="c6"><use href="#a6"/></clipPath><path id="a7" d="M9.9 0V-14.8H30.9V-167.5H9.9V-182.3H61.2L160.2 -53.2V-167.5H139.3V-182.3H196.7V-167.5H175.7V0H146.9L46.4 -131.7V-14.8H67.3V0Z"/><clipPath id="c7"><use href="#a7"/></clipPath><path id="a8" d="M10.5 0V-14.8H31.5V-167.5H10.5V-182.3H158V-139.3H142.8V-165.5H73.9V-107.1H116.8V-130.2H131.8V-67.3H116.8V-90.5H73.9V-16.7H144.9V-43H159.9V0Z"/><clipPath id="c8"><use href="#a8"/></clipPath><path id="a100" d="M31.8 -41.1Q35.4 -41.1 37.4 -42.9Q39.3 -44.7 39.3 -48.2Q39.3 -51.7 37.4 -53.5Q35.4 -55.3 31.8 -55.3H23.2V-41.1ZM32.3 -11.8Q37 -11.8 39.4 -14Q41.7 -16.2 41.7 -20.6Q41.7 -25 39.4 -27.2Q37 -29.3 32.3 -29.3H23.2V-11.8ZM46.8 -35.9Q51.8 -34.3 54.5 -29.9Q57.3 -25.6 57.3 -19.2Q57.3 -9.5 51.4 -4.8Q45.5 0 33.4 0H7.6V-67.1H31Q43.5 -67.1 49.2 -62.8Q54.8 -58.6 54.8 -49.3Q54.8 -44.4 52.8 -41Q50.7 -37.6 46.8 -35.9Z"/><clipPath id="c100"><use href="#a100"/></clipPath><path id="a101" d="M44.2 -12.2H19.9L16 0H0.4L22.8 -67.1H41.3L63.7 0H48ZM23.8 -24.7H40.3L32.1 -51.3Z"/><clipPath id="c101"><use href="#a101"/></clipPath><path id="a102" d="M7.6 -67.1H23.2V-13.1H50.5V0H7.6Z"/><clipPath id="c102"><use href="#a102"/></clipPath><path id="a103" d="M7.6 -67.1H23.2V-13.1H50.5V0H7.6Z"/><clipPath id="c103"><use href="#a103"/></clipPath><path id="a104" d="M7.6 -67.1H23.2V0H7.6Z"/><clipPath id="c104"><use href="#a104"/></clipPath><path id="a105" d="M49.6 -65V-50.8Q44.7 -53.2 39.9 -54.5Q35.2 -55.7 31 -55.7Q25.4 -55.7 22.7 -54Q20 -52.3 20 -48.7Q20 -46 21.8 -44.5Q23.6 -43 28.4 -42L35 -40.5Q45.1 -38.2 49.3 -33.6Q53.5 -29.1 53.5 -20.6Q53.5 -9.5 47.6 -4.1Q41.7 1.3 29.6 1.3Q23.8 1.3 18 0.1Q12.3 -1.1 6.5 -3.5V-18.1Q12.3 -14.7 17.7 -13Q23 -11.2 28.1 -11.2Q33.2 -11.2 35.9 -13.1Q38.6 -15 38.6 -18.5Q38.6 -21.7 36.7 -23.4Q34.9 -25.1 29.4 -26.4L23.4 -27.9Q14.3 -30.1 10.1 -34.8Q5.9 -39.5 5.9 -47.5Q5.9 -57.5 11.8 -62.9Q17.6 -68.3 28.5 -68.3Q33.5 -68.3 38.7 -67.5Q44 -66.6 49.6 -65Z"/><clipPath id="c105"><use href="#a105"/></clipPath><path id="a106" d="M0.4 -67.1H56V-54H36V0H20.4V-54H0.4Z"/><clipPath id="c106"><use href="#a106"/></clipPath><path id="a107" d="M7.6 -67.1H23.2V0H7.6Z"/><clipPath id="c107"><use href="#a107"/></clipPath><path id="a108" d="M55.5 -3.7Q51.2 -1.2 46.5 0Q41.9 1.3 36.8 1.3Q21.7 1.3 12.9 -8.1Q4.1 -17.4 4.1 -33.5Q4.1 -49.5 12.9 -58.9Q21.7 -68.3 36.8 -68.3Q41.9 -68.3 46.5 -67Q51.2 -65.8 55.5 -63.3V-49.4Q51.1 -52.7 46.9 -54.2Q42.7 -55.7 38.1 -55.7Q29.7 -55.7 25 -49.8Q20.2 -43.9 20.2 -33.5Q20.2 -23.1 25 -17.2Q29.7 -11.2 38.1 -11.2Q42.7 -11.2 46.9 -12.8Q51.1 -14.3 55.5 -17.6Z"/><clipPath id="c108"><use href="#a108"/></clipPath><path id="a109" d="M49.6 -65V-50.8Q44.7 -53.2 39.9 -54.5Q35.2 -55.7 31 -55.7Q25.4 -55.7 22.7 -54Q20 -52.3 20 -48.7Q20 -46 21.8 -44.5Q23.6 -43 28.4 -42L35 -40.5Q45.1 -38.2 49.3 -33.6Q53.5 -29.1 53.5 -20.6Q53.5 -9.5 47.6 -4.1Q41.7 1.3 29.6 1.3Q23.8 1.3 18 0.1Q12.3 -1.1 6.5 -3.5V-18.1Q12.3 -14.7 17.7 -13Q23 -11.2 28.1 -11.2Q33.2 -11.2 35.9 -13.1Q38.6 -15 38.6 -18.5Q38.6 -21.7 36.7 -23.4Q34.9 -25.1 29.4 -26.4L23.4 -27.9Q14.3 -30.1 10.1 -34.8Q5.9 -39.5 5.9 -47.5Q5.9 -57.5 11.8 -62.9Q17.6 -68.3 28.5 -68.3Q33.5 -68.3 38.7 -67.5Q44 -66.6 49.6 -65Z"/><clipPath id="c109"><use href="#a109"/></clipPath></defs><g transform="translate(348.2 270.0)"><g class="abPlaq"><path class="pl0" d="M30 0H920 L950 30V94 L920 124 H30 L0 94 V30Z"/><path class="pl1" d="M38 9H912 L941 38V86 L912 115 H38 L9 86 V38Z"/><path class="pd" d="M-14 62 l14 -14 14 14 -14 14z"/><path class="pd" d="M950 62 l14 -14 14 14 -14 14z"/></g></g><g transform="translate(29.6 238)"><g class="abGlowAll" filter="url(#abGlow)"><use href="#a0" transform="translate(0.0 0)"/><use href="#a1" transform="translate(163.7 0)"/><use href="#a2" transform="translate(354.6 0)"/><use href="#a3" transform="translate(554.5 0)"/><use href="#a4" transform="translate(764.0 0)"/><use href="#a5" transform="translate(935.4 0)"/><use href="#a6" transform="translate(1097.6 0)"/><use href="#a7" transform="translate(1206.8 0)"/><use href="#a8" transform="translate(1416.4 0)"/></g></g><g transform="translate(29.6 238)"><g transform="translate(0.0 0)"><g class="abL abL1" style="--d:1.90s"><use href="#a0" class="st"/><use href="#a0" class="fi"/><g clip-path="url(#c0)"><use href="#a0" class="hl" transform="translate(-3 -4)"/><use href="#a0" class="sh" transform="translate(4 5)"/><rect class="shn" x="-260.0" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g><g transform="translate(163.7 0)"><g class="abL abL1" style="--d:1.96s"><use href="#a1" class="st"/><use href="#a1" class="fi"/><g clip-path="url(#c1)"><use href="#a1" class="hl" transform="translate(-3 -4)"/><use href="#a1" class="sh" transform="translate(4 5)"/><rect class="shn" x="-423.7" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g><g transform="translate(354.6 0)"><g class="abL abL1" style="--d:2.03s"><use href="#a2" class="st"/><use href="#a2" class="fi"/><g clip-path="url(#c2)"><use href="#a2" class="hl" transform="translate(-3 -4)"/><use href="#a2" class="sh" transform="translate(4 5)"/><rect class="shn" x="-614.6" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g><g transform="translate(554.5 0)"><g class="abL abL1" style="--d:2.09s"><use href="#a3" class="st"/><use href="#a3" class="fi"/><g clip-path="url(#c3)"><use href="#a3" class="hl" transform="translate(-3 -4)"/><use href="#a3" class="sh" transform="translate(4 5)"/><rect class="shn" x="-814.5" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g><g transform="translate(764.0 0)"><g class="abL abL1" style="--d:2.16s"><use href="#a4" class="st"/><use href="#a4" class="fi"/><g clip-path="url(#c4)"><use href="#a4" class="hl" transform="translate(-3 -4)"/><use href="#a4" class="sh" transform="translate(4 5)"/><rect class="shn" x="-1024.0" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g><g transform="translate(935.4 0)"><g class="abL abL1" style="--d:2.23s"><use href="#a5" class="st"/><use href="#a5" class="fi"/><g clip-path="url(#c5)"><use href="#a5" class="hl" transform="translate(-3 -4)"/><use href="#a5" class="sh" transform="translate(4 5)"/><rect class="shn" x="-1195.4" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g><g transform="translate(1097.6 0)"><g class="abL abL1" style="--d:2.29s"><use href="#a6" class="st"/><use href="#a6" class="fi"/><g clip-path="url(#c6)"><use href="#a6" class="hl" transform="translate(-3 -4)"/><use href="#a6" class="sh" transform="translate(4 5)"/><rect class="shn" x="-1357.6" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g><g transform="translate(1206.8 0)"><g class="abL abL1" style="--d:2.35s"><use href="#a7" class="st"/><use href="#a7" class="fi"/><g clip-path="url(#c7)"><use href="#a7" class="hl" transform="translate(-3 -4)"/><use href="#a7" class="sh" transform="translate(4 5)"/><rect class="shn" x="-1466.8" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g><g transform="translate(1416.4 0)"><g class="abL abL1" style="--d:2.42s"><use href="#a8" class="st"/><use href="#a8" class="fi"/><g clip-path="url(#c8)"><use href="#a8" class="hl" transform="translate(-3 -4)"/><use href="#a8" class="sh" transform="translate(4 5)"/><rect class="shn" x="-1676.4" y="-250" width="150" height="330" transform="skewX(-18)"/></g></g></g></g><g transform="translate(423.2 362)"><g transform="translate(0.0 0)"><g class="abL abL2" style="--d:2.70s"><use href="#a100" class="st"/><use href="#a100" class="fi"/><g clip-path="url(#c100)"><use href="#a100" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-160.0" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(93.1 0)"><g class="abL abL2" style="--d:2.75s"><use href="#a101" class="st"/><use href="#a101" class="fi"/><g clip-path="url(#c101)"><use href="#a101" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-253.1" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(187.1 0)"><g class="abL abL2" style="--d:2.79s"><use href="#a102" class="st"/><use href="#a102" class="fi"/><g clip-path="url(#c102)"><use href="#a102" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-347.1" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(269.9 0)"><g class="abL abL2" style="--d:2.83s"><use href="#a103" class="st"/><use href="#a103" class="fi"/><g clip-path="url(#c103)"><use href="#a103" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-429.9" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(352.6 0)"><g class="abL abL2" style="--d:2.88s"><use href="#a104" class="st"/><use href="#a104" class="fi"/><g clip-path="url(#c104)"><use href="#a104" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-512.6" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(413.4 0)"><g class="abL abL2" style="--d:2.93s"><use href="#a105" class="st"/><use href="#a105" class="fi"/><g clip-path="url(#c105)"><use href="#a105" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-573.4" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(503.0 0)"><g class="abL abL2" style="--d:2.97s"><use href="#a106" class="st"/><use href="#a106" class="fi"/><g clip-path="url(#c106)"><use href="#a106" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-663.0" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(589.5 0)"><g class="abL abL2" style="--d:3.02s"><use href="#a107" class="st"/><use href="#a107" class="fi"/><g clip-path="url(#c107)"><use href="#a107" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-749.5" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(650.2 0)"><g class="abL abL2" style="--d:3.06s"><use href="#a108" class="st"/><use href="#a108" class="fi"/><g clip-path="url(#c108)"><use href="#a108" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-810.2" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g><g transform="translate(741.0 0)"><g class="abL abL2" style="--d:3.10s"><use href="#a109" class="st"/><use href="#a109" class="fi"/><g clip-path="url(#c109)"><use href="#a109" class="hl" transform="translate(-1.5 -2)"/><rect class="shn" x="-901.0" y="-120" width="90" height="170" transform="skewX(-18)"/></g></g></g></g></svg><div class="abTag">ARTILHARIA POR TURNOS</div></div><div class="abBottom"><div class="abLoad" id="abLoad"><span id="abLoadTx">CARREGANDO... 0%</span><div class="abBar"><i id="abBarFill"></i></div><div class="abTip" id="abTip"></div></div><div class="abTap" id="abTap">TOQUE PARA COMEÇAR</div></div><button class="abCredBtn abNoGo" id="abCredBtn" type="button">Créditos</button><div class="abVer" id="abVer"></div><div class="abCred abNoGo" id="abCred" role="dialog" aria-label="Créditos"><div class="abCredBox"><h3>FRONTLINE: BALLISTICS</h3><small>VERSÃO <span id="abCredVer"></span></small><p>Artilharia por turnos com cinco heróis, cenários destrutíveis e partidas online.</p><p>Arte gerada com Microsoft Copilot.<br><span style="opacity:.75">Visual in this file was generated with Microsoft Copilot.</span></p><p style="opacity:.75">Logotipo: letras convertidas em curvas a partir das fontes livres DejaVu Serif Condensed Bold e DejaVu Sans Condensed Bold.</p><button type="button">FECHAR</button></div></div><div class="abFlash"></div><div class="abFade"></div></section>
 <section id="modeScreen" class="select"><div class="wrap modeWrap"><div class="modeBox"><h1>FRONTLINE BALLISTICS</h1><div class="sub" style="margin-bottom:26px">Escolha o modo de batalha</div><div class="cards modeCards"><article class="card" id="modeAiCard" onclick="chooseMode('ai')"><div style="font-size:52px">🤖</div><h2>CONTRA A IA</h2><p>Escolha seu personagem e o personagem da IA.</p><button class="pick" onclick="event.stopPropagation();chooseMode('ai')">JOGAR CONTRA IA</button></article><article class="card" id="modeLocalCard" onclick="chooseMode('local')"><div style="font-size:52px">🎮</div><h2>2 JOGADORES</h2><p>Multiplayer local por turnos.</p><button class="pick" onclick="event.stopPropagation();chooseMode('local')">JOGAR LOCAL</button></article><article class="card" id="modeOnlineCard" onclick="chooseMode('online')"><div style="font-size:52px">🌐</div><h2>JOGAR ONLINE</h2><p>1 contra 1: encontra um oponente automaticamente.</p><button class="pick" onclick="event.stopPropagation();chooseMode('online')">JOGAR ONLINE</button></article></div></div></div></section><section id="onlineLobby" class="select hidden"><div class="wrap modeWrap"><div class="modeBox"><h1>JOGAR ONLINE</h1><div class="sub" style="margin-bottom:18px">1 contra 1 · cada jogador no seu aparelho</div>
 <div id="olAuto"><div class="olSpin" id="olSpin"></div><div class="olStatus" id="olAutoMsg"></div><div class="olQN" id="olQN">Conectando ao servidor...</div><button class="olBtn" id="olRetry" type="button" style="display:none">BUSCAR DE NOVO</button><div class="olOr">ou jogue com um amigo</div><button class="olBtn alt" id="olToFriend" type="button">JOGAR COM AMIGO (CÓDIGO)</button></div>
 <div id="olMenu" class="hidden"><button class="olBtn" id="olCreate" type="button">CRIAR SALA</button><div class="olOr">ou entre com o código de um amigo</div><div class="olJoin"><input id="olCode" maxlength="8" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="olBtn alt" id="olJoin" type="button">ENTRAR</button></div><div class="olOr">ou</div><button class="olBtn alt" id="olToAuto" type="button">BUSCAR PARTIDA AUTOMÁTICA</button></div>
@@ -551,7 +627,9 @@ const heroMovePts=h=>Math.round(heroStepPx(h)/1.5);   // V38: Karaí = ataque 9,
 const SPR={"Kaelen": {"w": 134.52, "h": 116.7, "pb": 2.43, "muz": [60.6, 45.9], "hit": [[-64.0, -65.4, 101.1, 70.4], [37.1, -58.1, 26.9, 26.7], [-30.9, -105.1, 37.7, 40.4]], "smoke": [-40.7, 82.2], "dust": [-58.7, -2.7], "art": 1}, "Lyra": {"w": 152.83, "h": 126.49, "pb": 1.46, "muz": [42.3, 96.0], "hit": [[-74.4, -52.3, 137.8, 48.1], [-10.3, -12.9, 14.6, 17.9], [-24.1, -101.9, 29.2, 51.0], [5.0, -104.8, 43.7, 52.5]], "art": -1}};
 SPR.Dolmen={"w": 161.67, "h": 107.23, "pb": 1.86, "art": 1, "muz": [58.9, 86.6], "hit": [[-63.8, -62.4, 139.1, 67.4], [22.3, -96.1, 46.0, 34.9], [-16.1, -93.8, 22.1, 31.4]], "smoke": [[-47.5, 95.0], [-32.2, 92.6]], "feet": [[-53.4, -4.0], [44.4, -4.5], [-23.7, 4.2], [13.0, 3.6]]};   // V26: Dolmen (art=1: o desenho olha para a direita). smoke = 2 chaminés | feet = 4 patas (para a poeira dos passos)
 // V38: Karaí (art=1: o desenho olha para a direita). muz = ponta da lança (para a frente, altura). hit = onça (corpo), cabeça da onça, guerreiro.
-SPR.Vespera={w:155,h:126,pb:0,art:1,muz:[59,92],hit:[[-65,-72,110,66],[-24,-120,57,65]]};
+// V65: a Véspera era desenhada ESTICADA (arte 0,75 de proporção dentro de uma caixa de 1,23: ~40% mais larga e achatada). Agora a caixa tem a proporção da folha (264x350).
+// Tamanho (h=170): altura visível e área da silhueta iguais às dos outros heróis (Lyra e Kaelen). pb, muz e hit foram recalculados para cobrir a MESMA parte da arte; as caixas de acerto foram calibradas (largura x1,07, altura x1,16) para o acerto direto ficar igual ao da V64 (~20%): balanceamento neutro.
+SPR.Vespera={w:128.23,h:170.0,pb:2.66,art:1,muz:[47.3, 122.2],hit:[[-55.3, -102.8, 94.5, 100.8], [-20.9, -129.5, 48.9, 60.2]]};
 SPR.Karai={"w":155,"h":110.2,"pb":.2,"art":1,"muz":[60,85],"hit":[[-65.7,-54.2,106.5,58.7],[38.6,-54.2,38.4,34.0],[-30.5,-103.7,56.0,59.3]]};
 function sprOf(name){return SPR[name]||SPR.Kaelen}
 // V26: nomes/arquivos por personagem
@@ -622,7 +700,7 @@ const NFX_CAP=420;   // V62: teto de partículas (os rastros dos especiais solta
 const HERO_FILES={
   Kaelen:['kaelen_walk.png','kaelen_card.png','kaelen_anim.png','av_kaelen.png','ic_normal_kaelen.png','ic_especial_kaelen.png','proj_missil.png','proj_missil_grande.png'],
   Lyra:['lyra_walk.png','lyra_card.png','lyra_anim.png','av_lyra.png','ic_normal_lyra.png','ic_especial_lyra.png','proj_lanca_gelo.png','proj_pedra_gelo.png'],
-  Dolmen:['dolmen_walk.png','dolmen_card.png','dolmen_anim.png','av_dolmen.png','ic_normal_dolmen.png','ic_especial_dolmen.png','proj_dolmen_pedra.png','proj_dolmen_especial.png'],
+  Dolmen:['dolmen_walk.png','dolmen_card.png','dolmen_anim.png','av_dolmen.png','ic_normal_dolmen.png','ic_especial_dolmen.png','proj_dolmen_pedra.png','proj_dolmen_rocha.png'],
   Vespera:['vespera_idle.png','vespera_anim.png','vespera_card.png','av_vespera.png','ic_normal_vespera.png','ic_especial_vespera.png','proj_vespera_ferrao.png','proj_vespera_especial.png'],
   Karai:['karai_walk.png','karai_card.png','karai_anim.png','av_karai.png','ic_normal_karai.png','ic_especial_karai.png','proj_karai_lanca.png','proj_karai_especial.png']
 };
@@ -1446,10 +1524,25 @@ function finishAiAim(){
     launch(false,best.power);
   },450);
 }
+// V65: a IA FOGE da NÉVOA da Véspera. aiFogPen(x) mede o quanto o ponto x (onde o corpo dela fica) está dentro de uma névoa que a machuca:
+//   500 + profundidade = DENTRO (leva o dano ao fim do turno) | 30 = faixa de 12 px de margem | 0 = livre.
+function aiFogPen(x){
+  if(!poisonClouds.length)return 0;
+  const ty=ground(x)-43*CHAR_SCALE;let pen=0;
+  for(const c of poisonClouds){
+    if(c.dying||c.owner==='enemy')continue;   // névoa da própria IA (Véspera x Véspera) não a machuca
+    const d=Math.hypot(x-c.x,ty-c.cy);
+    pen=Math.max(pen,d<=c.r?500+(c.r-d):(d<c.r+12?30:0));
+  }
+  return pen;
+}
 function aiPickMove(){
   if(frozen.enemy)return{steps:0,target:ex};
   const stride=stepPx('enemy'),margin=20;
-  let best={steps:0,target:ex,score:-1e9};
+  const stayPen=aiFogPen(ex),inFog=stayPen>=500;
+  // Dentro da névoa, ficar parada vira UMA opção (com a penalidade da névoa) e qualquer saída melhor vence.
+  // Fora dela, o comportamento é o de antes (sempre tenta andar), mas nunca entra numa névoa.
+  let best=inFog?{steps:0,target:ex,score:-Math.abs(ex-px)*.13-stayPen}:{steps:0,target:ex,score:-1e9};
   for(const toward of [-1,1])for(let steps=1;steps<=MAX_STEPS;steps++){
     const target=walkReach(ex,toward,steps*stride,px+145,MAPW.hi-5);
     if(Math.abs(target-ex)<steps*stride*.85)continue;
@@ -1461,8 +1554,10 @@ function aiPickMove(){
     if(!safe)continue;
     const clearance=Math.min(ground(target-30),ground(target-22),ground(target+22),ground(target+30));
     if(clearance>=FALL_Y-12)continue;
+    const pen=aiFogPen(target);
+    if(!inFog&&pen>=500)continue;   // não entra numa névoa
     const safety=Math.max(0,FALL_Y-clearance);
-    const score=-Math.abs(target-px)*.13+Math.min(safety,100)*.11-steps*.18+Math.random()*1.2;
+    const score=-Math.abs(target-px)*.13+Math.min(safety,100)*.11-steps*.18+Math.random()*1.2-pen;
     if(score>best.score)best={steps,target,score};
   }
   return{steps:best.steps,target:best.target};
@@ -1801,13 +1896,29 @@ function camEnd(g){if(!g||!CAM.on)return;g.restore()}
 // A parte de baixo (a que aparece com a câmera parada) é exatamente o cenário original; o que fica acima só aparece quando a câmera sobe.
 // É o ÚNICO arquivo de fundo do cenário (o cenario_sem_chao.jpg e o ceu_alto.jpg não são mais usados). Se ela não carregar, o fundo vira uma cor lisa.
 let SKY_TOP_FILL='#187ce9';   // cor lisa usada só acima do topo da imagem (tiros extremamente altos)
+const BG_BLUR=1;   // V65: desfoque do FUNDO do cenário. 0 = desligado | 1 = LEVE (padrão, 1 passada) | 2 = médio (2 passadas) | 3 = forte (4 passadas). Só o céu/cenário: personagens, piso e ilhas ficam nítidos.
+let SKYB=null,skyTried='';
+function boxPass(a,b,w,h,horiz){   // média de 3 vizinhos (raio 1), bordas repetidas
+  if(horiz){for(let y=0;y<h;y++){const o=y*w*4;for(let x=0;x<w;x++){const l=o+(x>0?x-1:0)*4,r=o+(x<w-1?x+1:w-1)*4,c=o+x*4;b[c]=(a[l]+a[c]+a[r])/3;b[c+1]=(a[l+1]+a[c+1]+a[r+1])/3;b[c+2]=(a[l+2]+a[c+2]+a[r+2])/3;b[c+3]=255}}}
+  else{for(let y=0;y<h;y++){const u=(y>0?y-1:0)*w*4,m=y*w*4,d=(y<h-1?y+1:h-1)*w*4;for(let x=0;x<w;x++){const i=x*4;b[m+i]=(a[u+i]+a[m+i]+a[d+i])/3;b[m+i+1]=(a[u+i+1]+a[m+i+1]+a[d+i+1])/3;b[m+i+2]=(a[u+i+2]+a[m+i+2]+a[d+i+2])/3;b[m+i+3]=255}}}
+}
+function buildSkyBlur(){   // desfoca UMA vez por mapa: reduz a imagem à metade da resolução do jogo, passa uma média de 3x3 (1, 2 ou 4 vezes, conforme BG_BLUR) e o desenho a amplia de volta (suave)
+  SKYB=null;skyTried=skyImg.src;if(!BG_BLUR)return;
+  try{const W=skyImg.naturalWidth,H=skyImg.naturalHeight,sc=900/W/2,lw=Math.max(8,Math.round(W*sc)),lh=Math.max(8,Math.round(H*sc));
+    const c=document.createElement('canvas');c.width=lw;c.height=lh;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(skyImg,0,0,lw,lh);
+    const id=g.getImageData(0,0,lw,lh),d=id.data,t=new Uint8ClampedArray(d.length);
+    for(let p=0,np=[0,1,2,4][Math.min(3,Math.max(0,BG_BLUR|0))];p<np;p++){boxPass(d,t,lw,lh,true);boxPass(t,d,lw,lh,false)}
+    g.putImageData(id,0,0);SKYB={src:skyImg.src,cv:c,sx:lw/W,sy:lh/H};
+  }catch(e){logErr('desfoque',e);SKYB=null}
+}
 let SKY_BASE_PX=803;   // V41: por mapa (skyBase)   // altura (em pixels) do cenário original dentro da imagem: é a parte que ocupa a tela com a câmera parada
 function drawSky(g){
   if(!(skyImg.complete&&skyImg.naturalWidth>0)){g.fillStyle='#3aa9f0';g.fillRect(0,CAM.y,900,470);return}
   const W=skyImg.naturalWidth,H=skyImg.naturalHeight,sy=SKY_BASE_PX/470,extU=Math.max(0,(H-SKY_BASE_PX)/sy);   // extU = altura do céu extra (unidades do jogo) acima do cenário
   const topW=Math.max(CAM.y,-extU),vh=CAM.y+470-topW;                                                         // trecho visível que cai dentro da imagem
   if(CAM.y<-extU){g.fillStyle=SKY_TOP_FILL;g.fillRect(0,CAM.y-2,900,-extU-CAM.y+3)}
-  if(vh>0)g.drawImage(skyImg,0,(topW+extU)*sy,W,vh*sy,0,topW,900,vh);
+  if(skyTried!==skyImg.src)buildSkyBlur();
+  if(vh>0){if(SKYB&&SKYB.src===skyImg.src)g.drawImage(SKYB.cv,0,(topW+extU)*sy*SKYB.sy,W*SKYB.sx,vh*sy*SKYB.sy,0,topW,900,vh);else g.drawImage(skyImg,0,(topW+extU)*sy,W,vh*sy,0,topW,900,vh)}
 }
 function draw(){try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}}
 function draw0(){{const tn=performance.now();perfTick(tn);killVisTick(tn)}syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();cx.clearRect(0,0,900,470);camBegin(cx);drawSky(cx);drawPlatforms(true);drawTerrainLayer();drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}drawBombs();camEnd(cx);ensureFxCanvas();if(fxCx){fxCx.clearRect(0,0,900,470);camBegin(fxCx)}drawSpecialFx();drawPoisonClouds();drawDebrisFx();drawLyraTrail();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawBleedFx();drawRockFx();try{drawNfx()}catch(e){logErr('nfx',e)}drawAimOverlay();drawEmoFx();drawHitFx();camEnd(fxCx);if(aimCx){aimCx.clearRect(0,0,900,470);camBegin(aimCx);drawAimHandles();camEnd(aimCx)}applyShake();requestAnimationFrame(draw)}
@@ -2111,10 +2222,10 @@ const DOLMEN_SPECIAL_VIS=1.625;   // V57: 1,3 -> 1,625 (+25% no desenho)     // 
 const PROJ_IMG={missil:new Image(),missilGrande:new Image(),lanca:new Image(),pedra:new Image(),dPedra:new Image(),dEsp:new Image(),kLanca:new Image(),kEsp:new Image(),vFerr:new Image(),vEsp:new Image()};
 PROJ_IMG.vFerr.src='imagens/proj_vespera_ferrao.png';PROJ_IMG.vEsp.src='imagens/proj_vespera_especial.png';
 PROJ_IMG.kLanca.src='imagens/proj_karai_lanca.png';PROJ_IMG.kEsp.src='imagens/proj_karai_especial.png';
-PROJ_IMG.missil.src='imagens/proj_missil.png';PROJ_IMG.missilGrande.src='imagens/proj_missil_grande.png';PROJ_IMG.lanca.src='imagens/proj_lanca_gelo.png';PROJ_IMG.pedra.src='imagens/proj_pedra_gelo.png';PROJ_IMG.dPedra.src='imagens/proj_dolmen_pedra.png';PROJ_IMG.dEsp.src='imagens/proj_dolmen_especial.png';
+PROJ_IMG.missil.src='imagens/proj_missil.png';PROJ_IMG.missilGrande.src='imagens/proj_missil_grande.png';PROJ_IMG.lanca.src='imagens/proj_lanca_gelo.png';PROJ_IMG.pedra.src='imagens/proj_pedra_gelo.png';PROJ_IMG.dPedra.src='imagens/proj_dolmen_pedra.png';PROJ_IMG.dEsp.src='imagens/proj_dolmen_rocha.png';
 function projectileSpec(p){
   const special=p.attack==='special';
-  if(p.hero==='Dolmen')return special?{img:PROJ_IMG.dEsp,w:92*CHAR_SCALE*DOLMEN_SPECIAL_VIS,anchor:.82,radius:12*CHAR_SCALE,spin:false}:{img:PROJ_IMG.dPedra,w:58*CHAR_SCALE,anchor:.62,radius:6*CHAR_SCALE,spin:false};   // V26: pedra de morteiro / pedra-meteoro
+  if(p.hero==='Dolmen')return special?{img:PROJ_IMG.dEsp,w:46*CHAR_SCALE*DOLMEN_SPECIAL_VIS,anchor:.5,radius:12*CHAR_SCALE,spin:true,spinK:1.45}:{img:PROJ_IMG.dPedra,w:58*CHAR_SCALE,anchor:.62,radius:6*CHAR_SCALE,spin:false};   // V26: pedra de morteiro / pedra-meteoro
   if(p.hero==='Vespera')return special?{img:PROJ_IMG.vEsp,w:96*CHAR_SCALE,anchor:.92,radius:8*CHAR_SCALE,spin:false}:{img:PROJ_IMG.vFerr,w:72*CHAR_SCALE,anchor:.8,radius:5*CHAR_SCALE,spin:false};
   if(p.hero==='Karai')return special?{img:PROJ_IMG.kEsp,w:88*CHAR_SCALE,anchor:.92,radius:5*CHAR_SCALE,spin:false}:{img:PROJ_IMG.kLanca,w:84*CHAR_SCALE,anchor:.92,radius:4*CHAR_SCALE,spin:false};   // V38: lança do Karaí (a ponta fica no ponto de impacto)
   if(p.hero==='Kaelen')return special?{img:PROJ_IMG.missilGrande,w:56*CHAR_SCALE*SPECIAL_MISSILE_SCALE*SPECIAL_MISSILE_VIS,anchor:.76,radius:(6+4*SPECIAL_MISSILE_SCALE)*CHAR_SCALE,spin:false}:{img:PROJ_IMG.missil,w:56*CHAR_SCALE,anchor:.76,radius:5*CHAR_SCALE,spin:false};
@@ -2929,7 +3040,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V63'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V65'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3290,50 +3401,112 @@ function hudPreview(n){   // só para ver o layout: n = 1 ou 2 cartões por lado
 if(/[?&]hud4(=|&|$)/.test(location.search)){const _e0=enterBattleNow;enterBattleNow=function(){_e0();hudPreview(2)}}
 
 // ===================================================================================================================
-// V44: TELA DE ABERTURA. Arte (imagens/abertura_frontline.jpg), título animado, partículas, barra de carregamento e "TOQUE PARA COMEÇAR".
+// V64: TELA DE ABERTURA em camadas: fundo (imagens/abertura_fundo.jpg), os 5 heróis (imagens/<herói>_card.png), emblema (imagens/abertura_emblema.png) e logotipo em curvas (SVG); partículas, dicas, barra de carregamento e "TOQUE PARA COMEÇAR".
 // O toque libera o áudio do navegador (a música do menu começa aqui).
 // ===================================================================================================================
-const ABERTURA_TELA_CHEIA=false,ABERTURA_MIN_MS=1500;   // ABERTURA_TELA_CHEIA=true: no celular, o toque também pede tela cheia e horizontal
-const SPLASH_PRELOAD=["imagens/kaelen_anim.png", "imagens/lyra_anim.png", "imagens/dolmen_anim.png", "imagens/karai_anim.png", "imagens/kaelen_card.png", "imagens/lyra_card.png", "imagens/dolmen_card.png", "imagens/karai_card.png", "imagens/av_dolmen.png", "imagens/av_kaelen.png", "imagens/av_karai.png", "imagens/av_lyra.png", "imagens/cenario_ceu_lyra_alto.jpg", "imagens/cenario_caverna_alto.jpg", "imagens/cenario_selva_alto.jpg", "imagens/derrota.png", "imagens/dolmen_card.png", "imagens/dolmen_obstaculo.png", "imagens/dolmen_walk.png", "imagens/emoji_risada.png", "imagens/ic_especial_kaelen.png", "imagens/ic_mira.png", "imagens/ic_normal_kaelen.png", "imagens/item_bomba.png", "imagens/item_chip_ataque.png", "imagens/item_chip_defesa.png", "imagens/item_escudo.png", "imagens/item_kit_socorro.png", "imagens/kaelen_walk.png", "imagens/karai_card.png", "imagens/karai_walk.png", "imagens/lyra_walk.png", "imagens/pilar_kaelen.png", "imagens/piso_caverna.png", "imagens/piso_ceu_lyra.png", "imagens/piso_kaelen.png", "imagens/piso_selva.png", "imagens/proj_dolmen_especial.png", "imagens/proj_dolmen_pedra.png", "imagens/proj_karai_especial.png", "imagens/proj_karai_lanca.png", "imagens/proj_lanca_gelo.png", "imagens/proj_missil.png", "imagens/proj_missil_grande.png", "imagens/proj_pedra_gelo.png", "imagens/seu_turno_centrado.png", "imagens/vitoria.png"];
+const ABERTURA_TELA_CHEIA=false,ABERTURA_MIN_MS=1500,ABERTURA_INTRO_MS=3900;   // INTRO_MS = duração da entrada (o "toque para começar" aparece depois dela; tocar antes, com tudo carregado, já começa)   // ABERTURA_TELA_CHEIA=true: no celular, o toque também pede tela cheia e horizontal
+const SPLASH_PRELOAD=["imagens/vespera_card.png", "imagens/kaelen_anim.png", "imagens/lyra_anim.png", "imagens/dolmen_anim.png", "imagens/karai_anim.png", "imagens/kaelen_card.png", "imagens/lyra_card.png", "imagens/dolmen_card.png", "imagens/karai_card.png", "imagens/av_dolmen.png", "imagens/av_kaelen.png", "imagens/av_karai.png", "imagens/av_lyra.png", "imagens/cenario_ceu_lyra_alto.jpg", "imagens/cenario_caverna_alto.jpg", "imagens/cenario_selva_alto.jpg", "imagens/derrota.png", "imagens/dolmen_card.png", "imagens/dolmen_obstaculo.png", "imagens/dolmen_walk.png", "imagens/emoji_risada.png", "imagens/ic_especial_kaelen.png", "imagens/ic_mira.png", "imagens/ic_normal_kaelen.png", "imagens/item_bomba.png", "imagens/item_chip_ataque.png", "imagens/item_chip_defesa.png", "imagens/item_escudo.png", "imagens/item_kit_socorro.png", "imagens/kaelen_walk.png", "imagens/karai_card.png", "imagens/karai_walk.png", "imagens/lyra_walk.png", "imagens/pilar_kaelen.png", "imagens/piso_caverna.png", "imagens/piso_ceu_lyra.png", "imagens/piso_kaelen.png", "imagens/piso_selva.png", "imagens/proj_dolmen_rocha.png", "imagens/proj_dolmen_pedra.png", "imagens/proj_karai_especial.png", "imagens/proj_karai_lanca.png", "imagens/proj_lanca_gelo.png", "imagens/proj_missil.png", "imagens/proj_missil_grande.png", "imagens/proj_pedra_gelo.png", "imagens/seu_turno_centrado.png", "imagens/vitoria.png"];
 (function(){
   const sp=document.getElementById('splash');if(!sp)return;
   const q=new URLSearchParams(location.search);
   if(q.get('sala')||q.has('pular')){sp.style.display='none';return}      // link de sala e ?pular: sem abertura
-  const url='imagens/abertura_frontline.jpg';   // V61: a arte única (abertura_frontline.jpg) já traz o título; o ?arte=N foi removido (abertura_1..3.jpg não existem mais)
-  {const title=sp.querySelector('.spTitle');if(title)title.style.display='none'}
-  const img=document.getElementById('spArt'),bg=document.getElementById('spBg');
-  img.onerror=()=>{img.style.display='none'};img.src=url;bg.style.backgroundImage="url('"+url+"')";
-  document.getElementById('spVer').textContent=NET_CFG.ver;
-  const fill=document.getElementById('spBarFill'),tx=document.getElementById('spLoadTx'),tap=document.getElementById('spTap');
-  const touch=matchMedia('(pointer:coarse)').matches;tap.textContent=touch?'TOQUE PARA COMEÇAR':'CLIQUE PARA COMEÇAR';
-  let ready=false,done=false,raf=0;
+  const $=id=>document.getElementById(id);
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,touch=matchMedia('(pointer:coarse)').matches;
+  $('abVer').textContent=NET_CFG.ver;$('abCredVer').textContent=NET_CFG.ver;
+  const fill=$('abBarFill'),tx=$('abLoadTx'),tap=$('abTap'),tipEl=$('abTip'),cred=$('abCred'),bg=$('abBg'),lg=$('abLogo');
+  tap.textContent=touch?'TOQUE PARA COMEÇAR':'CLIQUE PARA COMEÇAR';
+  // ----- créditos -----
+  $('abCredBtn').addEventListener('click',e=>{e.stopPropagation();cred.classList.add('show')});
+  cred.addEventListener('click',e=>{e.stopPropagation();if(e.target===cred||e.target.closest('button'))cred.classList.remove('show')});
+  // ----- carregamento real (mesma lista de arquivos de antes) -----
+  let ready=false,done=false,skipped=false,raf=0,introT0=0,introEnd=Infinity;
   const t0=performance.now(),total=ASSETS.length+SPLASH_PRELOAD.length;let n=0;
   const tick=()=>{n++;const p=Math.min(1,n/total);fill.style.width=(p*100).toFixed(0)+'%';tx.textContent='CARREGANDO... '+(p*100).toFixed(0)+'%'};
   assetsPromise=Promise.all(ASSETS.map(a=>loadImageAsset(...a).then(r=>{tick();return r}))).then(()=>{assetsReady=assetFailures.length===0;return assetsReady});
   const extra=SPLASH_PRELOAD.map(u=>new Promise(res=>{const im=new Image();im.onload=im.onerror=()=>{tick();res()};im.src=u}));
-  const finish=()=>{if(ready)return;ready=true;fill.style.width='100%';sp.classList.add('ready')};
+  const schedTap=()=>{if(!ready||!introT0)return;setTimeout(()=>{if(!done)sp.classList.add('tap')},Math.max(0,introEnd-performance.now())+30)};
+  const finish=()=>{if(ready)return;ready=true;fill.style.width='100%';sp.classList.add('ready');schedTap()};
   Promise.all([assetsPromise,...extra]).then(()=>setTimeout(finish,Math.max(0,ABERTURA_MIN_MS-(performance.now()-t0))));
   setTimeout(finish,15000);   // rede lenta: libera o toque mesmo assim (o jogo avisa se faltar alguma imagem)
-  const cv_=document.getElementById('spFx'),g=cv_.getContext('2d');let W=0,H=0,P=[];
-  const size=()=>{const r=sp.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv_.width=W*d;cv_.height=H*d;g.setTransform(d,0,0,d,0,0)};
+  // ----- dicas (todas conferidas com as regras do jogo) -----
+  const TIPS=['Arraste a alça de cima para o ângulo e a de baixo para a potência.',
+    'Tiros que sobem mais alto causam mais dano: até o dobro.',
+    'A cada turno o especial ganha 1 carga. Com 3 cargas você solta o especial.',
+    'A névoa da Véspera cobra o dano ao fim do seu turno: saia da área antes de passar a vez.',
+    'O Karaí causa mais dano de perto: até 20% a mais no bote.',
+    'O escudo bloqueia um golpe inteiro. Guarde-o para o especial do oponente.',
+    'O meteoro da Lyra congela o alvo: ele não anda no turno seguinte.',
+    'Cuidado com os buracos: cair no vazio encerra a partida na hora.',
+    'O Dolmen é o mais lento, mas é quase impossível de derrubar.'];
+  let ti=Math.floor(Math.random()*TIPS.length);
+  const showTip=()=>{tipEl.classList.remove('on');setTimeout(()=>{tipEl.innerHTML='<b>DICA</b>'+TIPS[ti%TIPS.length];ti++;tipEl.classList.add('on')},reduce?0:380)};
+  showTip();const tipT=setInterval(()=>{if(done||ready)return;showTip()},3800);
+  // ----- partículas (poeira dos heróis, faíscas do emblema e brilhos flutuantes) -----
+  const cv=$('abFx'),g=cv.getContext('2d');let W=0,H=0;const P=[];
+  const size=()=>{const r=sp.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)};
   size();window.addEventListener('resize',size);
-  const mk=(init)=>({x:Math.random()*W,y:init?Math.random()*H:H+10,r:Math.random()*2.2+.6,v:Math.random()*.55+.18,dx:(Math.random()-.5)*.25,ph:Math.random()*6.28,c:Math.random()<.78?'255,196,90':'120,226,255'});
-  for(let i=0;i<46;i++)P.push(mk(true));
+  // sprites de brilho pré-desenhados (desenhar uma imagem pronta custa bem menos que criar um gradiente por partícula)
+  const spr={};const sprite=(c)=>{if(spr[c])return spr[c];const s=document.createElement('canvas');s.width=s.height=64;const x=s.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);
+    gr.addColorStop(0,'rgba('+c+',1)');gr.addColorStop(.35,'rgba('+c+',.55)');gr.addColorStop(1,'rgba('+c+',0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return spr[c]=s};
+  ['255,196,90','120,226,255','230,212,176','255,214,120','140,236,255'].forEach(sprite);
+  const mote=init=>({k:'m',x:Math.random()*W,y:init?Math.random()*H:H+10,r:Math.random()*2.2+.6,vy:Math.random()*.5+.15,vx:(Math.random()-.5)*.25,ph:Math.random()*6.28,c:Math.random()<.75?'255,196,90':'120,226,255'});
+  for(let i=0;i<(reduce?12:38);i++)P.push(mote(true));
+  const dust=h=>{if(reduce||skipped||h.dataset.dust==='0')return;const r=h.getBoundingClientRect(),fx=r.left+r.width/2,fy=r.bottom-r.height*.035,s=h.dataset.side==='r'?-1:1;
+    for(let i=0;i<12;i++)P.push({k:'d',x:fx+(Math.random()-.5)*r.width*.5,y:fy+(Math.random()-.5)*6,vx:(Math.random()-.3)*2.4*s,vy:-Math.random()*.9,r:5+Math.random()*10,l:0,max:44+Math.random()*34})};
+  const burst=()=>{if(reduce||skipped)return;const e=$('abEmb').getBoundingClientRect(),cx=e.left+e.width/2,cy=e.top+e.height*.5;
+    for(let i=0;i<40;i++){const a=Math.random()*6.283,v=1.6+Math.random()*5.6;P.push({k:'s',x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.4,r:1+Math.random()*2.2,l:0,max:26+Math.random()*34,c:Math.random()<.65?'255,214,120':'140,236,255'})}};
+  // ----- parallax: mouse no desktop; no celular, um balanço lento e automático -----
+  let mx=0,my=0,tx_=0,ty_=0;
+  sp.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;tx_=(e.clientX/W-.5)*2;ty_=(e.clientY/H-.5)*2},{passive:true});
+  const hp=[...sp.querySelectorAll('.abHp')],depth=hp.map(el=>+el.parentNode.dataset.dep||.5);
+  let lastT=performance.now(),ema=16.7,tapT=0,lite=false;
   const frame=()=>{
     if(done)return;
-    g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter';const t=performance.now()/1000;
-    for(const p of P){p.y-=p.v;p.x+=p.dx+Math.sin(t*1.3+p.ph)*.18;if(p.y<-12){Object.assign(p,mk(false))}
-      const a=(.28+.5*Math.abs(Math.sin(t*1.7+p.ph)))*Math.min(1,(H-p.y)/(H*.25))*Math.min(1,Math.max(0,p.y/(H*.2)));
-      const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*4.2);gr.addColorStop(0,'rgba('+p.c+','+a.toFixed(3)+')');gr.addColorStop(1,'rgba('+p.c+',0)');g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,p.r*4.2,0,6.283);g.fill()}
-    g.globalCompositeOperation='source-over';raf=requestAnimationFrame(frame)};
+    const now=performance.now(),t=now/1000,dt=now-lastT;lastT=now;
+    if(!lite&&sp.classList.contains('tap')&&dt<600){if(!tapT)tapT=now;ema=ema*.85+dt*.15;if(now-tapT>2500&&ema>36){lite=true;sp.classList.add('lite');P.splice(0,P.length-8)}}   // parada há 2,5 s e abaixo de ~28 quadros/s: liga o modo econômico
+    if(!reduce&&!lite){
+      if(!touch){mx+=(tx_-mx)*.06;my+=(ty_-my)*.06}else{mx=Math.sin(t*.35)*.55;my=Math.cos(t*.27)*.25}
+      const k=Math.min(W,H*1.8)/900;
+      bg.style.transform='translate3d('+(-mx*14*k).toFixed(2)+'px,'+(-my*8*k).toFixed(2)+'px,0)';
+      for(let i=0;i<hp.length;i++){const d=depth[i];hp[i].style.transform='translate3d('+(-mx*34*d*k).toFixed(2)+'px,'+(-my*14*d*k).toFixed(2)+'px,0)'}
+      lg.style.transform='translate3d('+(mx*6*k).toFixed(2)+'px,'+(my*4*k).toFixed(2)+'px,0)';
+    }
+    g.clearRect(0,0,W,H);
+    for(let i=P.length-1;i>=0;i--){const p=P[i];
+      if(p.k==='m'){g.globalCompositeOperation='lighter';p.y-=p.vy;p.x+=p.vx+Math.sin(t*1.3+p.ph)*.18;if(p.y<-12)Object.assign(p,mote(false));
+        const a=(.28+.5*Math.abs(Math.sin(t*1.7+p.ph)))*Math.min(1,(H-p.y)/(H*.25))*Math.min(1,Math.max(0,p.y/(H*.2))),R=p.r*4.2;g.globalAlpha=Math.min(1,a);g.drawImage(spr[p.c],p.x-R,p.y-R,R*2,R*2)}
+      else if(p.k==='d'){p.l++;if(p.l>p.max){P.splice(i,1);continue}const u=p.l/p.max;p.x+=p.vx*(1-u);p.y+=p.vy*(1-u)-.12;g.globalCompositeOperation='source-over';
+        const rr=p.r*(1+u*1.7);g.globalAlpha=.42*(1-u);g.drawImage(spr['230,212,176'],p.x-rr,p.y-rr,rr*2,rr*2)}
+      else{p.l++;if(p.l>p.max){P.splice(i,1);continue}const u=p.l/p.max;p.x+=p.vx;p.y+=p.vy;p.vx*=.965;p.vy=p.vy*.965+.06;g.globalCompositeOperation='lighter';
+        const rr=p.r*4*(1-u*.6);g.globalAlpha=1-u;g.drawImage(spr[p.c],p.x-rr,p.y-rr,rr*2,rr*2)}
+    }
+    g.globalAlpha=1;g.globalCompositeOperation='source-over';raf=requestAnimationFrame(frame)};
   frame();
+  // ----- linha do tempo da entrada -----
+  const loadP=u=>new Promise(res=>{const i=new Image();i.onload=i.onerror=()=>res();i.src=u});
+  const introGo=Promise.race([Promise.all([loadP('imagens/abertura_fundo.jpg'),loadP('imagens/abertura_emblema.png')]),new Promise(r=>setTimeout(r,3000))]).then(()=>{
+    introT0=performance.now();introEnd=introT0+(reduce?900:ABERTURA_INTRO_MS);sp.classList.add('play');schedTap();
+    if(!reduce)setTimeout(burst,1700)});
+  sp.querySelectorAll('.abH').forEach(h=>{
+    const im=h.querySelector('img'),dl=+h.dataset.dl||0,dec=(im.decode?im.decode():Promise.resolve()).catch(()=>{});
+    Promise.all([introGo,dec]).then(()=>{
+      const wait=reduce?0:Math.max(0,introT0+dl-performance.now());
+      setTimeout(()=>{h.classList.add('in','idle');setTimeout(()=>dust(h),850)},wait)})});
+  const skipIntro=()=>{if(skipped)return;skipped=true;sp.classList.add('play');introEnd=Math.min(introEnd,performance.now()+500);schedTap();sp.querySelectorAll('.abH').forEach(h=>h.classList.add('in','idle'));
+    requestAnimationFrame(()=>{try{sp.getAnimations({subtree:true}).forEach(a=>{const t=a.effect&&a.effect.getComputedTiming();if(t&&t.iterations!==Infinity)a.finish()})}catch(_){}})};
+  // ----- começar -----
   function go(e){
-    if(!ready||done)return;done=true;
+    if(!ready||done)return;
+    if(e&&e.target&&e.target.closest&&e.target.closest('.abNoGo'))return;
+    done=true;
     try{sndUnlock();musSync()}catch(_){}
     if(ABERTURA_TELA_CHEIA&&touch){try{const el=document.documentElement;(el.requestFullscreen||el.webkitRequestFullscreen||(()=>{})).call(el)}catch(_){}try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(_){}}
-    sp.classList.add('out');cancelAnimationFrame(raf);setTimeout(()=>{sp.style.display='none';window.removeEventListener('resize',size)},650);
+    bg.style.transform='';lg.style.transform='';hp.forEach(el=>el.style.transform='');
+    sp.classList.add('out');cancelAnimationFrame(raf);clearInterval(tipT);
+    setTimeout(()=>{sp.style.display='none';window.removeEventListener('resize',size)},780);   // o 'clique' do mesmo toque não pode cair num botão do menu que está embaixo: a abertura segura o toque até sumir
   }
-  sp.addEventListener('pointerdown',go);window.addEventListener('keydown',e=>{if(!done&&ready&&e.key!=='Tab')go(e)});
+  sp.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('.abNoGo'))return;if(!ready&&!done)skipIntro();go(e)});
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&cred.classList.contains('show')){cred.classList.remove('show');return}if(!done&&ready&&e.key!=='Tab')go(e)});
 })();
 
 
@@ -3448,22 +3621,25 @@ function nfxTrailEmit(s){
   if(nfxP.length>NFX_CAP)nfxP.splice(0,nfxP.length-NFX_CAP);
 }
 function nfxSpecialTrail(s,X,Y,ux,uy,now,R,S){   // V62: percurso dos ESPECIAIS (cada herói tem o seu)
-  const h=s.hero,bk=(d,j)=>({x:X-ux*d*S+(R()-.5)*(j||0),y:Y-uy*d*S+(R()-.5)*(j||0)});
-  if(h==='Kaelen'){   // míssil pesado: cauda de fogo, fumaça grossa e brasas
-    for(let i=0;i<3;i++){const b=bk(16+i*5,5);nfxP.push({k:'fl',x:b.x,y:b.y,vx:-ux*.5+(R()-.5)*.7,vy:-uy*.5+(R()-.5)*.7-.1,s:(4.5+R()*3.5)*S*1.5,t:now,l:300+R()*260})}
-    {const b=bk(22,3);nfxP.push({k:'sm',x:b.x,y:b.y,vx:-ux*.25+(R()-.5)*.4,vy:-.25-R()*.3,s:(6+R()*5)*S*1.5,t:now,l:900+R()*700})}
-    if(R()<.7){const b=bk(16);nfxP.push({k:'sp',x:b.x,y:b.y,vx:-ux*1.4+(R()-.5)*1.6,vy:-uy*1.4+(R()-.5)*1.6,s:1.4+R()*1.6,t:now,l:240+R()*200,g:.03})}
-    if(R()<.4){const b=bk(14);nfxP.push({k:'em',x:b.x,y:b.y,vx:-ux*.9+(R()-.5)*1.1,vy:-uy*.9+(R()-.5)*1.1,s:1.6+R()*1.4,g:.04,t:now,l:420+R()*320})}
+  const h=s.hero,bk=(d,j)=>({x:X-ux*d*S+(R()-.5)*(j||0),y:Y-uy*d*S+(R()-.5)*(j||0)}),bkp=(px,j)=>({x:X-ux*px+(R()-.5)*(j||0),y:Y-uy*px+(R()-.5)*(j||0)});   // bk: d em unidades de desenho | bkp: px de jogo
+  if(h==='Kaelen'){   // V65: míssil pesado: o fogo sai da PONTA de trás (o escapamento), não do meio do míssil
+    const sp=projectileSpec(s),tail=sp.w*sp.anchor,L=Math.hypot(s.vx,s.vy)||1,n=Math.max(1,Math.min(4,Math.round(L/6)));   // tail = distância (px de jogo) do ponto do projétil até a cauda do desenho | n = sub-passos para preencher o caminho andado no quadro
+    for(let j=0;j<n;j++)for(let i=0;i<2;i++){const b=bkp(tail*.9+i*4+L*j/n,4);nfxP.push({k:'fl',x:b.x,y:b.y,vx:-ux*.6+(R()-.5)*.6,vy:-uy*.6+(R()-.5)*.6-.08,s:(4.5+R()*3.5)*S*1.5,t:now,l:300+R()*260})}
+    {const b=bkp(tail+6,3);nfxP.push({k:'sm',x:b.x,y:b.y,vx:-ux*.25+(R()-.5)*.4,vy:-.25-R()*.3,s:(6+R()*5)*S*1.5,t:now,l:900+R()*700})}
+    if(R()<.7){const b=bkp(tail*.95);nfxP.push({k:'sp',x:b.x,y:b.y,vx:-ux*1.4+(R()-.5)*1.6,vy:-uy*1.4+(R()-.5)*1.6,s:1.4+R()*1.6,t:now,l:240+R()*200,g:.03})}
+    if(R()<.4){const b=bkp(tail);nfxP.push({k:'em',x:b.x,y:b.y,vx:-ux*.9+(R()-.5)*1.1,vy:-uy*.9+(R()-.5)*1.1,s:1.6+R()*1.4,g:.04,t:now,l:420+R()*320})}
   }else if(h==='Lyra'){   // meteoro de gelo: poeira de cristais, estrelas e névoa gelada
     for(let i=0;i<3;i++){const b=bk(10+R()*22,6);nfxP.push({k:'fr',x:b.x,y:b.y,vx:(R()-.5)*.5,vy:(R()-.5)*.5+.04,s:(2.4+R()*2.6)*S*1.5,t:now,l:480+R()*420})}
     if(R()<.75){const b=bk(14+R()*14,10);nfxP.push({k:'st',x:b.x,y:b.y,vx:(R()-.5)*.35,vy:.1+R()*.25,s:(3+R()*3)*S*1.5,rot:R()*6.28,vr:(R()-.5)*.3,t:now,l:620+R()*520})}
     {const b=bk(20,5);nfxP.push({k:'cp',c:'190,236,255',a0:.34,add:true,x:b.x,y:b.y,vx:-ux*.2+(R()-.5)*.3,vy:-.1-R()*.2,s:(8+R()*6)*S*1.5,t:now,l:700+R()*500})}
-  }else if(h==='Dolmen'){   // terremoto: poeira pesada, pedras soltas, brilho de lava
-    {const b=bk(12,4);nfxP.push({k:'du',x:b.x,y:b.y,vx:-ux*.3+(R()-.5)*.4,vy:-.1-R()*.2,s:(7+R()*5)*S*1.5,t:now,l:700+R()*500})}
-    if(R()<.6){const b=bk(10,6);nfxP.push({k:'du',x:b.x,y:b.y,vx:-ux*.2+(R()-.5)*.5,vy:-.05-R()*.2,s:(5+R()*4)*S*1.5,t:now,l:600+R()*400})}
-    for(let i=0;i<2;i++){const b=bk(4,10);nfxP.push({k:'pb',x:b.x,y:b.y,vx:-ux*.5+(R()-.5)*.9,vy:-uy*.5+(R()-.5)*.7,s:(1.8+R()*2.2)*S*1.6,rot:R()*6.28,vr:(R()-.5)*.5,g:.1,t:now,l:620+R()*480})}
-    if(R()<.6){const b=bk(12,4);nfxP.push({k:'fl',x:b.x,y:b.y,vx:-ux*.3+(R()-.5)*.4,vy:-.05-R()*.2,s:(3+R()*2.5)*S*1.4,t:now,l:260+R()*220})}
-    if(R()<.5){const b=bk(8);nfxP.push({k:'em',x:b.x,y:b.y,vx:-ux*.6+(R()-.5)*.9,vy:-uy*.6+(R()-.5)*.9,s:1.4+R()*1.2,g:.03,t:now,l:300+R()*260})}
+  }else if(h==='Dolmen'){   // V65: pedra GIRANDO: cauda de fogo, fumaça escura e brasas arremessadas pelo giro
+    const sp=projectileSpec(s),rr=sp.w*.46,ang=(now/170)*(sp.spinK||1)*(s.vx<0?-1:1);   // rr = raio da pedra (px de jogo)
+    const L=Math.hypot(s.vx,s.vy)||1,n=Math.max(1,Math.min(4,Math.round(L/6)));
+    for(let j=0;j<n;j++)for(let i=0;i<3;i++){const b=bkp(rr*.35+i*rr*.6+L*j/n,4);nfxP.push({k:'fl',x:b.x,y:b.y,vx:-ux*.9+(R()-.5)*.7,vy:-uy*.9+(R()-.5)*.7-.08,s:(6.5+R()*5)*S*1.7,t:now,l:380+R()*340})}   // língua de fogo contínua (preenche o caminho andado no quadro)
+    {const b=bkp(rr*2.7,6);nfxP.push({k:'sm',x:b.x,y:b.y,vx:-ux*.25+(R()-.5)*.35,vy:-.18-R()*.25,s:(6+R()*5)*S*1.5,t:now,l:800+R()*600})}   // fumaça só no FIM da cauda (por cima do fogo ela parecia um ponto cinza)
+    if(R()<.85){const a2=ang+R()*6.28,ca=Math.cos(a2),sa=Math.sin(a2);   // brasa solta da borda da pedra, jogada para fora (tangente): sensação de giro
+      nfxP.push({k:'em',x:X+ca*rr*.9,y:Y+sa*rr*.9,vx:-ux*.4+ca*.9+(-sa)*.5*(s.vx<0?-1:1),vy:-uy*.4+sa*.9+ca*.5*(s.vx<0?-1:1),s:1.5+R()*1.5,g:.035,t:now,l:380+R()*300})}
+    if(R()<.5){const b=bkp(rr,6);nfxP.push({k:'sp',x:b.x,y:b.y,vx:-ux*1.1+(R()-.5)*1.4,vy:-uy*1.1+(R()-.5)*1.4,s:1.3+R()*1.5,t:now,l:240+R()*200,g:.03})}
   }else if(h==='Karai'){   // garras da noite: cortes de vento longos e folhas (cada lança do leque solta um rastro mais leve)
     const fan=!!s.fan,n=fan?1:2;
     for(let i=0;i<n;i++)nfxP.push({k:'sk',c0:'60,205,235',c1:'15,120,195',wd:3.4,x:X-ux*(3+i*7)*S,y:Y-uy*(3+i*7)*S,vx:0,vy:0,ux,uy,len:(fan?24+R()*16:42+R()*30)*S,t:now,l:330+R()*190});
@@ -3480,7 +3656,7 @@ function nfxProjGlow(p,X,Y){   // brilho atrás do projétil (sem shadowBlur: le
   const now=performance.now(),S=CHAR_SCALE,sp=Math.hypot(p.vx,p.vy)||1,ux=p.vx/sp,uy=p.vy/sp;
   if(p.attack==='special'){   // V62: brilho maior e na cor de cada especial
     const col={Kaelen:['255,236,170','255,140,40','255,50,10',34,1.7,.9],Dolmen:['255,222,150','230,130,40','120,50,10',30,1.6,.8],Vespera:['190,255,140','70,215,80','10,110,40',24,1.6,.5,1],Karai:['235,252,255','110,226,255','40,140,220',20,1.5,.6]}[p.hero];
-    if(!col)return;const fl=1+.16*Math.sin(now/42),r=col[3]*S*fl,gx=X-ux*col[3]*.3*S,gy=Y-uy*col[3]*.3*S,gr=cx.createRadialGradient(gx,gy,0,gx,gy,r*col[4]);
+    if(!col)return;const fl=1+.16*Math.sin(now/42),r=col[3]*S*fl,go_=(p.hero==='Kaelen')?(()=>{const q=projectileSpec(p);return q.w*q.anchor*.9})():col[3]*.3*S,gx=X-ux*go_,gy=Y-uy*go_,gr=cx.createRadialGradient(gx,gy,0,gx,gy,r*col[4]);
     gr.addColorStop(0,'rgba('+col[0]+','+col[5]+')');gr.addColorStop(.4,'rgba('+col[1]+','+col[5]*.6+')');gr.addColorStop(1,'rgba('+col[2]+',0)');
     cx.save();cx.globalCompositeOperation=col[6]?'source-over':'lighter';cx.fillStyle=gr;cx.beginPath();cx.arc(gx,gy,r*col[4],0,6.2832);cx.fill();cx.restore();return;
   }
@@ -3648,15 +3824,16 @@ function drawProjectile(p){
   const sp=projectileSpec(p),img=sp.img;
   if(!img||!img.complete||!img.naturalWidth){drawProjFallback(p,sp,X,Y);return}
   const w=sp.w,h=w*img.naturalHeight/img.naturalWidth,normal=p.attack==='normal',spinOn=sp.spin||(normal&&p.hero==='Dolmen'),now=performance.now();
-  const paint=(ox,oy,al)=>{
+  const paint=(ox,oy,al,lag)=>{
     cx.save();cx.globalAlpha=al;cx.translate(X-ox,Y-oy);
-    if(spinOn){cx.rotate(now/170*(p.vx<0?-1:1));cx.drawImage(img,-w/2,-h/2,w,h)}   // pedra do Dolmen gira no ar
+    if(spinOn){cx.rotate(now/170*(sp.spinK||1)*(p.vx<0?-1:1)-(lag||0)*(p.vx<0?-1:1));cx.drawImage(img,-w/2,-h/2,w,h)}   // pedra do Dolmen gira no ar
     else{const wob=(normal&&p.hero==='Karai')?Math.sin(now/55)*.05:0;
       if(p.vx<0){cx.rotate(Math.atan2(p.vy,p.vx)-Math.PI+wob);cx.scale(-1,1)}else cx.rotate(Math.atan2(p.vy,p.vx)+wob);
       cx.drawImage(img,-w*sp.anchor,-h/2,w,h)}
     cx.restore();
   };
-  if(normal&&p.hero==='Karai'){const m=Math.hypot(p.vx,p.vy)||1,k=CHAR_SCALE*2;paint(p.vx/m*5*k,p.vy/m*5*k,.22);paint(p.vx/m*10*k,p.vy/m*10*k,.1)}   // rastro de movimento
+  if(normal&&p.hero==='Karai'){const m=Math.hypot(p.vx,p.vy)||1,k=CHAR_SCALE*2;paint(p.vx/m*5*k,p.vy/m*5*k,.22);paint(p.vx/m*10*k,p.vy/m*10*k,.1)}
+  if(!normal&&p.hero==='Dolmen'){const m=Math.hypot(p.vx,p.vy)||1,k=CHAR_SCALE*2;paint(p.vx/m*6*k,p.vy/m*6*k,.3,.6);paint(p.vx/m*12*k,p.vy/m*12*k,.14,1.2)}   // V65: rastro de giro (cópias atrasadas no ângulo)   // rastro de movimento
   paint(0,0,1);
 }
 

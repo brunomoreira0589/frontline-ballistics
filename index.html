@@ -819,6 +819,9 @@ body.lbOn #menuSnd{display:none!important}
   /* ===== V83: moldura nos avatares ===== */
   .avFr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:auto;pointer-events:none;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
   .hudAv,#lobby .lbAv{position:relative}
+  /* V87: as regras de img do avatar (#lobby .lbAv img e .hudAv img) davam fundo escuro, altura fixa e borda redonda à moldura -> centro preto e moldura esticada. Aqui a moldura volta a ser só a imagem com o centro transparente. */
+  #lobby .lbAv img.avFr,.hudAv img.avFr,.hudTeam .hudAv img.avFr{height:auto!important;max-width:none!important;border-radius:0!important;background:none!important;object-fit:contain!important;box-shadow:none!important}
+  #lobby .lbAv.hasFr,.hudAv.hasFr{padding:0!important;background:none!important;box-shadow:none!important}
   #lobby .lbAv .rkBadge{z-index:3}
   
   /* ===== V83: pós-batalha ===== */
@@ -4925,7 +4928,8 @@ const frameOf=id=>FRAMES.find(f=>f.id===id)||null;
 if(!Array.isArray(PROG.frames))PROG.frames=[];if(typeof PROG.frame!=='string')PROG.frame='';
 function avFrameSet(host,id){   // põe/tira a moldura sobre um avatar redondo (host = elemento do avatar, com position:relative)
   if(!host)return;let im=host.querySelector(':scope>.avFr');const f=frameOf(id);
-  if(!f){if(im)im.remove();return}
+  if(!f){if(im)im.remove();host.classList.remove('hasFr');return}
+  host.classList.add('hasFr');
   if(!im){im=document.createElement('img');im.className='avFr';im.alt='';host.appendChild(im)}
   const src='imagens/moldura_'+f.id+'.png';if(!im.src.endsWith(src))im.src=src;im.style.width=(100/(f.hole*.97)).toFixed(1)+'%';
 }

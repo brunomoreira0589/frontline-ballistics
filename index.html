@@ -2302,22 +2302,23 @@ function syncDomCharacters(){
       P={key:'walk',layers:[layerOf(riderMountWalk,4,2,col,row,GEO1,1)],glow:false,
          bob:Math.sin(now/110)*.28*S*sx,tilt:Math.sin(now/145)*.18};
     }else if(name==='Vespera'&&riderMountComposite.complete&&riderMountComposite.naturalWidth>0){
-      // Parado, mirando e disparando usam a folha composta de estados; caminhada usa a folha própria acima.
+      // V86.5: a arte integrada tem apenas a célula (0,0) preenchida. Não indexar as
+      // oito células transparentes: os estados são animados por movimento procedural.
       const firing=(shot&&shot.hero===name&&shot.player===(tkey==='p'));
       const recoil=(recoilShooter===side&&now-recoilStart<650&&now>=recoilStart);
       const aiming=!firing&&!recoil&&turn===side&&(aimPanel||charging);
       const state=(firing||recoil)?'fire':(aiming?'aim':'idle');
       if(A.ak!==state){A.ak=state;A.aks=now}
-      // V86.4 FIX CRÍTICO: a folha composite atual só tem o primeiro quadro preenchido.
-      // Os outros 8 espaços estão transparentes; indexá-los por estado causava o pisca/desaparecimento.
-      // Até existir uma folha completa de 3x3, reutilizamos exclusivamente a célula válida (0,0).
-      // A caminhada continua usando sua spritesheet própria de 8 quadros.
       const cw=riderMountComposite.naturalWidth/3,ch=riderMountComposite.naturalHeight/3;
       const layer={img:riderMountComposite,sx:0,sy:0,sw:cw,sh:ch,fx0:0,fy0:0,fw:1,fh:1,w:1};
-      const recoilActive=(state==='fire'&&now>=recoilStart&&now-recoilStart<650);
+      const fireT=recoil&&now>=recoilStart?Math.max(0,now-recoilStart):0;
+      // Idle: respiração suave. Mira: inclinação/contração progressiva. Disparo: recuo
+      // curto seguido de retorno elástico. A arte permanece sempre na célula válida.
+      const aimPulse=aiming?Math.sin((now-A.aks)/190):0;
+      const fireKick=recoil?Math.sin(Math.min(1,fireT/150)*Math.PI)*1.15:0;
       P={key:state,layers:[layer],glow:false,
-         bob:state==='idle'?Math.sin(now/680)*.6*S*sx:0,
-         tilt:recoilActive?-.35:0};
+         bob:state==='idle'?Math.sin(now/520)*.85*S*sx:(aiming?-.45*S*sx+aimPulse*.22*S*sx:fireKick*.65*S*sx),
+         tilt:state==='idle'?Math.sin(now/760)*.10:(aiming?-.42+aimPulse*.10:(recoil?-.75+fireKick*.35:0))};
     }else if(xsOk){
       // V42: imagens/karai_walk.png: quadros em loop enquanto anda (a fase vem da distância andada, como no Kaelen e no Dolmen).
       const NF=(name==='Karai'&&xs.naturalWidth/xs.naturalHeight>6)?16:8,frame=(NF===16?(Math.floor(GPH*16)%16,gaitFrame(tkey,x,true,name),Math.floor(GPH*16)%16):gaitFrame(tkey,x,true,name));

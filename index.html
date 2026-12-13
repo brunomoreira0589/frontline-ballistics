@@ -698,6 +698,15 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 #lobby .lbDetBtn{background:linear-gradient(180deg,#fbe3a0,#dda74b 55%,#b9802c)}
 #lobby .lbDetBtn:active{transform:translateY(2px);box-shadow:0 1px 0 #5a3508}
 #lobby .lbDetBtn svg{width:14px;height:14px}
+#lobby .lbMountPick{position:absolute;left:104px;top:330px;width:212px;height:29px;display:flex;align-items:center;gap:7px;padding:2px 8px;border:1px solid #c58a32;border-radius:8px;background:linear-gradient(180deg,rgba(38,49,73,.97),rgba(12,18,35,.97));box-shadow:0 3px 8px rgba(0,0,0,.5);color:#f5e7c6;text-align:left;cursor:pointer}
+#lobby .lbMountPick:active{transform:translateY(1px)}
+#lobby .lbMountThumb{width:25px;height:23px;display:block;flex:none;overflow:hidden;border-radius:5px;background:#17263a}
+#lobby .lbMountThumb img{width:100%;height:100%;object-fit:contain}
+#lobby .lbMountText{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+#lobby .lbMountText small{font:800 7px Arial;letter-spacing:.12em;color:#9fdcf0}
+#lobby .lbMountText b{font:900 10px Arial;letter-spacing:.07em;color:#ffe1a1}
+#lobby .lbMountCount{font:800 9px Arial;color:#b7c5d9}
+
 /* modos */
 #lobby .lbModes{position:absolute;left:452px;top:62px;width:376px;display:flex;flex-direction:column;gap:7px}
 #lobby .lbMode{position:relative;display:flex;align-items:center;gap:11px;height:56px;padding:0 10px 0 6px;border-radius:12px;overflow:hidden;background:linear-gradient(90deg,rgba(24,30,56,.92),rgba(16,20,40,.92));border:2px solid rgba(110,128,170,.5);box-shadow:0 5px 14px rgba(0,0,0,.5);transition:transform .12s}
@@ -918,9 +927,9 @@ body.lbOn #menuSnd{display:none!important}
  <div class="lbHT">
   <div class="lbQName"><span id="lbQName">AVENTUREIRO</span><b id="lbQFav">★</b></div>
   <div class="lbPill"><span class="lbPillMed" id="lbMedalS"></span><span id="lbPillTx">MAESTRIA BRONZE I</span></div>
-  <div class="lbQSub" id="lbQSub">PILOTO UNIVERSAL · VÉSPERA</div>
   <div class="lbDots" id="lbDots"></div>
  </div>
+ <button type="button" class="lbMountPick" id="lbMountPick" aria-label="Selecionar montaria"><span class="lbMountThumb"><img id="lbMountThumb" src="imagens/vespera_mount_idle.png" alt=""></span><span class="lbMountText"><small>MONTARIA EQUIPADA</small><b id="lbMountName">VÉSPERA</b></span><span class="lbMountCount" id="lbMountCount">1/1</span></button>
  <button type="button" class="lbDetBtn" id="lbDetBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#3a2306" stroke-width="2.4"/><path d="M12 11v6" stroke="#3a2306" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.6" fill="#3a2306"/></svg>VER DETALHES</button>
 
  <div class="lbModes">
@@ -999,11 +1008,15 @@ const KAELEN_SPECIAL_AREA=110;   // V40: antes 120
 const KAELEN_SPECIAL_CRATER=50;
 const modeScreen=document.getElementById('modeScreen'),selection=document.getElementById('selection'),game=document.getElementById('game'),selectTitle=document.getElementById('selectTitle'),selectSub=document.getElementById('selectSub'),status=document.getElementById('status'),angle=document.getElementById('angle'),angleLabel=document.getElementById('angleLabel'),fire=document.getElementById('fire'),specialBtn=document.getElementById('specialBtn'),turnOverlay=document.getElementById('turnOverlay'),arenaTimer=document.getElementById('arenaTimer'),arenaWind=document.getElementById('arenaWind'),hudPName=document.getElementById('hudPName'),hudEName=document.getElementById('hudEName'),hudPhp=document.getElementById('hudPhp'),hudEhp=document.getElementById('hudEhp'),hudPFill=document.getElementById('hudPFill'),hudEFill=document.getElementById('hudEFill'),mFire=document.getElementById('mFire'),mSpecial=document.getElementById('mSpecial'),mNormal=document.getElementById('mNormal'),normal=document.getElementById('normal'),domPlayer=document.getElementById('domPlayer'),domEnemy=document.getElementById('domEnemy');const hudPAv=document.getElementById('hudPAv'),hudEAv=document.getElementById('hudEAv'),arenaToast=document.getElementById('arenaToast'),icNormal=document.getElementById('icNormal'),icSpecial=document.getElementById('icSpecial'),mIcNormal=document.getElementById('mIcNormal'),mIcSpecial=document.getElementById('mIcSpecial'),spBadge=document.getElementById('spBadge'),mSpBadge=document.getElementById('mSpBadge');const cv=document.getElementById('cv'),cx=cv.getContext('2d');const battleBg=new Image(),groundImg=new Image();
 const vesperaAnim=new Image();vesperaAnim.src='imagens/vespera_mount_anim.png';
+// V86R: piloto + montaria em animações compostas; nunca mais sobrepor dois sprites independentes.
+const vesperaRiderIdle=new Image();vesperaRiderIdle.src='imagens/vespera_rider_idle.gif';
+const vesperaRiderAim=new Image();vesperaRiderAim.src='imagens/vespera_rider_aim.gif';
+const vesperaRiderFire=new Image();vesperaRiderFire.src='imagens/vespera_rider_fire.gif';
 const pilotAnim=new Image();pilotAnim.src='imagens/pilot_aventureiro_anim.png';
 const vesperaWalk=new Image();vesperaWalk.src='imagens/vespera_mount_walk.png';   // V80: folha de andar da Véspera (8 quadros, patas alternadas)
 const skinVespera=new Image();skinVespera.src='imagens/vespera_mount_idle.png';
 const ASSETS=[
- [vesperaAnim,'imagens/vespera_mount_anim.png','Véspera (montaria)'],[pilotAnim,'imagens/pilot_aventureiro_anim.png','Aventureiro (piloto)'],[skinVespera,'imagens/vespera_mount_idle.png','Véspera'],[battleBg,'imagens/cenario_kaelen_alto.jpg','cenário'],
+ [vesperaAnim,'imagens/vespera_mount_anim.png','Véspera (montaria)'],[vesperaRiderIdle,'imagens/vespera_rider_idle.gif','Aventureiro montado (parado)'],[vesperaRiderAim,'imagens/vespera_rider_aim.gif','Aventureiro montado (mira)'],[vesperaRiderFire,'imagens/vespera_rider_fire.gif','Aventureiro montado (disparo)'],[skinVespera,'imagens/vespera_mount_idle.png','Véspera'],[battleBg,'imagens/cenario_kaelen_alto.jpg','cenário'],
 ];
 let assetsReady=false,assetsPromise=null,assetFailures=[];
 function loadImageAsset(img,src,label){return new Promise(resolve=>{img.onload=()=>resolve(true);img.onerror=()=>{assetFailures.push(label+' ('+src+')');resolve(false)};img.src=src;if(img.complete&&img.naturalWidth)resolve(true)})}
@@ -2153,13 +2166,13 @@ function terrainImpactOnSegment(x0,y0,x1,y1){
 //    misturam (fusão com alfa pré-multiplicado), sem "pulo". A Véspera mantém a folha própria (vespera_anim.png, 6x3).
 // ===================================================================================================================
 const HERO_CV={p:document.getElementById('heroCvP'),e:document.getElementById('heroCvE')};
-const ANIM_DESC={"vespera":{"cols":3,"rows":3,"cw":512,"ch":341,"a":1,"ox":0,"oy":0,"W":512,"H":341}};
-const animImg={vespera:vesperaAnim};
+const ANIM_DESC={"vespera":{"cols":1,"rows":1,"cw":512,"ch":341,"a":1,"ox":0,"oy":0,"W":512,"H":341}};
+const animImg={vespera:vesperaRiderIdle};
 // pré-decodifica as folhas grandes durante o carregamento (senão a 1ª vez que cada uma é desenhada decodifica na hora e causa um engasgo no meio da partida).
 // Atenção: aqui só se pode citar o que já existe neste ponto do script; as folhas de andar (const mais adiante) entram depois, em setTimeout.
 const warmImgs=(list)=>{for(const im of list)try{if(im&&im.decode)im.decode().catch(()=>{})}catch(_){}};
-warmImgs(Object.values(animImg).concat([vesperaAnim]));
-setTimeout(()=>warmImgs([vesperaWalk,pilotAnim]),1800);
+warmImgs(Object.values(animImg).concat([vesperaRiderIdle,vesperaRiderAim,vesperaRiderFire]));
+setTimeout(()=>warmImgs([vesperaWalk,vesperaAnim]),1800);
 const HA={p:{name:'',k:'',ak:'',aks:0,last:null,prev:null,t0:0,dur:150},e:{name:'',k:'',ak:'',aks:0,last:null,prev:null,t0:0,dur:150}};
 const GEO1={fx0:0,fy0:0,fw:1,fh:1};
 function walkGeo(name){const pd=(typeof WALKPAD!=='undefined')?WALKPAD[name]:null;return pd?{fx0:-pd.l,fy0:-pd.t,fw:1+pd.l+pd.r,fh:1+pd.t+pd.b}:GEO1}
@@ -2193,16 +2206,7 @@ function paintHero(cvEl,box,layers,glowPx){   // soma ponderada (alfa pré-multi
   }
   g.globalAlpha=1;g.globalCompositeOperation='source-over';g.shadowBlur=0;
 }
-// Aventureiro: camada independente sobre a montaria Véspera. A pose acompanha idle/mira/disparo;
-// caminhada usa a pose de condução e o balanço do corpo já aplicado pelo renderer.
-function paintVesperaPilot(cvEl,box,state,frame){
-  const im=pilotAnim;if(!im||!im.complete||!im.naturalWidth)return;
-  const g=cvEl.getContext('2d'),W=cvEl.width,H=cvEl.height,bw=box.x1-box.x0,bh=box.y1-box.y0;
-  const row=state==='fire'?2:(state==='aim'?1:0),cw=im.naturalWidth/3,ch=im.naturalHeight/3;
-  const dx=(.28-box.x0)/bw*W,dy=(.11-box.y0)/bh*H,dw=.50/bw*W,dh=.60/bh*H;
-  g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-  g.drawImage(im,Math.max(0,Math.min(2,frame))*cw,row*ch,cw,ch,dx,dy,dw,dh);g.restore();
-}
+// V86R: o piloto agora está integrado à montaria nos arquivos vespera_rider_*.gif.
 
 // ===================================================================================================================
 // V71: TRANSIÇÕES. HM[tkey] = estado das molas (inclinação, compressão, tranco) + amplitude do passo (arranque/freada).
@@ -2269,7 +2273,18 @@ function syncDomCharacters(){
     const sheet=dolmenWalk,sheetOk=sheet.complete&&sheet.naturalWidth>0;
     const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
     let P=null;   // P = o que desenhar neste quadro: {key, layers, glow, bob, tilt}
-    if(xsOk){
+    if(name==='Vespera'){
+      const firing=(shot&&shot.hero===name&&shot.player===(tkey==='p'));
+      const recoil=(recoilShooter===side&&now-recoilStart<650&&now>=recoilStart);
+      const aiming=!firing&&!recoil&&turn===side&&(aimPanel||charging);
+      const riderImg=(firing||recoil)?vesperaRiderFire:(aiming?vesperaRiderAim:vesperaRiderIdle);
+      const riderKey=(firing||recoil)?'fire':(aiming?'aim':(moving?'walk':'idle'));
+      const riderReady=riderImg&&riderImg.complete&&riderImg.naturalWidth>0;
+      if(riderReady){
+        const riderBob=isFrozen?0:(moving?Math.sin(now/95)*1.1*S:Math.sin(now/620)*.65*S);
+        P={key:riderKey,layers:[layerOf(riderImg,1,1,0,0,GEO1,1)],glow:false,bob:riderBob,tilt:moving?Math.sin(now/160)*.35:0};
+      }
+    }else if(xsOk){
       // V42: imagens/karai_walk.png: quadros em loop enquanto anda (a fase vem da distância andada, como no Kaelen e no Dolmen).
       const NF=(name==='Karai'&&xs.naturalWidth/xs.naturalHeight>6)?16:8,frame=(NF===16?(Math.floor(GPH*16)%16,gaitFrame(tkey,x,true,name),Math.floor(GPH*16)%16):gaitFrame(tkey,x,true,name));
       const bob=0,tilt=0;
@@ -2333,11 +2348,6 @@ function syncDomCharacters(){
       const pw=Math.max(16,Math.round(bw*dp)),ph=Math.max(16,Math.round(bh*dp));
       if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
       paintHero(hv,box,layers,P.glow?18*S*sx*dp:0);
-      if(name==='Vespera'&&!dD){
-        const ps=P.key==='fire'?'fire':(P.key==='aim'?'aim':'idle');
-        const pf=ps==='fire'?Math.min(2,Math.floor(Math.max(0,now-recoilStart)/150)):(ps==='aim'?Math.min(2,Math.floor((now-(A.aks||now))/180)):Math.floor(now/360)%3);
-        paintVesperaPilot(hv,box,ps,pf);
-      }
       let mo=null;
       if(!dD){   // V71: camada de movimento (molas) + amplitude do passo
         const hm=hmGet(tkey,name,now),stK=(P.key==='walk'||P.key==='v1')?'walk':((P.key==='fire'||P.key==='aim'||P.key==='v2')?(P.key==='fire'?'fire':'aim'):'idle');
@@ -4840,7 +4850,12 @@ const LB_INFO={Vespera:{nm:'AVENTUREIRO',tag:'PILOTO UNIVERSAL'}};
 const MAST_NEXT=[300,400,500,650,800,1000,1200,1500,1800];   // 10 níveis: Bronze I-III, Prata I-III, Ouro I-III, Mestre (total 8.150)
 const MAST_T=[['BRONZE','#e3a36a','#7a4a22','linear-gradient(90deg,#c07a3f,#f0b47c)'],['PRATA','#f4f6f8','#5d6772','linear-gradient(90deg,#cbd5e1,#f8fafc)'],['OURO','#fff2a8','#b07d0a','linear-gradient(90deg,#f5b82e,#ffe58a)'],['MESTRE','#ffd0f0','#8a1238','linear-gradient(90deg,#ff5f8f,#ffd166)']];
 function mastRank(mp){let i=0,base=0;while(i<MAST_NEXT.length&&mp>=base+MAST_NEXT[i]){base+=MAST_NEXT[i];i++}const max=i>=MAST_NEXT.length,t=Math.min(3,Math.floor(i/3));return{i,t,name:max?'MESTRE':MAST_T[t][0]+' '+PROG_ROM[i%3],into:mp-base,need:max?0:MAST_NEXT[i],max}}
-const LB={idx:0,mode:'ai',mail:null,toastT:0};
+// Catálogo extensível: novas montarias entram como registros, sem refazer o Quartel.
+const MOUNT_CATALOG=[{id:'vespera',name:'VÉSPERA',label:'Montaria mecânica · Controle',thumb:'imagens/vespera_mount_idle.png',unlocked:true}];
+const LB={idx:0,mode:'ai',mail:null,toastT:0,mountId:'vespera'};
+function lbCurrentMount(){return MOUNT_CATALOG.find(m=>m.id===LB.mountId&&m.unlocked)||MOUNT_CATALOG.find(m=>m.unlocked)||MOUNT_CATALOG[0]}
+function lbRenderMount(){const m=lbCurrentMount();if(!m)return;const n=MOUNT_CATALOG.filter(x=>x.unlocked).length;$lb('lbMountName').textContent=m.name;$lb('lbMountThumb').src=m.thumb;$lb('lbMountCount').textContent=(MOUNT_CATALOG.filter(x=>x.unlocked).findIndex(x=>x.id===m.id)+1)+'/'+n;$lb('lbMountPick').setAttribute('aria-label','Montaria equipada: '+m.name+'. '+n+' disponíveis')}
+
 const $lb=id=>document.getElementById(id);
 function lbFmt(n){return(n||0).toLocaleString('pt-BR')}
 function lbToast(t){const e=$lb('lbToast');e.textContent=t;e.classList.add('show');clearTimeout(LB.toastT);LB.toastT=setTimeout(()=>e.classList.remove('show'),1800)}
@@ -4851,11 +4866,11 @@ function lbRenderHero(dir){
   const h=LB_HEROES[LB.idx],k=heroKey(h),inf=LB_INFO[h],st=lbHeroStats(h),m=mastRank(st.mp),cs=CHARACTER_STATS[h]||{attack:5,defense:5},sp=SPECIAL_INFO[h],role=(HERO_ROLE[h]||'').toUpperCase(),fav=PROG.fav===h;
   const img=$lb('lbQHero');img.src='imagens/aventureiro_card.png';img.style.setProperty('--dx',(dir||0)*24+'px');img.classList.remove('swap');if(dir){void img.offsetWidth;img.classList.add('swap')}
   $lb('lbQName').textContent=inf.nm;$lb('lbQFav').style.display=fav?'':'none';
-  $lb('lbQSub').textContent='PILOTO UNIVERSAL · VÉSPERA';
+  lbRenderMount();
   $lb('lbMedalS').innerHTML=lbMedalSvg(m.t,m.i,'s');$lb('lbPillTx').textContent='MAESTRIA '+m.name;
   $lb('lbDots').innerHTML=LB_HEROES.map((x,i)=>'<i class="'+(i===LB.idx?'on ':'')+(x===PROG.fav?'fav':'')+'"></i>').join('');
   // janela de detalhes
-  $lb('lbDName').textContent=inf.nm;$lb('lbDSub').textContent='PILOTO UNIVERSAL · VÉSPERA';
+  $lb('lbDName').textContent=inf.nm;$lb('lbDSub').textContent='PILOTO UNIVERSAL · '+lbCurrentMount().name;
   $lb('lbMedal').innerHTML=lbMedalSvg(m.t,m.i,'d');$lb('lbMName').textContent='MAESTRIA '+m.name;
   $lb('lbMFill').style.setProperty('--mc',MAST_T[m.t][3]);$lb('lbMFill').style.width=(m.max?100:m.into/m.need*100)+'%';
   $lb('lbMTxt').textContent=m.max?'Maestria máxima · '+lbFmt(st.mp)+' pontos':lbFmt(m.into)+' / '+lbFmt(m.need)+' pontos de maestria';
@@ -4910,6 +4925,7 @@ function lbPlay(){
   $lb('lbFavBtn').addEventListener('click',()=>{PROG.fav=LB_HEROES[LB.idx];progSave();lbRender();lbToast(LB_INFO[PROG.fav].nm+' é o seu favorito')});
   qs.addEventListener('dblclick',()=>$lb('lbFavBtn').click());
   $lb('lbDetBtn').addEventListener('click',()=>lbOpen('lbDet'));
+  $lb('lbMountPick').addEventListener('click',()=>{const a=MOUNT_CATALOG.filter(m=>m.unlocked);if(!a.length)return;const i=a.findIndex(m=>m.id===LB.mountId);LB.mountId=a[(i+1)%a.length].id;lbRenderMount();lbToast(a.length===1?'Véspera é a única montaria disponível':'Montaria equipada: '+lbCurrentMount().name)});
   $lb('lbStatsBtn').addEventListener('click',()=>lbOpen('lbStatsOv'));
   document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='ranked'){lbToast('Ranqueado chega em breve');return}if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}LB.mode=e.dataset.mode;lbRenderMode()};
     e.addEventListener('click',pick);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pick()}})});

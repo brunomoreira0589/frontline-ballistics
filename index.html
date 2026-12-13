@@ -1,3 +1,4 @@
+<!-- V86.2: caminhada natural integrada em spritesheet 4x2; ciclo sincronizado pela distância. Base funcional V86.1. -->
 <!-- V85: REMOVIDO o modo de 2 jogadores no mesmo aparelho (era para teste): o Treino é só contra a IA; a variável 'multiplayer' deixou de existir (no jogo ela só era verdadeira no online). LIMPEZA de código inativo, sem mudar o jogo: barra de potência e número de DIST (escondidos desde a V83), placar antigo do topo e relógio fixo (escondidos durante a partida), imagem antiga de fim de partida, aviso antigo de saída do oponente, cartão de patente da tela inicial antiga, bloco desligado da Véspera (if(false)), ramo de andar da Lyra que nunca rodava, folhas kaelen_walk.png e lyra_walk.png (não são usadas), campo clássico Ilhas Flutuantes com as máscaras dele (fora do sorteio desde a V46) e variáveis sem uso. Pode apagar de imagens/: kaelen_walk.png e lyra_walk.png. Versão online V85. -->
 <!-- V84: PATENTE e MAESTRIA no servidor (fb_award registra XP, maestria, histórico e ouro numa chamada só; supabase_v84.sql). Nova regra: PvP vitória +100 XP/+50 maestria, derrota +50/+25, W.O. a favor = vitória, rendição/queda da sua conexão/abandono = 0 (contam como derrota). Contra a IA: XP pela metade (+50 vitória, +25 derrota), maestria +10/+5, sem ouro. Na primeira entrada, o XP deste aparelho vai para o servidor uma vez (limitado a 4.500 XP). Versão online V84. -->
 <!-- V83: (1) a IA usa um herói SORTEADO; (2) mira sem o número de DIST e sem a barra de potência (ficam o elástico, as bolinhas e o anel de queda); (3) LOJA no lobby (toque nas moedas): molduras Bronze 1.000, Prata 5.000, Ouro 20.000, Diamante 50.000 e Lendário 100.000 (imagens/moldura_*.png), usadas no avatar do lobby e da batalha (o oponente online também vê); (4) QUEDA DE CONEXÃO online: sem sinal do oponente, a partida espera 10 s (relógio parado); se ele voltar, continua; senão, vitória por W.O. (máx. 3 quedas); (5) TELA PÓS-BATALHA nova: VITÓRIA/DERROTA, os dois heróis (o derrotado com a arte de derrota), XP, OURO, REVANCHE e SAIR (online: os dois aceitam); (6) OURO: vitória PvP +100, derrota PvP +40, abandono -20 (nunca abaixo de 0), treino contra a IA 0; partida sem participação não conta; (7) CONTA: login anônimo automático + cadastro por e-mail (Supabase Auth); ouro e compras calculados no servidor (supabase_v83.sql). Sem servidor configurado, funciona no modo local. Corrigido: a linha do fim de partida estava presa num comentário. Versão online V83. Visual in this file was generated with Microsoft Copilot. -->
@@ -1022,10 +1023,12 @@ const vesperaAnim=new Image();vesperaAnim.src='imagens/vespera_mount_anim.png';
 const pilotAnim=new Image();pilotAnim.src='imagens/pilot_aventureiro_anim.png';
 // V86.1: sprite único integrado (piloto + montaria), substitui a sobreposição de duas artes.
 const riderMountComposite=new Image();riderMountComposite.src='imagens/aventureiro_vespera_composite.png';
+// V86.2: caminhada integrada em spritesheet 4x2 (8 quadros), piloto e montaria no mesmo frame.
+const riderMountWalk=new Image();riderMountWalk.src='imagens/aventureiro_vespera_walk.png';
 const vesperaWalk=new Image();vesperaWalk.src='imagens/vespera_mount_walk.png';   // V80: folha de andar da Véspera (8 quadros, patas alternadas)
 const skinVespera=new Image();skinVespera.src='imagens/vespera_mount_idle.png';
 const ASSETS=[
- [vesperaAnim,'imagens/vespera_mount_anim.png','Véspera (backup)'],[pilotAnim,'imagens/pilot_aventureiro_anim.png','Aventureiro (backup)'],[riderMountComposite,'imagens/aventureiro_vespera_composite.png','Aventureiro montado'],[skinVespera,'imagens/vespera_mount_idle.png','Véspera'],[battleBg,'imagens/cenario_kaelen_alto.jpg','cenário'],
+ [vesperaAnim,'imagens/vespera_mount_anim.png','Véspera (backup)'],[pilotAnim,'imagens/pilot_aventureiro_anim.png','Aventureiro (backup)'],[riderMountComposite,'imagens/aventureiro_vespera_composite.png','Aventureiro montado'],[riderMountWalk,'imagens/aventureiro_vespera_walk.png','Aventureiro montado (caminhada)'],[skinVespera,'imagens/vespera_mount_idle.png','Véspera'],[battleBg,'imagens/cenario_kaelen_alto.jpg','cenário'],
 ];
 let assetsReady=false,assetsPromise=null,assetFailures=[];
 function loadImageAsset(img,src,label){return new Promise(resolve=>{img.onload=()=>resolve(true);img.onerror=()=>{assetFailures.push(label+' ('+src+')');resolve(false)};img.src=src;if(img.complete&&img.naturalWidth)resolve(true)})}
@@ -2180,7 +2183,7 @@ const animImg={vespera:vesperaAnim};
 // pré-decodifica as folhas grandes durante o carregamento (senão a 1ª vez que cada uma é desenhada decodifica na hora e causa um engasgo no meio da partida).
 // Atenção: aqui só se pode citar o que já existe neste ponto do script; as folhas de andar (const mais adiante) entram depois, em setTimeout.
 const warmImgs=(list)=>{for(const im of list)try{if(im&&im.decode)im.decode().catch(()=>{})}catch(_){}};
-warmImgs(Object.values(animImg).concat([vesperaAnim]));
+warmImgs(Object.values(animImg).concat([vesperaAnim,riderMountWalk]));
 setTimeout(()=>warmImgs([vesperaWalk,pilotAnim]),1800);
 const HA={p:{name:'',k:'',ak:'',aks:0,last:null,prev:null,t0:0,dur:150},e:{name:'',k:'',ak:'',aks:0,last:null,prev:null,t0:0,dur:150}};
 const GEO1={fx0:0,fy0:0,fw:1,fh:1};
@@ -2291,9 +2294,15 @@ function syncDomCharacters(){
     const sheet=dolmenWalk,sheetOk=sheet.complete&&sheet.naturalWidth>0;
     const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
     let P=null;   // P = o que desenhar neste quadro: {key, layers, glow, bob, tilt}
-    if(name==='Vespera'&&riderMountComposite.complete&&riderMountComposite.naturalWidth>0){
-      // V86.1: personagem composto. Piloto e montaria são uma única arte por quadro;
-      // isso elimina o encaixe artificial de dois sprites independentes.
+    if(name==='Vespera'&&moving&&riderMountWalk.complete&&riderMountWalk.naturalWidth>0){
+      // V86.2: caminhada desenhada como ciclo completo do conjunto piloto+montaria.
+      // A fase acompanha a distância percorrida, evitando patas deslizando no chão.
+      const fr=gaitFrame(tkey,x,true,name);
+      const col=fr%4,row=Math.floor(fr/4);
+      P={key:'walk',layers:[layerOf(riderMountWalk,4,2,col,row,GEO1,1)],glow:false,
+         bob:Math.sin(now/110)*.28*S*sx,tilt:Math.sin(now/145)*.18};
+    }else if(name==='Vespera'&&riderMountComposite.complete&&riderMountComposite.naturalWidth>0){
+      // Parado, mirando e disparando usam a folha composta de estados; caminhada usa a folha própria acima.
       const firing=(shot&&shot.hero===name&&shot.player===(tkey==='p'));
       const recoil=(recoilShooter===side&&now-recoilStart<650&&now>=recoilStart);
       const aiming=!firing&&!recoil&&turn===side&&(aimPanel||charging);
@@ -2305,7 +2314,7 @@ function syncDomCharacters(){
       else frame=Math.floor(now/680)%3;
       const cw=riderMountComposite.naturalWidth/3,ch=riderMountComposite.naturalHeight/3;
       const layer={img:riderMountComposite,sx:frame*cw,sy:row*ch,sw:cw,sh:ch,fx0:0,fy0:0,fw:1,fh:1,w:1};
-      P={key:state,layers:[layer],glow:false,bob:moving?Math.sin(now/95)*1.1*S*sx:Math.sin(now/680)*.6*S*sx,tilt:moving?Math.sin(now/170)*.35:0};
+      P={key:state,layers:[layer],glow:false,bob:Math.sin(now/680)*.6*S*sx,tilt:0};
     }else if(xsOk){
       // V42: imagens/karai_walk.png: quadros em loop enquanto anda (a fase vem da distância andada, como no Kaelen e no Dolmen).
       const NF=(name==='Karai'&&xs.naturalWidth/xs.naturalHeight>6)?16:8,frame=(NF===16?(Math.floor(GPH*16)%16,gaitFrame(tkey,x,true,name),Math.floor(GPH*16)%16):gaitFrame(tkey,x,true,name));
@@ -2438,7 +2447,7 @@ function slopeFor(key,x,spriteW){
 const KAELEN_STRIDE_PX=14;   // quanto o Kaelen avança (px do jogo) a cada ciclo completo de 8 quadros (= 2 passos). MAIOR = pernas mais lentas; MENOR = mais rápidas
 const gait={p:{on:false,dist:0,lastX:0,carry:0,lastFr:-1},e:{on:false,dist:0,lastX:0,carry:0,lastFr:-1}};
 const DOLMEN_STRIDE_PX=13.32;   // V71: casada com a nova folha (rig)   // V26: quanto o Dolmen avança (px do jogo) a cada ciclo de 8 quadros (4 patas, 2 pisadas pesadas por ciclo). MAIOR = pisadas mais espaçadas
-const GAIT_CFG={Vespera:{stride:12,steps:[0,4]},Kaelen:{stride:KAELEN_STRIDE_PX,steps:[2,6]},Dolmen:{stride:DOLMEN_STRIDE_PX,steps:[0,4]},Karai:{stride:11.39,steps:[0,4]},Lyra:{stride:26,steps:[]}};   // steps = quadros em que o(s) pé(s) encosta(m) no chão
+const GAIT_CFG={Vespera:{stride:27,steps:[0,4]},Kaelen:{stride:KAELEN_STRIDE_PX,steps:[2,6]},Dolmen:{stride:DOLMEN_STRIDE_PX,steps:[0,4]},Karai:{stride:11.39,steps:[0,4]},Lyra:{stride:26,steps:[]}};   // steps = quadros em que o(s) pé(s) encosta(m) no chão
 function gaitFrame(key,x,walking,heroName){
   const g=gait[key],cfg=GAIT_CFG[heroName||'Kaelen']||GAIT_CFG.Kaelen;
   if(!walking){if(g.on){g.on=false;g.carry=Math.round((((g.carry+g.dist/(g.stride||KAELEN_STRIDE_PX))%1+1)%1)*16)/16}return 0}   // ao parar, guarda a fase: o próximo passo começa na outra perna

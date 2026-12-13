@@ -1,4 +1,4 @@
-<!-- V86.3: correção de geometria das spritesheets; proporção 1.5:1, baseline comum e caminhada ancorada ao chão. -->
+<!-- V86.6: revisão de qualidade estática; sem alterações nas mecânicas. Testes de execução em navegador pendentes. -->
 <!-- V85: REMOVIDO o modo de 2 jogadores no mesmo aparelho (era para teste): o Treino é só contra a IA; a variável 'multiplayer' deixou de existir (no jogo ela só era verdadeira no online). LIMPEZA de código inativo, sem mudar o jogo: barra de potência e número de DIST (escondidos desde a V83), placar antigo do topo e relógio fixo (escondidos durante a partida), imagem antiga de fim de partida, aviso antigo de saída do oponente, cartão de patente da tela inicial antiga, bloco desligado da Véspera (if(false)), ramo de andar da Lyra que nunca rodava, folhas kaelen_walk.png e lyra_walk.png (não são usadas), campo clássico Ilhas Flutuantes com as máscaras dele (fora do sorteio desde a V46) e variáveis sem uso. Pode apagar de imagens/: kaelen_walk.png e lyra_walk.png. Versão online V85. -->
 <!-- V84: PATENTE e MAESTRIA no servidor (fb_award registra XP, maestria, histórico e ouro numa chamada só; supabase_v84.sql). Nova regra: PvP vitória +100 XP/+50 maestria, derrota +50/+25, W.O. a favor = vitória, rendição/queda da sua conexão/abandono = 0 (contam como derrota). Contra a IA: XP pela metade (+50 vitória, +25 derrota), maestria +10/+5, sem ouro. Na primeira entrada, o XP deste aparelho vai para o servidor uma vez (limitado a 4.500 XP). Versão online V84. -->
 <!-- V83: (1) a IA usa um herói SORTEADO; (2) mira sem o número de DIST e sem a barra de potência (ficam o elástico, as bolinhas e o anel de queda); (3) LOJA no lobby (toque nas moedas): molduras Bronze 1.000, Prata 5.000, Ouro 20.000, Diamante 50.000 e Lendário 100.000 (imagens/moldura_*.png), usadas no avatar do lobby e da batalha (o oponente online também vê); (4) QUEDA DE CONEXÃO online: sem sinal do oponente, a partida espera 10 s (relógio parado); se ele voltar, continua; senão, vitória por W.O. (máx. 3 quedas); (5) TELA PÓS-BATALHA nova: VITÓRIA/DERROTA, os dois heróis (o derrotado com a arte de derrota), XP, OURO, REVANCHE e SAIR (online: os dois aceitam); (6) OURO: vitória PvP +100, derrota PvP +40, abandono -20 (nunca abaixo de 0), treino contra a IA 0; partida sem participação não conta; (7) CONTA: login anônimo automático + cadastro por e-mail (Supabase Auth); ouro e compras calculados no servidor (supabase_v83.sql). Sem servidor configurado, funciona no modo local. Corrigido: a linha do fim de partida estava presa num comentário. Versão online V83. Visual in this file was generated with Microsoft Copilot. -->
@@ -1023,7 +1023,7 @@ const vesperaAnim=new Image();vesperaAnim.src='imagens/vespera_mount_anim.png';
 const pilotAnim=new Image();pilotAnim.src='imagens/pilot_aventureiro_anim.png';
 // V86.1: sprite único integrado (piloto + montaria), substitui a sobreposição de duas artes.
 const riderMountComposite=new Image();riderMountComposite.src='imagens/aventureiro_vespera_composite.png';
-// V86.3: caminhada integrada em spritesheet 4x2, com proporção correta e baseline normalizado.
+// V86.5: caminhada integrada em spritesheet 4x2; cada quadro usa 384x341 px, mesma geometria e baseline do sprite de repouso/mira/disparo.
 const riderMountWalk=new Image();riderMountWalk.src='imagens/aventureiro_vespera_walk.png';
 const vesperaWalk=new Image();vesperaWalk.src='imagens/vespera_mount_walk.png';   // V80: folha de andar da Véspera (8 quadros, patas alternadas)
 const skinVespera=new Image();skinVespera.src='imagens/vespera_mount_idle.png';
@@ -2295,7 +2295,7 @@ function syncDomCharacters(){
     const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
     let P=null;   // P = o que desenhar neste quadro: {key, layers, glow, bob, tilt}
     if(name==='Vespera'&&moving&&riderMountWalk.complete&&riderMountWalk.naturalWidth>0){
-      // V86.3: caminhada desenhada como ciclo completo do conjunto piloto+montaria, ancorado na linha do chão.
+      // V86.5: caminhada desenhada como ciclo completo do conjunto piloto+montaria, com quadros normalizados e ancorados na mesma linha do chão que repouso/mira/disparo.
       // A fase acompanha a distância percorrida, evitando patas deslizando no chão.
       const fr=gaitFrame(tkey,x,true,name);
       const col=fr%4,row=Math.floor(fr/4);
@@ -2313,7 +2313,7 @@ function syncDomCharacters(){
       const elapsed=Math.max(0,now-A.aks),fireT=recoil&&now>=recoilStart?Math.max(0,now-recoilStart):elapsed;
       let row=state==='idle'?0:(state==='aim'?1:2),fi=0;
       // V86.7: quatro quadros por estado; repouso/mira fazem ida e volta para evitar salto no loop.
-      if(state==='idle')fi=[0,1,2,3,2,1][Math.floor(elapsed/260)%6];
+      if(state==='idle')fi=[0,1,0,2,0,3][Math.floor(elapsed/620)%6]; // V86.4: repouso mais lento, com variações sutis entre poses.
       else if(state==='aim')fi=[0,1,2,3,2,1][Math.floor(elapsed/190)%6];
       else fi=fireT<95?0:(fireT<190?1:(fireT<310?2:3));
       const layer={img:riderMountComposite,sx:fi*cw,sy:row*ch,sw:cw,sh:ch,fx0:0,fy0:0,fw:1,fh:1,w:1};
@@ -3803,7 +3803,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V86.3'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V86.4'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};

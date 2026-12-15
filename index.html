@@ -45,6 +45,7 @@
 <!-- V49: selva decoracao sem colisao, ceu/caverna superficie alinhada, IA segura, HUD compacto; abertura preservada. -->
 <!-- V48: equilibrio em bordas, piso Ceu/Caverna 25% mais espesso visual e colisao, fatal sem zoom e sem acumulacao de transform. -->
 <!doctype html>
+<!-- PATCH V94: seis folhas 4x4 novas (Ignarok, Lithorn e Venaurum; pilotos masculino/feminino), células 384x192; caminhada sincronizada em ciclo de 4 quadros. -->
 <!-- V46: (1) CORREÇÕES: Céus de Adium (máscara do piso sem as fendas dos arbustos: dá para andar até a ponta e se jogar; ilha destruída desaba e quem está em cima cai e perde), Selva (plantas viram só enfeite), Karaí (nova animação de andar de 16 quadros), Kaelen/personagens (imagens recarregam sozinhas se falharem + desenho reserva dos projéteis), travamento (vigia + proteção contra erro dentro do quadro/tiro); (2) Ilhas Flutuantes antiga removida do sorteio (fica só Céus de Adium); (3) RENDER-SE; (4) EFEITO DRAMÁTICO DE MORTE (câmera lenta, cinza, zoom, tremor, flash); (5) ANIMAÇÕES de trajetória e impacto dos ataques padrões. Inclui tudo da V45. -->
 <!-- V45: (1) DOLMEN: crateras do especial com raio 40 (antes 43) e espaçamento 48 (antes 52); (2) TERRENO POR BAIXO: um tiro que acerta a BARRIGA de uma ilha/saliência agora abre a cratera ali (antes a cratera aparecia no TOPO); vale para ataque comum, especial do Dolmen, lanças do Karaí e bombas; (3) TIRO POR CIMA DAS COSTAS: com o personagem INCLINADO (para trás, ladeira acima na direção em que ele olha), o ângulo passa da vertical e o tiro sai para trás; a guia, a régua e o DIST seguem o lado real do tiro. No plano, nada muda. Inclui tudo da V44. -->
 <!-- V44: (1) KARAÍ: nova animação de andar (esqueleto em camadas; passada ligada ao passo: 1 passo = 1 ciclo); (2) HUD: o topo agora comporta 4 cartões (2 por lado); (3) TELA DE ABERTURA com arte, título animado, barra de carregamento e "TOQUE PARA COMEÇAR" (libera o áudio). Imagens de abertura (imagens/abertura_1.jpg, _2.jpg, _3.jpg) geradas com Microsoft Copilot: Visual in this file was generated with Microsoft Copilot. Inclui tudo da V43. -->
@@ -817,13 +818,13 @@ const KAELEN_SPECIAL_AREA=110;   // V40: antes 120
 // V25: raio da CRATERA que o especial do Kaelen abre no chão (antes ~34). Se quiser só a área de dano, ponha 0 para voltar ao tamanho antigo.
 const KAELEN_SPECIAL_CRATER=50;
 const modeScreen=document.getElementById('modeScreen'),selection=document.getElementById('selection'),game=document.getElementById('game'),selectTitle=document.getElementById('selectTitle'),selectSub=document.getElementById('selectSub'),status=document.getElementById('status'),angle=document.getElementById('angle'),angleLabel=document.getElementById('angleLabel'),fire=document.getElementById('fire'),specialBtn=document.getElementById('specialBtn'),turnOverlay=document.getElementById('turnOverlay'),arenaTimer=document.getElementById('arenaTimer'),arenaWind=document.getElementById('arenaWind'),hudPName=document.getElementById('hudPName'),hudEName=document.getElementById('hudEName'),hudPhp=document.getElementById('hudPhp'),hudEhp=document.getElementById('hudEhp'),hudPFill=document.getElementById('hudPFill'),hudEFill=document.getElementById('hudEFill'),mFire=document.getElementById('mFire'),mSpecial=document.getElementById('mSpecial'),mNormal=document.getElementById('mNormal'),normal=document.getElementById('normal'),domPlayer=document.getElementById('domPlayer'),domEnemy=document.getElementById('domEnemy');const hudPAv=document.getElementById('hudPAv'),hudEAv=document.getElementById('hudEAv'),arenaToast=document.getElementById('arenaToast'),icNormal=document.getElementById('icNormal'),icSpecial=document.getElementById('icSpecial'),mIcNormal=document.getElementById('mIcNormal'),mIcSpecial=document.getElementById('mIcSpecial'),spBadge=document.getElementById('spBadge'),mSpBadge=document.getElementById('mSpBadge');const cv=document.getElementById('cv'),cx=cv.getContext('2d');const battleBg=new Image(),groundImg=new Image();
-// V88: PILOTO + MONTARIA. PIL = piloto de cada lado na partida ('m' ou 'f'); VEN_SHEET = folha única do Venaurum por piloto (8x4: repouso, mira, ataque, caminhada)
+// V88: PILOTO + MONTARIA. PIL = piloto de cada lado na partida ('m' ou 'f'); VEN_SHEET = folha única do Venaurum por piloto (4x4: repouso, mira, ataque, caminhada)
       const PIL={player:'m',enemy:'m'};function myPilot(){try{return PROG&&PROG.pilot==='f'?'f':'m'}catch(_){return 'm'}}function pilotOf(side){return PIL[side]==='f'?'f':'m'}
-    // V91: montarias com arte nova (folha única 8x4 por piloto: repouso, mira, ataque, caminhada). key = prefixo dos arquivos | idle = sequência do repouso por piloto (com a piscada)
+    // V91: montarias com arte nova (folha única 4x4 por piloto: repouso, mira, ataque, caminhada). key = prefixo dos arquivos | idle = sequência do repouso por piloto (com a piscada)
     const MOUNTS={
-      Vespera:{key:'venaurum',idle:{m:[0,1,3,1,0,1,3,1,0,0,2,0],f:[0,1,3,1,0,1,3,1,0,0,2,0]},fire:[[110,0],[250,1],[420,2],[1e9,3]]},
-      Kaelen:{key:'ignarok',idle:{m:[0,1,3,1,0,1,3,1,0,0,2,0],f:[0,2,3,2,0,2,3,2,0,0,1,0]},fire:[[150,2],[430,3],[1e9,0]]},
-        Dolmen:{key:'lithorn',idle:{m:[0,0,1,1,2,2,3,3,2,2,1,1],f:[0,0,1,1,2,2,3,3,2,2,1,1]},fire:[[150,2],[430,3],[1e9,0]]}};   // V92: Lithorn (rinoceronte)
+      Vespera:{key:'venaurum',idle:{m:[0,1,2,3,2,1],f:[0,1,2,3,2,1]},fire:[[110,0],[250,1],[420,2],[1e9,3]]},
+      Kaelen:{key:'ignarok',idle:{m:[0,1,2,3,2,1],f:[0,1,2,3,2,1]},fire:[[110,0],[250,1],[420,2],[1e9,3]]},
+      Dolmen:{key:'lithorn',idle:{m:[0,1,2,3,2,1],f:[0,1,2,3,2,1]},fire:[[110,0],[250,1],[420,2],[1e9,3]]}};   // V92: Lithorn (rinoceronte)
     for(const h of Object.keys(MOUNTS)){const M=MOUNTS[h];M.sheet={m:new Image(),f:new Image()};M.sheet.m.src='imagens/'+M.key+'_m.png';M.sheet.f.src='imagens/'+M.key+'_f.png'}
     function mountOk(name,side){const M=MOUNTS[name];if(!M)return false;const v=M.sheet[pilotOf(side)];return !!(v.complete&&v.naturalWidth)}
     function mountSheet(name,side){return MOUNTS[name].sheet[pilotOf(side)]}
@@ -841,9 +842,9 @@ const heroStepPx=h=>(HERO_STEP_BASE[h]||14)*CHAR_SCALE/0.8;
 // w/h = tamanho da imagem | pb = margem transparente embaixo | art = lado para onde o DESENHO original olha (1 = direita, -1 = esquerda)
 // muz = [para a FRENTE, altura] da boca do canhão / ferrão: é de onde o tiro sai
 // hit = retângulos de acerto [x, y, largura, altura] no sistema do desenho original (espelhados quando o personagem olha para o outro lado)
-const SPR={"Kaelen": {w:171,h:113,pb:1.73,art:1,muz:[54.8,49.4],hit:[[-86,-106,171,113]]}};   // V91: Ignarok (tanque)
-SPR.Dolmen={"w": 186, "h": 100, "pb": 1.96, "art": 1, "muz": [44.4, 72.7], "hit": [[-93, -93, 186, 100]], "feet": [[-68,-2],[-30,-2],[28,-2],[62,-2]]};   // V92: Lithorn. feet = 4 patas (para a poeira dos passos)
-SPR.Vespera={w:137,h:128,pb:1.40,art:1,muz:[-9.8,88.1],hit:[[-68,-122,137,128]]};   // V88: Venaurum
+const SPR={"Kaelen": {w:300,h:130,pb:0,art:1,muz:[54.8,49.4],hit:[[-86,-106,171,113]]}};   // V91: Ignarok (tanque)
+SPR.Dolmen={"w": 303, "h": 108, "pb": 0, "art": 1, "muz": [44.4, 72.7], "hit": [[-93, -93, 186, 100]], "feet": [[-68,-2],[-30,-2],[28,-2],[62,-2]]};   // V92: Lithorn. feet = 4 patas (para a poeira dos passos)
+SPR.Vespera={w:234,h:134,pb:0,art:1,muz:[-9.8,88.1],hit:[[-68,-122,137,128]]};   // V88: Venaurum
 function sprOf(name){return SPR[name]||SPR.Kaelen}
 // V93: montarias (identificador interno -> prefixo de arquivos e nome exibido)
 function heroKey(h){return h==='Dolmen'?'dolmen':(h==='Vespera'?'vespera':'kaelen')}   // ícones dos ataques (ic_normal_/ic_especial_)
@@ -1891,11 +1892,11 @@ function terrainImpactOnSegment(x0,y0,x1,y1){
 }
 // ===================================================================================================================
 // V60/V93: MONTARIAS EM CANVAS PRÓPRIO. Cada montaria é desenhada num <canvas> dela (heroCvP / heroCvE) na resolução do aparelho,
-// a partir da folha única do piloto (MOUNTS: 8x4 = repouso, mira, ataque, caminhada). ANIM_DESC = tamanho do quadro de cada folha.
+// a partir da folha única do piloto (MOUNTS: 4x4 = repouso, mira, ataque, caminhada). ANIM_DESC = tamanho do quadro de cada folha.
 // Esses canvases são elementos normais da página: o piscar/tremer ao levar dano (applyReact) e a queda no buraco (applyFall) agem neles.
 // ===================================================================================================================
 const HERO_CV={p:document.getElementById('heroCvP'),e:document.getElementById('heroCvE')};
-const ANIM_DESC={"kaelen": {"cols": 8, "rows": 4, "cw": 395, "ch": 260, "a": 1, "ox": 0, "oy": 0, "W": 395, "H": 260}, "dolmen": {"cols": 8, "rows": 4, "cw": 475, "ch": 256, "a": 1, "ox": 0, "oy": 0, "W": 475, "H": 256}, "vespera": {"cols": 8, "rows": 4, "cw": 294, "ch": 274, "a": 1, "ox": 0, "oy": 0, "W": 294, "H": 274}};
+const ANIM_DESC={"kaelen": {"cols": 4, "rows": 4, "cw": 384, "ch": 192, "a": 1, "ox": 0, "oy": 0, "W": 384, "H": 192}, "dolmen": {"cols": 4, "rows": 4, "cw": 384, "ch": 192, "a": 1, "ox": 0, "oy": 0, "W": 384, "H": 192}, "vespera": {"cols": 4, "rows": 4, "cw": 384, "ch": 192, "a": 1, "ox": 0, "oy": 0, "W": 384, "H": 192}};
 // pré-decodifica as folhas das montarias (senão a 1ª vez que cada uma é desenhada decodifica na hora e causa um engasgo no meio da partida)
 const warmImgs=(list)=>{for(const im of list)try{if(im&&im.decode)im.decode().catch(()=>{})}catch(_){}};
 setTimeout(()=>warmImgs(Object.values(MOUNTS).flatMap(M=>[M.sheet.m,M.sheet.f])),1800);
@@ -1959,12 +1960,12 @@ function syncDomCharacters(){
         if(key==='fire'){const t=Math.max(0,now-recoilStart);for(const q of MM.fire)if(t<q[0]){fi=q[1];break}row=2}
         else if(key==='aim'){const t=now-A.aks;fi=t<120?0:(t<240?1:(t<360?2:(((t-360)%900)<600?3:2)));row=1}
         else{const sq=MM.idle[pilotOf(side)];fi=sq[Math.floor(now/166)%sq.length];row=0}}
-      P={key,L:layerOf(vs,8,4,fi,row,actGeo(name))};
+      const ad=ANIM_DESC[heroKey(name)];P={key,L:layerOf(vs,ad.cols,ad.rows,fi,row,actGeo(name))};
     }
     const dD=DEFS[side],dO=dD?defPose(dD,now,S*sx):null;
     if(dD&&dO.art&&defDrawArt(tkey,dD,now,cv.offsetLeft+x*sx,cv.offsetTop+(yb-CAM.y)*sy,w)){hv.style.visibility='hidden';el.style.visibility='hidden';return}   // V90: lápide no chão
     if(hv._defImg&&!dD)hv._defImg.style.visibility='hidden';
-    if(dD&&mountOk(name,side))P={key:'idle',L:layerOf(mountSheet(name,side),8,4,0,0,actGeo(name))};   // fase do golpe: pose parada, sem balanço
+    if(dD&&mountOk(name,side)){const ad=ANIM_DESC[heroKey(name)];P={key:'idle',L:layerOf(mountSheet(name,side),ad.cols,ad.rows,0,0,actGeo(name))};}   // fase do golpe: pose parada, sem balanço
     if(P){
       const box=heroBox(name),dp=Math.min(window.devicePixelRatio||1,3);
       const bw=(box.x1-box.x0)*w,bh=(box.y1-box.y0)*h;
@@ -2008,16 +2009,16 @@ function slopeFor(key,x,spriteW){
   s.t=now;return s.a;
 }
 // ===== V19: a caminhada acompanha o deslocamento (sem "deslizar"): o quadro da folha vem da distância andada =====
-const KAELEN_STRIDE_PX=14;   // quanto o Kaelen avança (px do jogo) a cada ciclo completo de 8 quadros (= 2 passos). MAIOR = pernas mais lentas; MENOR = mais rápidas
+const KAELEN_STRIDE_PX=28;   // 4 quadros por ciclo: stride dobrado para manter a velocidade de deslocamento.
 const gait={p:{on:false,dist:0,lastX:0,carry:0,lastFr:-1},e:{on:false,dist:0,lastX:0,carry:0,lastFr:-1}};
-const DOLMEN_STRIDE_PX=13.32;   // V71: casada com a nova folha (rig)   // V26: quanto o Dolmen avança (px do jogo) a cada ciclo de 8 quadros (4 patas, 2 pisadas pesadas por ciclo). MAIOR = pisadas mais espaçadas
-const GAIT_CFG={Vespera:{stride:12,steps:[0,4]},Kaelen:{stride:KAELEN_STRIDE_PX,steps:[2,6]},Dolmen:{stride:DOLMEN_STRIDE_PX,steps:[0,4]}};   // steps = quadros em que o(s) pé(s) encosta(m) no chão
+const DOLMEN_STRIDE_PX=26.64;
+const GAIT_CFG={Vespera:{stride:24,steps:[0,2]},Kaelen:{stride:KAELEN_STRIDE_PX,steps:[0,2]},Dolmen:{stride:DOLMEN_STRIDE_PX,steps:[0,2]}};
 function gaitFrame(key,x,walking,heroName){
   const g=gait[key],cfg=GAIT_CFG[heroName||'Kaelen']||GAIT_CFG.Kaelen;
   if(!walking){if(g.on){g.on=false;g.carry=Math.round((((g.carry+g.dist/(g.stride||KAELEN_STRIDE_PX))%1+1)%1)*16)/16}return 0}   // ao parar, guarda a fase: o próximo passo começa na outra perna
   if(!g.on){g.on=true;g.dist=0;g.lastX=x;g.lastFr=-1;g.stride=cfg.stride}
   g.dist+=Math.abs(x-g.lastX);g.lastX=x;
-  const fr=Math.min(7,Math.floor(((g.carry+g.dist/g.stride)%1)*8));
+  const fr=Math.min(3,Math.floor(((g.carry+g.dist/g.stride)%1)*4));
   if(fr!==g.lastFr&&cfg.steps.indexOf(fr)>=0&&g.lastFr>=0)sfxStep(key,x,heroName,fr);   // o pé encosta no chão -> som de passo (e poeira, no Dolmen)
   g.lastFr=fr;return fr;
 }

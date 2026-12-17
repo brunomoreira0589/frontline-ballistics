@@ -1,3 +1,4 @@
+<!-- V105: 10% maior apenas no visual de batalha; piloto universal com linhas de dano e vitoria montadas e acionadas; cache de quadros e rastro Zephyron corrigido. A folha piloto_m_universal_v2.png tem apenas a linha de mira alterada. -->
 <!-- V104: PILOTO UNIVERSAL V2 (cabeçudo, +50%, cortado nos joelhos) no IGNAROK V2. Folha nova imagens/pilotos/piloto_m_universal_v2.png (8x5: repouso com piscada, mira, movimento com o cachecol voando, dano, vitoria) no lugar da v1. A gema do cinto e o ponto de encaixe no assento; o cockpit da montaria cobre do cinto para baixo. O ATAQUE do piloto agora e feito por codigo: usa o ultimo quadro da mira e gira o tronco ate 4 graus para tras em volta da gema, junto com o recuo do canhao (a linha de ataque saiu da folha do piloto). Tamanho do tanque, area de acerto, atributos e balanceamento iguais a V103 (a caixa do sprite ficou mais alta por causa da cabeca). imagens/pilotos/piloto_m_universal_v1.png nao e mais usada. Piloto feminino, cards do Quartel e as outras montarias continuam como na V103. Versao online V104. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V103: SISTEMA PILOTO + MONTARIA (Cockpit Padrao V1), primeira montaria: IGNAROK V2 com o piloto MASCULINO. A montaria nova vem em 2 camadas (imagens/montarias/ignarok_v2_tras.png e ignarok_v2_frente.png, 8x6) e o PILOTO UNIVERSAL (imagens/pilotos/piloto_m_universal_v1.png, 8x6) e desenhado entre elas a 100%, com o quadril no ponto de assento de cada quadro (piloto na linha da cintura). As 3 imagens sao montadas uma vez num canvas 8x4 (repouso com luzes e piscada, mira com o canhao subindo ate 12 graus, ataque com recuo 0-1-2-3-2-1-0, caminhada com esteira e suspensao) que entra no lugar de imagens/ignarok_m.png; o resto do jogo nao muda. Area de acerto e atributos iguais (balanceamento neutro); a boca do canhao foi recalculada para a arte nova. Piloto feminino, cards do Quartel e as outras montarias continuam como na V102. Se algum arquivo novo faltar, o jogo usa a folha antiga. Versao online V103. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V102: (1) CARDS das 8 montarias na MESMA ESCALA: todos num quadro comum (mesmo px por unidade do jogo, chao alinhado embaixo), a escala de cada montaria vem do tamanho dela em batalha. (2) ZEPHYRON: o masculino estava ~16% mais alto que o feminino (a folha dele esta esticada na vertical); o quadro dele foi achatado em 0.86 (altura 113.5, boca do canhao, area de acerto e altura de voo acompanham) e agora os dois tem o mesmo tamanho. (3) A MUSICA toca DURANTE a abertura: se o navegador bloquear o som, a abertura espera 1 toque (TOQUE PARA COMECAR), entra com a musica e avanca sozinha para o menu; se o navegador/app deixar tocar sozinho, nao pede toque (ABERTURA_AUTO_AVANCA = false volta ao toque no fim). (4) Som de impacto do especial do Zephyron novo e mais grave (zephyron_especial_trovao.wav: 5 trovoes sincronizados com os raios). (5) Raios do especial do Zephyron mais juntos: espacamento 32 -> 24 px. Versao online V102. Visual in this file was generated with Microsoft Copilot. -->
@@ -846,6 +847,7 @@ body.lbOn #menuSnd{display:none!important}
 <div class="rotateNotice"><div><span>↻</span>Gire o celular para jogar na horizontal</div></div><script>
 // V17: personagens 25% menores que na V16 (0.8 -> 0.6). Sprites, hitbox, mira, projéteis, efeitos de impacto, crateras e passada acompanham este valor.
 const CHAR_SCALE=0.6;
+const BATTLE_VIS_SCALE=1.10; // V105: apenas tamanho visual de piloto + montaria, sem mudar fisica/hitbox/passos
 let online=false,mySide='player',turnNo=0,gameRng=Math.random;   // V33: online = partida em rede \| mySide = meu lado ('player' = J1 anfitrião, 'enemy' = J2 convidado) \| turnNo = número do turno \| gameRng = sorteios que mudam o jogo (vento, itens)
 // V16: tamanho VISUAL dos efeitos de impacto do Kaelen (1 = como antes). Não altera o raio de dano.
 const KAELEN_FX=1.3;
@@ -918,12 +920,12 @@ function uniBuild(name,pk){
   const load=s=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=()=>no(new Error('arquivo ausente: '+s));i.src=s});
   return Promise.all([load(D.tras),load(D.frente),load(PD.src)]).then(([T,F,PI])=>{
     const f=UNI_Q*D.U,cw=Math.round(D.VW*f),ch=Math.round(D.VH*f);
-    const cv=document.createElement('canvas');cv.width=cw*8;cv.height=ch*4;
+    const cv=document.createElement('canvas');cv.width=cw*8;cv.height=ch*6;
     const g=cv.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
     const rm=(T.naturalWidth/8)/D.cw,rp=(PI.naturalWidth/8)/PD.cw;   // resolucao real dos arquivos (podem vir reduzidos)
-    ['repouso','mira','ataque','movimento'].forEach((k,r)=>{const sr=D.rows[k],pr=PD.rows[D.prow[k]];
-      D.seat[k].forEach((s,c)=>{
-        const pc=(s[3]!==undefined)?s[3]:c,ox=c*cw+D.off[0]*f,oy=r*ch+D.off[1]*f;
+    ['repouso','mira','ataque','movimento','dano','vitoria'].forEach((k,r)=>{const sr=D.rows[k],pr=PD.rows[D.prow[k]];
+      Array.from({length:8},(_,c)=>D.seat[k][Math.min(c,D.seat[k].length-1)]).forEach((s,c)=>{
+        const pc=(s[3]!==undefined)?s[3]:(k==='repouso'||k==='movimento'?c:Math.min(c,3)),ox=c*cw+D.off[0]*f,oy=r*ch+D.off[1]*f;
         g.save();g.beginPath();g.rect(c*cw,r*ch,cw,ch);g.clip();
         g.drawImage(T,c*D.cw*rm,sr*D.ch*rm,D.cw*rm,D.ch*rm,ox,oy,D.cw*f,D.ch*f);   // 1. tras
         g.save();g.translate(ox+s[0]*f,oy+s[1]*f);if(s[2])g.rotate(-s[2]*Math.PI/180);
@@ -2069,23 +2071,28 @@ function syncDomCharacters(){
     if(!moving)gaitFrame(tkey,x,false,name);
     const hv=HERO_CV[tkey],cn='domSprite'+(moving?' walking':'');
     el.className=cn;hv.className=cn;
-    const w=sp.w*S*sx,h=sp.h*S*sy,yb=y+sp.pb*S;
-    const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
+    const w=sp.w*S*sx*BATTLE_VIS_SCALE,h=sp.h*S*sy*BATTLE_VIS_SCALE,yb=y+sp.pb*S;
+    const side=(tkey==='p'?'player':'enemy'),A=HA[tkey],uni6=UNI_STATE[name+'/'+pilotOf(side)]==='ok';
     let P=null;   // P = o que desenhar neste quadro: {key, L (camada da folha)}
     if(mountOk(name,side)){   // V88/V91: folha única por piloto
       const vs=mountSheet(name,side),MM=MOUNTS[name];let fi=0,row=0,key='idle',fb=-1,fa=0;
       if(moving){fi=gaitFrame(tkey,x,true,name);row=3;key='walk';if(MM.fly){const f=((now/MM.fly.walkMs)%1)*8;fi=Math.floor(f)%8;fb=(fi+1)%8;fa=f-Math.floor(f)}}   // V99.2: voo por tempo, 8 quadros misturados
       else{const firing=(shot&&shot.hero===name&&shot.player===(tkey==='p')),recoil=(recoilShooter===side&&now-recoilStart<650&&now>=recoilStart),aiming=!firing&&!recoil&&turn===side&&(aimPanel||charging);
-        key=(firing||recoil)?'fire':(aiming?'aim':'idle');if(A.ak!==key){A.low=(A.ak==='fire'&&key==='idle')?now:0;A.ak=key;A.aks=now}
+        const wounded=hitReact&&hitReact.side===side&&now-hitReact.start<520;
+          const winner=gameOver&&!surrenderSide&&!fellSide&&((side==='player'&&ehp<=0&&php>0)||(side==='enemy'&&php<=0&&ehp>0));
+          if(winner&&!A.winAt)A.winAt=now;
+          key=uni6&&winner?'victory':(uni6&&(wounded||DEFS[side])?'damage':((firing||recoil)?'fire':(aiming?'aim':'idle')));if(A.ak!==key){A.low=(A.ak==='fire'&&key==='idle')?now:0;A.ak=key;A.aks=now}
         const pk=pilotOf(side);
-        if(key==='fire'){const t=Math.max(0,now-recoilStart);for(const q of ((MM.fireP&&MM.fireP[pk])||MM.fire))if(t<q[0]){fi=q[1];break}row=2}
+        if(key==='victory'){fi=Math.min(3,Math.floor((now-A.winAt)/145));row=5}
+          else if(key==='damage'){fi=Math.min(3,Math.floor((now-(DEFS[side]?DEFS[side].t0:hitReact.start))/105));row=4}
+          else if(key==='fire'){const t=Math.max(0,now-recoilStart);for(const q of ((MM.fireP&&MM.fireP[pk])||MM.fire))if(t<q[0]){fi=q[1];break}row=2}
         else if(key==='aim'){const t=now-A.aks,am=MM.aimMax&&MM.aimMax[pk];fi=(am!==undefined)?Math.min(am,t<120?0:(t<240?1:(t<360?2:3))):(t<120?0:(t<240?1:(t<360?2:(((t-360)%900)<600?3:2))));row=1}
         else{const lw=MM.low&&MM.low[pk];
           const am2=(MM.aimMax&&MM.aimMax[pk]!==undefined)?MM.aimMax[pk]:2;
           if(lw&&A.low&&now-A.low<lw*(am2+1)){fi=am2-Math.floor((now-A.low)/lw);row=1}   // V94: depois do tiro o canhão desce (quadros 3,2,1 da mira) em vez de pular para a pose neutra
           else if(MM.fly){const f=((now/MM.fly.idleMs)%1)*8;fi=Math.floor(f)%8;fb=(fi+1)%8;fa=f-Math.floor(f);row=0}   // V99.2: repouso (cachecol e chamas) por tempo, misturado
           else{const sq=MM.idle[pk];fi=sq[Math.floor(now/166)%sq.length];row=0}}}
-      P={key,L:layerOf(vs,8,4,fi,row,actGeo(name))};
+      P={key,L:layerOf(vs,8,uni6?6:4,fi,row,actGeo(name))};
       if(MM.fly){   // V99.2: mistura entre quadros, piscada, troca suave de estado e balanco
         const L=P.L,G=actGeo(name);
         if(fb>=0){L.b=layerOf(vs,8,4,fb,row,G);L.ba=fa}
@@ -2099,7 +2106,7 @@ function syncDomCharacters(){
     const dD=DEFS[side],dO=dD?defPose(dD,now,S*sx):null;
     if(dD&&dO.art&&defDrawArt(tkey,dD,now,cv.offsetLeft+x*sx,cv.offsetTop+(yb-CAM.y)*sy,w)){hv.style.visibility='hidden';el.style.visibility='hidden';return}   // V90: lápide no chão
     if(hv._defImg&&!dD)hv._defImg.style.visibility='hidden';
-    if(dD&&mountOk(name,side))P={key:'idle',L:layerOf(mountSheet(name,side),8,4,0,0,actGeo(name))};   // fase do golpe: pose parada, sem balanço
+    if(dD&&mountOk(name,side)&&!uni6)P={key:'idle',L:layerOf(mountSheet(name,side),8,4,0,0,actGeo(name))};   // fase do golpe: pose parada, sem balanço
     if(P){
       const box=heroBox(name),dp=Math.min(window.devicePixelRatio||1,3);
       const bw=(box.x1-box.x0)*w,bh=(box.y1-box.y0)*h;
@@ -2108,7 +2115,9 @@ function syncDomCharacters(){
       hv.style.transformOrigin=((.5-box.x0)*w)+'px '+((1-box.y0)*h)+'px';   // gira e espelha em torno do centro/pé do sprite, não do canvas (que tem margem)
       const pw=Math.max(16,Math.round(bw*dp)),ph=Math.max(16,Math.round(bh*dp));
       if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
-      paintHero(hv,box,P.L);
+      const stamp=P.L.img===A.paintImg&&A.paintFi===P.L.sx&&A.paintRow===P.L.sy&&A.paintW===pw&&A.paintH===ph&&!P.L.b&&!P.L.u&&!P.L.o;
+        if(!stamp)paintHero(hv,box,P.L);
+        A.paintImg=P.L.img;A.paintFi=P.L.sx;A.paintRow=P.L.sy;A.paintW=pw;A.paintH=ph;
       const mo=dD?null:hmStep(hmGet(tkey,name,now),P.key==='fire'?'aim':P.key,now,mdir,side,name);   // V71: camada de movimento (molas)
       if(dO){hv.style.filter=dO.f;hv._def=true}else if(hv._def){hv.style.filter='';hv._def=false}   // V68
       hv.style.transform=(P.hy?'translateY('+(P.hy*S*sy).toFixed(2)+'px) ':'')+(dO?'translate('+dO.tx.toFixed(2)+'px,'+dO.ty.toFixed(2)+'px) ':'')+(mo?'translateX('+(mo.tx*S*sx).toFixed(2)+'px) ':'')+'rotate('+(slope+(dO?dO.rot:0)+(mo?mo.rot:0)).toFixed(2)+'deg) scaleX('+(face?-1:1)+')'+(dO?' scale('+dO.sx.toFixed(3)+','+dO.sy.toFixed(3)+')':(mo?' scale('+mo.sx.toFixed(4)+','+mo.sy.toFixed(4)+')':''));
@@ -3480,7 +3489,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V104'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V105'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -4040,7 +4049,7 @@ const nfxEo=u=>1-Math.pow(1-Math.min(1,Math.max(0,u)),3);
 function nfxTrailEmit(s){
   const spc=!!(s&&s.attack==='special');   // V62: os especiais também têm rastro (mais intenso e com o estilo de cada herói)
   if(!s||(s.attack!=='normal'&&!spc)||!fxCx)return;
-  if(PERF.k<1&&Math.random()>PERF.k+.15)return;
+  if(Math.random()>(shot?Math.min(.75,PERF.k*.75):PERF.k))return;
   if(s.slowDiv>1&&(s.sa||0)%2)return;   // em câmera lenta solta menos partículas
   const now=performance.now(),X=s.rx!==undefined?s.rx:s.x,Y=s.ry!==undefined?s.ry:s.y,R=Math.random,S=CHAR_SCALE,h=s.hero;
   const sp=Math.hypot(s.vx,s.vy)||1,ux=s.vx/sp,uy=s.vy/sp;
@@ -4050,8 +4059,8 @@ function nfxTrailEmit(s){
     if(R()<.6)nfxP.push({k:'sm',x:X-ux*11*S,y:Y-uy*11*S,vx:-ux*.2+(R()-.5)*.3,vy:-.22-R()*.28,s:(3+R()*3)*S*1.5,t:now,l:620+R()*520});
     if(R()<.3)nfxP.push({k:'sp',x:X-ux*9*S,y:Y-uy*9*S,vx:-ux*1.2+(R()-.5)*1.3,vy:-uy*1.2+(R()-.5)*1.3,s:1+R()*1.2,t:now,l:200+R()*160,g:.03});
   }else if(h==='Zephyron'){   // V99: plasma ciano: brilho e faiscas
-    {const b=bk(12,3);nfxP.push({k:'cp',c:'90,215,255',a0:.5,add:true,x:b.x,y:b.y,vx:-ux*.3+(R()-.5)*.3,vy:-uy*.3+(R()-.5)*.3,s:(3.4+R()*2.4)*S*1.5,t:now,l:260+R()*200})}
-    if(R()<.5){const b=bk(8);nfxP.push({k:'zs',x:b.x,y:b.y,vx:-ux*1.1+(R()-.5)*1.4,vy:-uy*1.1+(R()-.5)*1.4,s:1+R()*1.2,g:.02,t:now,l:220+R()*180})}
+    {const b={x:X-ux*12*S+(R()-.5)*3,y:Y-uy*12*S+(R()-.5)*3};nfxP.push({k:'cp',c:'90,215,255',a0:.5,add:true,x:b.x,y:b.y,vx:-ux*.3+(R()-.5)*.3,vy:-uy*.3+(R()-.5)*.3,s:(3.4+R()*2.4)*S*1.5,t:now,l:260+R()*200})}
+    if(R()<.5){const b={x:X-ux*8*S,y:Y-uy*8*S};nfxP.push({k:'zs',x:b.x,y:b.y,vx:-ux*1.1+(R()-.5)*1.4,vy:-uy*1.1+(R()-.5)*1.4,s:1+R()*1.2,g:.02,t:now,l:220+R()*180})}
   }else if(h==='Dolmen'){
     if(R()<.7)nfxP.push({k:'du',x:X-ux*6*S,y:Y-uy*6*S,vx:-ux*.25+(R()-.5)*.35,vy:-.1-R()*.2,s:(3+R()*3)*S*1.5,t:now,l:520+R()*420});
     if(R()<.55)nfxP.push({k:'pb',x:X+(R()-.5)*6*S,y:Y+(R()-.5)*6*S,vx:-ux*.4+(R()-.5)*.7,vy:-uy*.4+(R()-.5)*.5,s:(1+R()*1.4)*S*1.6,rot:R()*6.28,vr:(R()-.5)*.5,g:.09,t:now,l:520+R()*380});
@@ -4085,7 +4094,7 @@ function nfxSpecialTrail(s,X,Y,ux,uy,now,R,S){   // V62: percurso dos ESPECIAIS 
     {const b=bk(14,4);nfxP.push({k:'cp',c:'44,170,70',a0:.66,add:false,x:b.x,y:b.y,vx:-ux*.25+(R()-.5)*.35,vy:-.12-R()*.2,s:(8+R()*6)*S*1.5,t:now,l:820+R()*640})}
     if(R()<.75){const b=bk(10,3);nfxP.push({k:'cp',c:'140,245,100',a0:.55,add:false,x:b.x,y:b.y,vx:-ux*.2+(R()-.5)*.3,vy:-.08-R()*.15,s:(4+R()*3)*S*1.5,t:now,l:400+R()*320})}
     if(R()<.5){const b=bk(9,4);nfxP.push({k:'gd',x:b.x,y:b.y,vx:-ux*.15+(R()-.5)*.3,vy:-uy*.1+R()*.2,s:(1.6+R()*1.6)*S*1.5,g:.09,t:now,l:620+R()*420})}
-    if(R()<.85){const b=bk(8);nfxP.push({k:'gl',x:b.x,y:b.y,vx:-ux*1.1+(R()-.5)*1.4,vy:-uy*1.1+(R()-.5)*1.4,s:1.2+R()*1.4,g:.02,t:now,l:260+R()*220})}
+    if(R()<.85){const b={x:X-ux*8*S,y:Y-uy*8*S};nfxP.push({k:'gl',x:b.x,y:b.y,vx:-ux*1.1+(R()-.5)*1.4,vy:-uy*1.1+(R()-.5)*1.4,s:1.2+R()*1.4,g:.02,t:now,l:260+R()*220})}
   }
 }
 function nfxProjGlow(p,X,Y){   // brilho atrás do projétil (sem shadowBlur: leve para celular)
@@ -4513,7 +4522,7 @@ function defDrawArt(tkey,d,now,cxPx,footPx,spriteW){   // V90: lápide no chão 
   const hv=HERO_CV[tkey],zi=hv?getComputedStyle(hv).zIndex:'';if(zi&&cv.style.zIndex!==zi)cv.style.zIndex=zi;
   cv.style.visibility='visible';return true;
 }
-function v46Reset(){HM.p=null;HM.e=null;storms=[];stormRun=null;try{defReset()}catch(_){}try{progMatchReset()}catch(_){}IMPX=[];nfxP=[];nfxI=[];surrenderSide='';try{closeSurrender()}catch(_){}try{killReset()}catch(_){}WD.sig='';WD.aiTries=0;ISL=null}
+function v46Reset(){for(const a of Object.values(HA)){a.ak='';a.winAt=0;a.paintImg=null}HM.p=null;HM.e=null;storms=[];stormRun=null;try{defReset()}catch(_){}try{progMatchReset()}catch(_){}IMPX=[];nfxP=[];nfxI=[];surrenderSide='';try{closeSurrender()}catch(_){}try{killReset()}catch(_){}WD.sig='';WD.aiTries=0;ISL=null}
 function v46Enter(){
   setTimeout(()=>{try{
     const mine=[].concat(HERO_FILES[hero]||[],HERO_FILES[enemyHero]||[]),miss=[...DIAG.missing].filter(f=>mine.some(m=>f.endsWith(m)));

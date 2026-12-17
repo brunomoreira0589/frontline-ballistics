@@ -1,3 +1,4 @@
+<!-- V106: VENAURUM no sistema PILOTO + MONTARIA em camadas (igual a Ignarok): imagens/montarias/venaurum_tras.png e venaurum_frente.png (8x6: repouso, mira, ataque, caminhada aprovada, dano, vitoria). Os pilotos universais (imagens/pilotos/) sao desenhados entre as duas camadas, com a cintura na borda do cockpit; montaria +30% em relacao ao piloto. Area de acerto, atributos e especial iguais. Se algum arquivo novo faltar, o jogo usa a folha antiga. Versao online V106. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V105: (1) piloto universal MASCULINO v3 (linha da mira nova: o piloto se inclina para a frente e se abaixa) e piloto FEMININO universal v1 (imagens/pilotos/piloto_f_universal_v1.png) na Ignarok; (2) as linhas de DANO e VITORIA do piloto universal agora sao usadas na batalha (dano = ao levar um golpe, vitoria = ao vencer); (3) piloto+montaria 10% maiores na batalha (BATTLE_VIS, so visual); (4) voo do tiro recupera passos atrasados e as particulas do rastro ficaram mais leves. Versao online V105. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V104: PILOTO UNIVERSAL V2 (cabeçudo, +50%, cortado nos joelhos) no IGNAROK V2. Folha nova imagens/pilotos/piloto_m_universal_v2.png (8x5: repouso com piscada, mira, movimento com o cachecol voando, dano, vitoria) no lugar da v1. A gema do cinto e o ponto de encaixe no assento; o cockpit da montaria cobre do cinto para baixo. O ATAQUE do piloto agora e feito por codigo: usa o ultimo quadro da mira e gira o tronco ate 4 graus para tras em volta da gema, junto com o recuo do canhao (a linha de ataque saiu da folha do piloto). Tamanho do tanque, area de acerto, atributos e balanceamento iguais a V103 (a caixa do sprite ficou mais alta por causa da cabeca). imagens/pilotos/piloto_m_universal_v1.png nao e mais usada. Piloto feminino, cards do Quartel e as outras montarias continuam como na V103. Versao online V104. Visual in this file was generated with Microsoft Copilot. -->
 <!-- V103: SISTEMA PILOTO + MONTARIA (Cockpit Padrao V1), primeira montaria: IGNAROK V2 com o piloto MASCULINO. A montaria nova vem em 2 camadas (imagens/montarias/ignarok_v2_tras.png e ignarok_v2_frente.png, 8x6) e o PILOTO UNIVERSAL (imagens/pilotos/piloto_m_universal_v1.png, 8x6) e desenhado entre elas a 100%, com o quadril no ponto de assento de cada quadro (piloto na linha da cintura). As 3 imagens sao montadas uma vez num canvas 8x4 (repouso com luzes e piscada, mira com o canhao subindo ate 12 graus, ataque com recuo 0-1-2-3-2-1-0, caminhada com esteira e suspensao) que entra no lugar de imagens/ignarok_m.png; o resto do jogo nao muda. Area de acerto e atributos iguais (balanceamento neutro); a boca do canhao foi recalculada para a arte nova. Piloto feminino, cards do Quartel e as outras montarias continuam como na V102. Se algum arquivo novo faltar, o jogo usa a folha antiga. Versao online V103. Visual in this file was generated with Microsoft Copilot. -->
@@ -915,13 +916,21 @@ const UNI_MOUNT={Kaelen:{tras:'imagens/montarias/ignarok_v2_tras.png',frente:'im
   idle:[0,1,7,6,7,1,0,1,7,6,7,1,0,1,7,6,7,1,0,1,7,6,7,1,0,2,3,4,1],   // luzes pulsando; piscada (2,3,4) a cada ~4,8 s
   aimMax:3,   // mira: canhao sobe 0/4/8/12 graus e segura no ultimo
   fireP:[[70,0],[140,1],[230,2],[330,3],[430,2],[520,1],[1e9,0]]}};   // ataque: recuo 0-1-2-3-2-1-0 (o giro do piloto acompanha)
-const UNI_Q=3;   // px do canvas montado por unidade do jogo (nitidez)
+UNI_MOUNT.Vespera={tras:'imagens/montarias/venaurum_tras.png',frente:'imagens/montarias/venaurum_frente.png',   // V106: VENAURUM no sistema piloto + montaria (camadas)
+    cw:192,ch:205,U:0.751163,pk:0.292517,off:[8,8],VW:208,VH:213,   // pk = escala do piloto nesta montaria (piloto do mesmo tamanho da Ignarok)
+    rows:{repouso:0,mira:1,ataque:2,movimento:3,dano:4,vitoria:5},
+    prow:{repouso:'repouso',mira:'mira',ataque:'mira',movimento:'movimento',dano:'dano',vitoria:'vitoria'},
+    seat:{"repouso":[[106.5,106.0,0],[106.5,108.0,0],[106.5,113.0,0],[106.5,114.0,0],[106.5,114.0,0],[106.5,108.0,0],[106.5,106.0,0],[106.5,106.0,0]],"mira":[[106.5,106.0,0],[106.5,106.0,0],[106.5,106.0,0],[106.5,106.0,0]],"ataque":[[106.5,108.0,0,3],[106.5,109.0,1.5,3],[106.5,110.0,3,3],[106.5,108.0,1.5,3]],"movimento":[[106.5,112.0,0],[106.5,114.0,0],[106.5,112.0,0],[106.5,113.0,0],[106.5,114.0,0],[106.5,114.0,0],[106.5,114.0,0],[106.5,112.0,0]],"dano":[[106.5,106.0,0],[103.5,105.0,2.5],[105.0,111.5,1.2],[106.0,113.5,0.4]],"vitoria":[[106.5,106.0,0],[106.5,113.0,0],[106.5,114.0,0],[106.5,106.0,0]]},
+    spr:{w:156.2,h:160.0,pb:16.53,art:1,muz:[42.8,70.6],hit:[[-87.0,-126.6,121,133]]},   // area de acerto do Venaurum mantida (HIT_MASKS)
+    idle:[0,1,2,3,4,5,6,7],aimMax:3,
+    fireP:[[80,0],[190,1],[320,2],[460,3],[1e9,3]]};
+  const UNI_Q=3;   // px do canvas montado por unidade do jogo (nitidez)
 const UNI_STATE={};
 function uniBuild(name,pk){
   const D=UNI_MOUNT[name],PD=UNI_PILOT[pk];if(!D||!PD||!MOUNTS[name])return Promise.resolve(false);
   const load=s=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=()=>no(new Error('arquivo ausente: '+s));i.src=s});
   return Promise.all([load(D.tras),load(D.frente),load(PD.src)]).then(([T,F,PI])=>{
-    const f=UNI_Q*D.U,cw=Math.round(D.VW*f),ch=Math.round(D.VH*f);
+    const PK=D.pk||PD.k,f=UNI_Q*D.U,cw=Math.round(D.VW*f),ch=Math.round(D.VH*f);
     const cv=document.createElement('canvas');cv.width=cw*8;cv.height=ch*6;cv._rows=6;   // V105: 6 linhas = repouso, mira, ataque, caminhada, DANO e VITORIA
     const g=cv.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
     const rm=(T.naturalWidth/8)/D.cw,rp=(PI.naturalWidth/8)/PD.cw;   // resolucao real dos arquivos (podem vir reduzidos)
@@ -931,7 +940,7 @@ function uniBuild(name,pk){
         g.save();g.beginPath();g.rect(c*cw,r*ch,cw,ch);g.clip();
         g.drawImage(T,c*D.cw*rm,sr*D.ch*rm,D.cw*rm,D.ch*rm,ox,oy,D.cw*f,D.ch*f);   // 1. tras
         g.save();g.translate(ox+s[0]*f,oy+s[1]*f);if(s[2])g.rotate(-s[2]*Math.PI/180);
-        g.drawImage(PI,pc*PD.cw*rp,pr*PD.ch*rp,PD.cw*rp,PD.ch*rp,-PD.anchor[0]*PD.k*f,-PD.anchor[1]*PD.k*f,PD.cw*PD.k*f,PD.ch*PD.k*f);g.restore();   // 2. piloto
+        g.drawImage(PI,pc*PD.cw*rp,pr*PD.ch*rp,PD.cw*rp,PD.ch*rp,-PD.anchor[0]*PK*f,-PD.anchor[1]*PK*f,PD.cw*PK*f,PD.ch*PK*f);g.restore();   // 2. piloto
         g.drawImage(F,c*D.cw*rm,sr*D.ch*rm,D.cw*rm,D.ch*rm,ox,oy,D.cw*f,D.ch*f);   // 3. frente
         g.restore();
       })});
@@ -940,7 +949,7 @@ function uniBuild(name,pk){
     UNI_STATE[name+'/'+pk]='ok';return cv;
   }).catch(e=>{UNI_STATE[name+'/'+pk]='falhou';try{logErr('V104 piloto+montaria',e)}catch(_){}return false});
 }
-if(typeof window!=='undefined'&&!window.__UNI_TEST){uniBuild('Kaelen','m');uniBuild('Kaelen','f')}
+if(typeof window!=='undefined'&&!window.__UNI_TEST){uniBuild('Kaelen','m');uniBuild('Kaelen','f');uniBuild('Vespera','m');uniBuild('Vespera','f')}
 function rowsOf(img){return(img&&img._rows)||4}   // V105: a folha montada do piloto universal tem 6 linhas; as demais, 4
 // V93: montarias (identificador interno -> prefixo de arquivos e nome exibido)
 function heroKey(h){return h==='Dolmen'?'dolmen':(h==='Vespera'?'vespera':(h==='Zephyron'?'zephyron':'kaelen'))}   // ícones dos ataques (ic_normal_/ic_especial_)
@@ -3507,7 +3516,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V105'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V106'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3859,7 +3868,7 @@ if(/[?&]hud4(=|&|$)/.test(location.search)){const _e0=enterBattleNow;enterBattle
 // O toque libera o áudio do navegador (a música do menu começa aqui).
 // ===================================================================================================================
 const ABERTURA_TELA_CHEIA=false,ABERTURA_MIN_MS=1500,ABERTURA_INTRO_MS=3900,ABERTURA_AUTO_AVANCA=true,ABERTURA_AUTO_MS=1400;   // V102: AUTO_AVANCA = com o toque inicial (que libera a musica) a abertura segue sozinha para o menu AUTO_MS depois do fim da entrada; false = pede outro toque no fim   // INTRO_MS = duração da entrada (o "toque para começar" aparece depois dela; tocar antes, com tudo carregado, já começa)   // ABERTURA_TELA_CHEIA=true: no celular, o toque também pede tela cheia e horizontal
-const SPLASH_PRELOAD=["imagens/abertura_fundo.jpg","imagens/abertura_emblema.png","imagens/abertura_piloto_m.png","imagens/abertura_piloto_f.png","imagens/lithorn_m_card.png","imagens/ignarok_f_card.png","imagens/venaurum_m_card.png","imagens/ignarok_m.png","imagens/ignarok_f.png","imagens/lithorn_m.png","imagens/lithorn_f.png","imagens/venaurum_m.png","imagens/venaurum_f.png","imagens/avatar_piloto_m.png","imagens/avatar_piloto_f.png","imagens/piloto_m_corpo.png","imagens/piloto_f_corpo.png","imagens/lapide.png","imagens/cenario_kaelen_alto.jpg","imagens/cenario_ceu_lyra_alto.jpg","imagens/cenario_caverna_alto.jpg","imagens/cenario_selva_alto.jpg","imagens/dolmen_obstaculo.png","imagens/pilar_kaelen.png","imagens/piso_caverna.png","imagens/piso_ceu_lyra.png","imagens/piso_kaelen.png","imagens/piso_selva.png","imagens/emoji_risada.png","imagens/ic_mira.png","imagens/ic_normal_kaelen.png","imagens/ic_especial_kaelen.png","imagens/item_bomba.png","imagens/item_chip_ataque.png","imagens/item_chip_defesa.png","imagens/item_escudo.png","imagens/item_kit_socorro.png","imagens/proj_missil.png","imagens/proj_missil_grande.png","imagens/proj_dolmen_pedra.png","imagens/proj_dolmen_rocha.png","imagens/proj_vespera_ferrao.png","imagens/proj_vespera_especial.png","imagens/seu_turno_centrado.png","imagens/zephyron_m.png","imagens/zephyron_f.png","imagens/zephyron_m_card.png","imagens/zephyron_f_card.png","imagens/proj_zephyron_plasma.png","imagens/proj_zephyron_especial.png","imagens/ic_normal_zephyron.png","imagens/ic_especial_zephyron.png","imagens/pilotos/piloto_m_universal_v2.png","imagens/montarias/ignarok_v2_tras.png","imagens/montarias/ignarok_v2_frente.png"];
+const SPLASH_PRELOAD=["imagens/abertura_fundo.jpg","imagens/abertura_emblema.png","imagens/abertura_piloto_m.png","imagens/abertura_piloto_f.png","imagens/lithorn_m_card.png","imagens/ignarok_f_card.png","imagens/venaurum_m_card.png","imagens/ignarok_m.png","imagens/ignarok_f.png","imagens/lithorn_m.png","imagens/lithorn_f.png","imagens/venaurum_m.png","imagens/venaurum_f.png","imagens/avatar_piloto_m.png","imagens/avatar_piloto_f.png","imagens/piloto_m_corpo.png","imagens/piloto_f_corpo.png","imagens/lapide.png","imagens/cenario_kaelen_alto.jpg","imagens/cenario_ceu_lyra_alto.jpg","imagens/cenario_caverna_alto.jpg","imagens/cenario_selva_alto.jpg","imagens/dolmen_obstaculo.png","imagens/pilar_kaelen.png","imagens/piso_caverna.png","imagens/piso_ceu_lyra.png","imagens/piso_kaelen.png","imagens/piso_selva.png","imagens/emoji_risada.png","imagens/ic_mira.png","imagens/ic_normal_kaelen.png","imagens/ic_especial_kaelen.png","imagens/item_bomba.png","imagens/item_chip_ataque.png","imagens/item_chip_defesa.png","imagens/item_escudo.png","imagens/item_kit_socorro.png","imagens/proj_missil.png","imagens/proj_missil_grande.png","imagens/proj_dolmen_pedra.png","imagens/proj_dolmen_rocha.png","imagens/proj_vespera_ferrao.png","imagens/proj_vespera_especial.png","imagens/seu_turno_centrado.png","imagens/zephyron_m.png","imagens/zephyron_f.png","imagens/zephyron_m_card.png","imagens/zephyron_f_card.png","imagens/proj_zephyron_plasma.png","imagens/proj_zephyron_especial.png","imagens/ic_normal_zephyron.png","imagens/ic_especial_zephyron.png","imagens/pilotos/piloto_m_universal_v2.png","imagens/montarias/ignarok_v2_tras.png","imagens/montarias/ignarok_v2_frente.png","imagens/montarias/venaurum_tras.png","imagens/montarias/venaurum_frente.png","imagens/pilotos/piloto_m_universal_v3.png","imagens/pilotos/piloto_f_universal_v1.png"];
 (function(){
   const sp=document.getElementById('splash');if(!sp)return;
   const q=new URLSearchParams(location.search);

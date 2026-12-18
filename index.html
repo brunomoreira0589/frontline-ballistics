@@ -854,6 +854,7 @@ body.lbOn #menuSnd{display:none!important}
 // V17: personagens 25% menores que na V16 (0.8 -> 0.6). Sprites, hitbox, mira, projéteis, efeitos de impacto, crateras e passada acompanham este valor.
 const CHAR_SCALE=0.6;
 const BATTLE_VIS=1.10;   // V105: piloto + montaria 10% maiores NA BATALHA (so o desenho, a barra de vida e os efeitos). Hitbox, passos, alcance e balanceamento NAO mudam. 1 = tamanho da V104
+const AUTH={on:false,id:null,state:null,queue:[],busy:false,ready:false,sending:false,pending:null,lastCmd:null,test:false,bomb:false,evSeq:0,evFail:0,dump:[],poison:{player:0,enemy:0},begun:false,ended:false,mon:null,timeoutRev:0};   // P09F: estado do combate oficial (AUTH.on = false => jogo antigo intacto)
 let online=false,mySide='player',turnNo=0,gameRng=Math.random;   // V33: online = partida em rede \| mySide = meu lado ('player' = J1 anfitrião, 'enemy' = J2 convidado) \| turnNo = número do turno \| gameRng = sorteios que mudam o jogo (vento, itens)
 // V16: tamanho VISUAL dos efeitos de impacto do Kaelen (1 = como antes). Não altera o raio de dano.
 const KAELEN_FX=1.3;
@@ -1151,15 +1152,16 @@ function showEndScreen(){
   if(online&&NET.wo)who='O OPONENTE SAIU \u00b7 VIT\u00d3RIA POR W.O.';if(online&&NET.woSelf)who='SUA CONEX\u00c3O CAIU';
     try{peRender(win,playerWon)}catch(e){logErr('pos-batalha',e)}
   endOverlay.className='endOverlay '+(win?'win':'lose')+' show';document.body.classList.add('endOn');endWho.textContent=who;
-  try{progAward(win)}catch(e){logErr('progresso',e)}
-  try{econAward(win)}catch(e){logErr('ouro',e)}
+  if(AUTH.on){try{authEndScreen(win)}catch(e){logErr('p09f-fim',e)}}   // P09F: recompensa SÓ do servidor (sem fb_award do cliente)
+  else{try{progAward(win)}catch(e){logErr('progresso',e)}
+  try{econAward(win)}catch(e){logErr('ouro',e)}}
 }
 function hideEndScreen(){try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
-endAgain.addEventListener('click',()=>{if(online){rmRequest();return}hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
+endAgain.addEventListener('click',()=>{if(AUTH.on){authLeave();return}if(online){rmRequest();return}hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
 endChange.addEventListener('click',()=>{hideEndScreen();backSelect()});
 const TURN_SECONDS=25;   // V25: duração de cada turno (segundos). Antes: 15
 function showTurnIntro(side){stopTurnClock();turnNo++;try{progOnTurn(side)}catch(_){}turnIntro=true;turnOverlay.style.display=(online&&side!==mySide)?'none':'flex';if(online&&side!==mySide)showToast('Turno do oponente',1000);arenaTimer.textContent=TURN_SECONDS;setTimeout(()=>{turnOverlay.style.display='none';turnIntro=false;aimHintOnce(side);startTurnClock(side)},1100)}
-function startTurnClock(side){stopTurnClock();if(side!=='player'&&!online)return;turnDeadline=performance.now()+TURN_SECONDS*1000;const tick=()=>{const left=Math.max(0,Math.ceil((turnDeadline-performance.now())/1000));arenaTimer.textContent=left;arenaTimer.style.color=left<=3?'#ff7676':'#fff3c4';if(left<=0){stopTurnClock();if(!online)timeoutTurn(side);else if(side===mySide){netAct({t:'timeout'});timeoutTurn(side)}}};tick();turnTimerHandle=setInterval(tick,100)}
+function startTurnClock(side){stopTurnClock();if(AUTH.on){AUTH.clockStart();return}if(side!=='player'&&!online)return;turnDeadline=performance.now()+TURN_SECONDS*1000;const tick=()=>{const left=Math.max(0,Math.ceil((turnDeadline-performance.now())/1000));arenaTimer.textContent=left;arenaTimer.style.color=left<=3?'#ff7676':'#fff3c4';if(left<=0){stopTurnClock();if(!online)timeoutTurn(side);else if(side===mySide){netAct({t:'timeout'});timeoutTurn(side)}}};tick();turnTimerHandle=setInterval(tick,100)}
 function timeoutTurn(side){if(shot||turn!==side)return;resetAimUI();const wasCharging=charging;{const fr=turnEnded(side);if(fr&&fr.killed){turnFired=false;charging=false;chargePid=null;return}}turnFired=false;charging=false;chargePid=null;if(wasCharging){mFire.classList.remove('active');showToast('Tempo esgotado \u00b7 disparo cancelado',1800)}cancelAnimationFrame(raf);fire.classList.remove('active');attackMode='normal';stepsThisTurn=0;if(side==='player'){turn='enemy';update();if(online){status.textContent='Tempo esgotado';showTurnIntro('enemy')}else{status.textContent='Tempo esgotado · turno da IA';setTimeout(aiTurnBegin,700)}}else{turn='player';wind=+((gameRng()*6)-3).toFixed(1);update();status.textContent='Tempo esgotado';showTurnIntro('player')}}
 function chooseMode(mode){if(mode==='online'){openOnlineLobby();return}online=false;mySide='player';gameRng=Math.random;NET.battleOn=false;selectionPhase='player';modeScreen.classList.add('hidden');selection.classList.remove('hidden');selectTitle.textContent='PREPARANDO A BATALHA';selectSub.textContent='A IA terá uma montaria sorteada.'}
 function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot();PIL.enemy=Math.random()<.5?'m':'f'}if(online){onlinePickHero(h);return}if(selectionPhase==='player'){hero=h;selectionPhase='opponent';h=LB_HEROES[Math.floor(Math.random()*LB_HEROES.length)]}   // V83/V93: a IA usa uma montaria sorteada
@@ -1167,7 +1169,7 @@ function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot
 // V25: entra na arena (depois da pré-batalha)
 function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve()).then(()=>{if(t===pbToken)enterBattleNow()})}   // V35: espera o mapa sorteado terminar de carregar
 function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
-function backSelect(){if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
+function backSelect(){if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
 function reset(){try{v46Reset()}catch(_){}turnNo=0;debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=135;ex=745;php=ehp=100;turn='player';shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
 function windUI(){   // V77: atualiza o indicador de vento (direção, força, cor, velocidade das rajadas e medidor)
   const w=+wind||0,m=Math.abs(w),box=document.getElementById('hudWind');if(!box)return;
@@ -1209,7 +1211,7 @@ function buildTerrainLayer(){
   // V56: a máscara da Selva agora é a própria linha de pisada (sem arbustos); o filtro da V55 foi removido.
   for(let x=0;x<GM_W;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];
   try{islandInit()}catch(e){logErr('ilhas',e)}
-  for(const c of craters){if(c.col||c.chip)islandApplyClear(c,tc);else{carveCrater(tc,c);carveMask(c)}}
+  for(const c of craters){if(c.authMask){authReapply(tc);continue}if(c.col||c.chip)islandApplyClear(c,tc);else{carveCrater(tc,c);carveMask(c)}}
   terrainLayer=layer;terrainLayerHasImage=ready;terrainCutCount=craters.length;
 }
 // ===== V29: FRAGMENTOS NA DESTRUIÇÃO DO CENÁRIO =====
@@ -2307,6 +2309,7 @@ function obstacleBlocks(x){
 function walkReach(x,dir,dist,minX,maxX){let cur=x,left=dist;while(left>1e-6){const s=Math.min(1,left),nx=cur+dir*s;if(nx<minX||nx>maxX)break;if(wallAhead(cur,dir)>CLIMB_MAX)break;if(obstacleBlocks(nx))break;cur=nx;left-=s}return cur}
 function visX(side,x){const w=walkVis[side];if(!w)return x;let t=(performance.now()-w.start)/w.dur;if(t>=1){walkVis[side]=null;return x}return w.from+(w.to-w.from)*t}
 function move(d,chain,startAt){
+  if(AUTH.on){authMove(d);return}   // P09F: comando ao servidor, sem simular localmente
   if(gameOver||shot||turnIntro||turnFired)return;
   if(online?turn!==mySide:turn!=='player')return;
   if(stepsThisTurn>=MAX_STEPS){showToast('Máximo de '+MAX_STEPS+' passos por turno');return}
@@ -2326,6 +2329,7 @@ function move(d,chain,startAt){
 // V12: VIRAR — escolhe para que lado o personagem olha, mira e atira. Não gasta passos e não consome o turno.
 // Guia de mira, régua, ângulo, DIST e disparo passam a seguir esta direção (útil para destruir a parede de um buraco e escapar).
 function turnAim(d){
+  if(AUTH.on){authFace(d);return}   // P09F
   if(gameOver||shot||charging||turnIntro||turnFired)return;
   if(online?turn!==mySide:turn!=='player')return;
   d=d<0?-1:1;
@@ -2767,6 +2771,7 @@ function selectSpecial(){if(gameOver)return;const available=uiSide()==='enemy'?e
 // ----- V36: ATIRAR só dispara (ângulo e potência já foram ajustados puxando o estilingue, V82) -----
 function fireNow(e){
   if(e&&e.preventDefault)e.preventDefault();
+  if(AUTH.on){authFire();return}   // P09F
   if(!canAct())return;
   if(power<3){showToast('Puxe para trás em qualquer ponto da tela (estilingue) para dar ângulo e potência',2600);openAimPanel();return}
   const sd=turn==='player'?'player':'enemy',p=power;
@@ -2787,6 +2792,7 @@ function animateShot(){
 }
 function animateShot0(){
   if(!shot)return;
+  if(shot.auth){authStep();return}   // P09F: reprodução visual de um tiro oficial
   {const dv=killDivG();shot.slowDiv=dv;if(dv>1){shot.sa=(shot.sa||0)+1;const ph=shot.sa%dv;if(ph){const f=ph/dv;shot.rx=shot.x+shot.vx*f;shot.ry=shot.y+shot.vy*f;_shotQ=1;return}}shot.rx=undefined;shot.ry=undefined}   // V46: câmera lenta do golpe final
   sfxFlightStart(shot);
   const x0=shot.x,y0=shot.y,x1=x0+shot.vx,y1=y0+shot.vy;
@@ -3320,6 +3326,7 @@ function closeEmoPanel(){emoPanel.classList.remove('show')}
 emoBtn.addEventListener('click',ev=>{ev.preventDefault();if(gameOver)return;emoPanel.classList.toggle('show')});
 document.addEventListener('pointerdown',ev=>{if(emoPanel.classList.contains('show')&&!emoPanel.contains(ev.target)&&!emoBtn.contains(ev.target))closeEmoPanel()},true);
 function sendEmoji(key){
+  if(AUTH.on){showToast('Emojis indispon\u00edveis na partida oficial',1500);return}   // P09F: sem canal P2P
   if(gameOver||!document.body.classList.contains('playing'))return;
   const now=performance.now();
   if(now-emoLastSend<EMO_COOLDOWN){showToast('Calma! Espere um instante para mandar outro emoji',1100);return}
@@ -3510,6 +3517,7 @@ function dirPress(d){
 function dirRelease(){holdState.dir=0}
 // roda uma vez por quadro, ANTES de desenhar os sprites (assim o próximo passo já começa no instante certo)
 function holdTick(){
+  if(AUTH.on){authHoldTick();return}   // P09F
   const d=holdState.dir;if(!d)return;
   if(!canAct()||currentSide()!==holdState.side){holdState.dir=0;return}
   const now=performance.now();
@@ -4459,6 +4467,7 @@ function closeSurrender(){
   const n=performance.now();if(turnTimerHandle)turnDeadline+=n-surPauseLast;
 }
 function doSurrender(side,fromNet){
+  if(AUTH.on){authSurrender();return}   // P09F: a rendição é oficial (servidor)
   if(gameOver)return;
   closeSurrender();surrenderSide=side;gameOver=true;stopTurnClock();try{resetAimUI()}catch(_){}
   const nm=online?(side===mySide?'Você':'O oponente'):'Você';
@@ -5213,5 +5222,510 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
  q('[data-list]').onclick=async()=>{try{const rows=await fbSync09D.list();q('[data-listing]').replaceChildren();msg(rows.length?'Selecione uma partida':'Nenhuma partida oficial aberta');for(const row of rows){const b=document.createElement('button');b.textContent=row.session_id;b.onclick=()=>{if(pendingTest||sendingTest){msg('Resolva o comando pendente antes de trocar de partida');return;}s=null;terrainKey='';fbSync09D.watch(row.session_id,render,msg).catch(e=>msg(e.message));};q('[data-listing]').appendChild(b);}}catch(e){msg(e.message);}};
  q('[data-close]').onclick=()=>dlg.close();dlg.addEventListener('close',()=>{fbSync09D.close();paintToken++;s=null;for(const b of q('[data-controls]').children)b.disabled=true;});const open=document.createElement('button');open.textContent='Arena 09E';open.style.cssText='position:fixed;bottom:8px;right:8px;z-index:99999';open.onclick=()=>dlg.showModal();document.body.appendChild(open);
 }
+
+
+// ===================================================================================================================
+// P09F — COMBATE ORIGINAL LIGADO AO MOTOR AUTORITATIVO (Supabase)
+// O servidor decide posição, dano, energia, itens, terreno, turno, relógio e resultado. Este bloco só ENVIA COMANDOS e
+// MOSTRA o estado oficial no renderizador original (mesma tela, mesmos sprites em 3 camadas, Render Opt A1 intacto).
+// Nada aqui calcula dano, XP, ouro ou maestria. O modo contra a IA e o online P2P antigo não são alterados (AUTH.on = false).
+// Ativação: ?fb_auth=1  (botão "PARTIDA OFICIAL" no lobby)   |   ?fb_auth=1&fb_test=1 usa as funções de teste (sem recompensas).
+// ===================================================================================================================
+(()=>{
+ const QS=new URLSearchParams(location.search),ENABLED=QS.get('fb_auth')==='1',TEST_URL=QS.get('fb_test')==='1';
+ const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+ const sideOf=slot=>slot===1?'player':'enemy';
+ const pl=(s,slot)=>s&&s.players.find(p=>p.slot===slot)||null;
+ const pct=p=>p.hp<=0?0:Math.max(1,Math.round(p.hp/p.max_hp*100));
+ const lvl=e=>e>=100?3:Math.max(0,Math.min(2,Math.floor(e/34)));
+ const DEF_BAK={};
+ let off=0,clockIv=0,toastedNet=0,debrisToken=0;
+
+ // ---------- utilidades ----------
+ function note(msg,ms){try{showToast(msg,ms||2200)}catch(_){}}
+ function mapIdOf(s){const id=s.map||s.map_id||s.arena||s.stage||(s.config&&s.config.map)||'';if(MAPS[id])return id;AUTH.mapWarn=true;return 'miramo'}
+ function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+ function serverNow(){return Date.now()+off}
+
+ // ---------- transporte de comandos (idempotente) ----------
+ const transient=e=>{const m=String((e&&e.message)||e||'');return !(e&&e.code)&&/fetch|network|timeout|abort|offline|conex/i.test(m)};
+ function build(s,kind,args){
+  if(kind==='timeout')return {p_session:s.session_id,p_request:crypto.randomUUID(),p_revision:s.revision,p_kind:'timeout',p_command:{}};
+  if(kind==='surrender')return {p_session:s.session_id,p_request:crypto.randomUUID(),p_revision:s.revision,p_kind:'surrender',p_command:{}};
+  return fbD2Command(s,kind,args,crypto.randomUUID());
+ }
+ async function rpcSend(p){
+  const sur=p.p_kind==='surrender';
+  const fn=AUTH.test?(sur?'fb_battle_test_surrender':'fb_battle_test_command'):'fb_battle_command';
+  const args=(AUTH.test&&sur)?{p_session:p.p_session,p_request:p.p_request,p_revision:p.p_revision}:p;
+  const {data,error}=await ACC.sb.rpc(fn,args);
+  if(error)throw error;return data;
+ }
+ // envia UM comando por vez; se a rede falhar, reenvia a MESMA chave (o servidor não duplica)
+ async function send(kind,args,opts){
+  opts=opts||{};
+  if(!AUTH.on||!AUTH.state)throw Error('Partida oficial inativa');
+  if(AUTH.sending){if(!opts.quiet)note('Aguarde a resposta do servidor',1200);return false}
+  const s=AUTH.state;
+  if(s.status!=='active'&&kind!=='timeout')throw Error('Partida encerrada');
+  let p=AUTH.pending;
+  if(p){if(kind!==p.kind&&!opts.force){note('Reenviando comando anterior...',1400);}}
+  else{p={kind,payload:build(s,kind,args||{}),tries:0};AUTH.pending=p;
+   if(kind==='normal'||kind==='special'){const c=p.payload.p_command;AUTH.lastCmd={kind,rev:p.payload.p_revision,angle:c.angle,power:c.power,bomb:c.bomb_slot!==undefined,slot:s.my_slot,at:performance.now()}}}
+  AUTH.sending=true;
+  try{
+   for(;;){
+    try{
+     const data=await rpcSend(p.payload);
+     AUTH.pending=null;AUTH.lastResult=data;
+     AUTH.sending=false;
+     try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}
+     return true;
+    }catch(e){
+     p.tries++;
+     if(transient(e)&&p.tries<4){setBanner('Reconectando... comando mantido');await sleep(500*p.tries);continue}
+     if(transient(e)){setBanner('Sem conexão: comando pendente. Toque na ação de novo para reenviar.');AUTH.sending=false;return false}
+     AUTH.pending=null;AUTH.sending=false;AUTH.lastCmd=null;
+     throw e;
+    }
+   }
+  }finally{AUTH.sending=false;clearBannerSoon()}
+ }
+ async function act(kind,args,onFail){
+  try{return await send(kind,args)}
+  catch(e){
+   const m=(e&&e.message)||String(e);
+   if(onFail)try{onFail()}catch(_){}
+   note(/gateway|fechad|closed|disabled|not enabled/i.test(m)?'Gateway oficial fechado: use uma partida de teste (?fb_test=1)':m,2800);
+   try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}
+   return false;
+  }
+ }
+ let bannerEl=null,bannerT=0;
+ function setBanner(t){try{if(!bannerEl){bannerEl=document.createElement('div');bannerEl.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;background:rgba(20,35,56,.92);color:#ffe9a8;border:1px solid #b48c49;border-radius:10px;padding:6px 12px;font:700 12px Arial;pointer-events:none';(document.querySelector('#game .arena')||game).appendChild(bannerEl)}bannerEl.textContent=t;bannerEl.style.display='block';clearTimeout(bannerT)}catch(_){}}
+ function clearBannerSoon(){clearTimeout(bannerT);bannerT=setTimeout(()=>{if(bannerEl)bannerEl.style.display='none'},1800)}
+
+ // ---------- terreno oficial -> máscara/camadas do renderizador original ----------
+ // GM (piso) e platforms (ilhas/obstáculos) são reduzidos ao que o servidor ainda mantém. Só REMOVE pixels (nunca cria).
+ function terrain(s){
+  const key=s.session_id+':'+s.terrain_revision;if(AUTH.terrainKey===key)return;
+  const [fl,ob]=fbD2Mask(s.terrain),N=900*470,U=new Uint8Array(N);
+  for(let i=0;i<N;i++)U[i]=(fl.charCodeAt(i)|ob.charCodeAt(i))?1:0;
+  if(!AUTH.cut)AUTH.cut=new Uint8Array(N);
+  if(!terrainLayer)buildTerrainLayer();
+  const cut=AUTH.cut,prevU=AUTH.prevU;let nCut=0;
+  if(prevU){for(let i=0;i<N;i++)if(prevU[i]&&!U[i]&&!cut[i]){cut[i]=1;nCut++}}
+  else{ // baseline: só buracos cercados por piso oficial abaixo (evita apagar piso espesso que o servidor não rastreia)
+   for(let x=0;x<900;x++){let below=0;for(let y=469;y>=0;y--){const i=y*900+x;if(U[i])below=1;else if(below&&GM[i]&&!cut[i]){cut[i]=1;nCut++}}}
+  }
+  AUTH.prevU=U;AUTH.terrainKey=key;AUTH.cutCount=(AUTH.cutCount||0)+nCut;
+  // plataformas rastreadas (sobreposição >= 25% com a máscara oficial na primeira leitura)
+  if(!AUTH.tracked){AUTH.tracked={};for(const p of platforms){let sol=0,ov=0;for(let ly=0;ly<p.h;ly++)for(let lx=0;lx<p.w;lx++){if(p.alpha[ly*p.w+lx]>PLATFORM_ALPHA){sol++;const gx=p.x+lx,gy=p.y+ly;if(gx>=0&&gx<900&&gy>=0&&gy<470&&U[gy*900+gx])ov++}}AUTH.tracked[p.id]=sol>0&&ov/sol>=.25}}
+  if(!craters.some(c=>c.authMask))craters.push({x:0,y:0,r:0,authMask:true});
+  terrainLayer=null;buildTerrainLayer();   // reaplica o corte (ver authReapply)
+  for(const p of platforms){if(!AUTH.tracked[p.id]||p.dead)continue;
+   let rem=0;const m=document.createElement('canvas');m.width=p.w;m.height=p.h;const mg=m.getContext('2d'),im=mg.createImageData(p.w,p.h);
+   for(let ly=0;ly<p.h;ly++)for(let lx=0;lx<p.w;lx++){const k=ly*p.w+lx;if(p.alpha[k]<=PLATFORM_ALPHA)continue;const gx=p.x+lx,gy=p.y+ly;if(gx<0||gx>=900||gy<0||gy>=470)continue;if(!U[gy*900+gx]){p.alpha[k]=0;im.data[k*4+3]=255;rem++}}
+   if(rem){mg.putImageData(im,0,0);const g=p.canvas.getContext('2d');g.save();g.globalCompositeOperation='destination-out';g.drawImage(m,0,0);g.restore();p.solid=Math.max(0,p.solid-rem);if(p.solid<=PLATFORM_DEAD_RATIO*p.solid0)p.dead=true}}
+ }
+ window.authReapply=function(tc){ // chamado por buildTerrainLayer
+  const cut=AUTH.cut;if(!cut||!GM)return;
+  const m=document.createElement('canvas');m.width=900;m.height=470;const mg=m.getContext('2d'),im=mg.createImageData(900,470);let any=0;
+  for(let i=0;i<cut.length;i++)if(cut[i]){GM[i]=0;im.data[i*4+3]=255;any=1}
+  if(any){mg.putImageData(im,0,0);tc.save();tc.globalCompositeOperation='destination-out';tc.drawImage(m,0,0);tc.restore()}
+  for(let x=0;x<900;x++)colTop[x]=scanCol(x);colTop[900]=colTop[899];
+ };
+
+ // ---------- estado oficial -> variáveis do renderizador original ----------
+ function placeSide(side,p,old){
+  const x=p.x,dir=p.facing===-1?-1:1;
+  if(old&&Math.abs(old.x-x)>.5&&Math.abs(old.x-x)<=60){
+   const t0=performance.now(),dur=Math.max(260,Math.min(520,Math.abs(old.x-x)*38));
+   walkVis[side]={from:visX(side,old.x),to:x,start:t0,dur,chain:false};walkEnd[side]=t0+dur;
+   if(side==='player'){moveStart=t0;moveFxUntil=t0+dur}else{enemyMoveStart=t0;enemyMoveFxUntil=t0+dur}
+  }else if(!old||Math.abs(old.x-x)>60){walkVis[side]=null}
+  if(side==='player'){px=x;facing=dir}else{ex=x;enemyFacing=dir}
+  aimDir[side]=dir;
+ }
+ function syncItems(s){
+  for(const slot of [1,2]){
+   const p=pl(s,slot),sd=sideOf(slot),cur=(p.items||[]).map(k=>k==='heal'?'kit':k);
+   if(!AUTH.items0)AUTH.items0={};
+   if(!AUTH.items0[slot])AUTH.items0[slot]=cur.slice();
+   const ini=AUTH.items0[slot],list=ini.map(k=>({key:k,used:false}));
+   for(const k of new Set(ini)){let n=ini.filter(x=>x===k).length-cur.filter(x=>x===k).length;for(const it of list)if(n>0&&it.key===k&&!it.used){it.used=true;n--}}
+   items[sd]=list;
+  }
+ }
+ function effects(s){
+  AUTH.poison={player:0,enemy:0};
+  const fx=Array.isArray(s.effects)?s.effects:[];
+  let fogs=[];
+  for(const e of fx){
+   if(!e||!(e.remaining_turns>0))continue;
+   if(/poison|veneno/i.test(String(e.kind))&&[1,2].includes(e.target_slot)){const sd=sideOf(e.target_slot);AUTH.poison[sd]=Math.max(AUTH.poison[sd],e.remaining_turns|0)}
+   else if(/fog|mist|nevoa|cloud/i.test(String(e.kind))&&Number.isFinite(+e.x))fogs.push(e);
+  }
+  // névoa do Venaurum: só visual, espelha o que o servidor mantém
+  const alive=poisonClouds.filter(c=>!c.dying);
+  for(const c of alive)if(!fogs.some(e=>Math.abs(e.x-c.x)<12))c.dying=performance.now();
+  for(const e of fogs){const cur=alive.find(c=>Math.abs(c.x-e.x)<12);if(cur){cur.turnsLeft=e.remaining_turns;continue}const own=sideOf(e.owner_slot||(e.target_slot===1?2:1));try{addPoisonCloud(e.x,own,own==='player'?hero:enemyHero,Number.isFinite(+e.y)?+e.y:undefined);const c=poisonClouds[poisonClouds.length-1];if(c)c.turnsLeft=e.remaining_turns}catch(_){}}
+ }
+ function hud(){
+  if(!AUTH.on||!AUTH.state)return;
+  const s=AUTH.state,P1=pl(s,1),P2=pl(s,2);if(!P1||!P2)return;
+  for(const [el,p,sd,id] of [[hudPhp,P1,'player','hudPFill'],[hudEhp,P2,'enemy','hudEFill']]){
+   el.textContent=Math.max(0,Math.round(p.hp))+'/'+p.max_hp+(AUTH.poison&&AUTH.poison[sd]?' \u2620'+AUTH.poison[sd]:'');
+   const info=document.getElementById(id).closest('.hudInfo');let en=info.querySelector('.fbEn');
+   if(!en){en=document.createElement('div');en.className='fbEn';en.style.cssText='height:4px;margin-top:3px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden';en.innerHTML='<i style="display:block;height:100%;width:0;background:#429ce1;transition:width .3s"></i>';info.appendChild(en)}
+   const bar=en.firstChild;bar.style.width=Math.max(0,Math.min(100,p.energy))+'%';bar.style.background=p.energy>=100?'#e8b84f':'#429ce1';en.title='Energia '+Math.round(p.energy)+'/100';
+  }
+  const me=pl(s,s.my_slot);
+  for(const el of [specialBtn,mSpecial])if(el&&me)el.title='Energia '+Math.round(me.energy)+'/100';
+ }
+
+ // ---------- reprodução do tiro (só visual; dano/terreno/HP vêm do estado oficial) ----------
+ function cmdFor(prev,s){const c=AUTH.lastCmd;if(!c)return null;if(performance.now()-c.at>15000){AUTH.lastCmd=null;return null}return c.slot===prev.turn_slot&&s.revision>c.rev?c:null}
+ function shotLike(prev,s){
+  const a0=pl(prev,prev.turn_slot),a1=pl(s,prev.turn_slot);if(!a0||!a1)return false;
+  const fs=prev.turn_slot===1?2:1,foe=pl(s,fs),foe0=pl(prev,fs);
+  const advanced=s.turn_no>prev.turn_no||s.turn_slot!==prev.turn_slot||s.status!=='active';
+  const terr=s.terrain_revision!==prev.terrain_revision,energy=a1.energy!==a0.energy;
+  const itemsDec=!!(a1.items&&a0.items&&a1.items.length<a0.items.length&&a1.hp<=a0.hp);
+  const poisoned=(prev.effects||[]).some(e=>/poison|veneno/i.test(String(e.kind))&&e.target_slot===fs&&e.remaining_turns>0);
+  const foeDrop=foe.hp<foe0.hp&&!(poisoned&&foe0.hp-foe.hp<=12),selfDrop=a1.hp<a0.hp;
+  if(cmdFor(prev,s))return advanced||terr||energy||itemsDec||foeDrop||selfDrop;
+  if(!advanced)return false;
+  return terr||energy||itemsDec||foeDrop||selfDrop;
+ }
+ function centroid(prevU,U){
+  let sx=0,sy=0,n=0;for(let i=0;i<prevU.length;i++)if(prevU[i]&&!U[i]){sx+=i%900;sy+=(i/900)|0;n++}
+  return n?{x:sx/n,y:sy/n,n}:null;
+ }
+ function pts(arr){if(!Array.isArray(arr)||arr.length<2)return null;const o=[];for(const q of arr){const x=Array.isArray(q)?q[0]:q&&q.x,y=Array.isArray(q)?q[1]:q&&q.y;if(!Number.isFinite(+x)||!Number.isFinite(+y))return null;o.push({x:+x,y:+y})}return o}
+ function fromEvents(evs){ // tolerante: usa trajetória/impacto SE o servidor os fornecer
+  let path=null,imp=null;
+  for(const e of evs||[]){const d=Object.assign({},e,(e&&(e.payload||e.data||e.details))||{});
+   for(const k of ['path','points','trajectory','trail','positions']){const p=pts(d[k]);if(p&&p.length>path?.length||(!path&&p))path=p}
+   for(const k of ['impact','hit','landing','end','explosion']){const q=d[k];if(q&&Number.isFinite(+q.x)&&Number.isFinite(+q.y))imp={x:+q.x,y:+q.y,type:q.type||q.kind||''}}
+   if(!imp){const arr=d.impacts||d.explosions;if(Array.isArray(arr)&&arr.length){const q=arr[0];if(q&&Number.isFinite(+q.x)&&Number.isFinite(+q.y))imp={x:+q.x,y:+q.y,type:q.type||''}}}
+  }
+  return path||imp?{path,imp}:null;
+ }
+ async function getEvents(s){
+  if(AUTH.evFail>=3)return [];
+  try{
+   const r=await Promise.race([ACC.sb.rpc('fb_battle_events',{p_session:s.session_id,p_after:AUTH.evSeq|0}),sleep(1500).then(()=>({error:{message:'timeout'}}))]);
+   if(r.error)throw r.error;const rows=Array.isArray(r.data)?r.data:(r.data&&Array.isArray(r.data.events)?r.data.events:[]);
+   for(const e of rows){const n=+(e.seq??e.id??e.event_no??e.n);if(Number.isFinite(n)&&n>AUTH.evSeq)AUTH.evSeq=n}
+   AUTH.dump=AUTH.dump.concat(rows).slice(-60);AUTH.evFail=0;return rows;
+  }catch(e){AUTH.evFail++;return []}
+ }
+ function plan(prev,s,evs){
+  const slot=prev.turn_slot,a0=pl(prev,slot),a1=pl(s,slot),sd=sideOf(slot),foe=pl(s,slot===1?2:1),foe0=pl(prev,slot===1?2:1);
+  const cmd=cmdFor(prev,s);
+  const special=cmd?cmd.kind==='special':(a1.energy<a0.energy);
+  const dir=a1.facing===-1?-1:1,x0=a0.x,hp=slot===1?hero:enemyHero;
+  const mz=muzzle(sd,dir,x0,false),ang=(cmd&&Number.isFinite(cmd.angle)?cmd.angle:50)*Math.PI/180;
+  let imp=null,type='outside',ev=fromEvents(evs);
+  const tx=foe.x,ty=ground(tx)-48*CHAR_SCALE,dmgFoe=foe0.hp-foe.hp;
+  if(ev&&ev.imp){imp={x:ev.imp.x,y:ev.imp.y};type=dmgFoe>0?'character':'terrain'}
+  else if(s.terrain_revision!==prev.terrain_revision&&AUTH.prevUnionNew){const c=centroid(AUTH.prevUnionOld,AUTH.prevUnionNew);if(c){imp={x:c.x,y:c.y};type='terrain'}}
+  if(!imp&&dmgFoe>0){imp={x:tx,y:ty};type='character'}
+  if(!imp&&cmd){const d=Math.max(40,Math.min(850,cmd.power*PWR_MAX_DIST/100*.9));const ix=Math.max(8,Math.min(892,mz.x+dir*d));imp={x:ix,y:ground(ix)};type='outside'}
+  if(!imp){const ix=Math.max(8,Math.min(892,x0+dir*260));imp={x:ix,y:ground(ix)};type='outside'}
+  let path=ev&&ev.path;
+  if(!path){const D=Math.abs(imp.x-mz.x),H=Math.max(30,Math.min(260,D*Math.tan(Math.min(1.35,Math.max(.2,ang)))/4)),N=Math.max(34,Math.min(88,Math.round(Math.hypot(imp.x-mz.x,imp.y-mz.y)/9)));path=[];for(let i=0;i<=N;i++){const t=i/N;path.push({x:mz.x+(imp.x-mz.x)*t,y:mz.y+(imp.y-mz.y)*t-4*H*t*(1-t)})}}
+  const bomb=cmd?cmd.bomb:(a1.items&&a0.items&&a1.items.length<a0.items.length);
+  return {slot,side:sd,hero:hp,attack:special?'special':'normal',dir,path,imp,type,bomb,power:cmd?cmd.power:55,mz};
+ }
+ function play(pn,done){
+  const sd=pn.side;
+  turnFired=true;
+  shot={x:pn.path[0].x,y:pn.path[0].y,vx:pn.dir*3,vy:-1,player:sd==='player',attack:pn.attack,hero:pn.hero,eventId:++shotEventId,sx:pn.mz.x,dir:pn.dir,back:false,auth:true,apath:pn.path,ai:0,aimp:pn.imp,atype:pn.type,adone:done,aplan:pn};
+  shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;shot.bombs=0;
+  try{nfxLaunch(shot)}catch(_){}
+  recoilStart=performance.now();recoilPower=pn.power;recoilShooter=sd;recoilAttack=pn.attack;
+  try{sfxLaunch(shot)}catch(_){}
+  const ref=shot;setTimeout(()=>{if(shot===ref&&ref.auth){logErr('p09f','tiro visual preso');shot=null;done()}},12000);
+  animateShot();
+ }
+ window.authStep=function(){ // chamado por animateShot0 quando shot.auth
+  const s=shot;if(!s)return;
+  try{authStep0(s)}catch(e){logErr('p09f-voo',e);const d=s.adone;shot=null;if(d)d()}
+ };
+ function authStep0(s){
+  const nxt=Math.min(s.apath.length-1,s.ai+1),a=s.apath[s.ai],b=s.apath[nxt];
+  if(s.ai<s.apath.length-1){s.vx=b.x-a.x||s.vx;s.vy=b.y-a.y;s.ai=nxt;s.x=b.x;s.y=b.y;if(s.y<s.minY)s.minY=s.y;try{sfxFlightStart(s)}catch(_){}_shotQ=1;return}
+  impactFx(s);
+ }
+ function impactFx(s){
+  const pn=s.aplan,im=pn.imp,now=performance.now(),special=pn.attack==='special',k=pn.hero==='Kaelen'?KAELEN_FX:1;
+  const type=pn.type,fake={x:im.x,y:im.y,t:1};
+  try{sfxImpact(s,type==='outside'?null:fake,type);nfxOnImpact(s,type==='outside'?null:fake,type==='character'?'character':type)}catch(e){logErr('p09f-imp',e)}
+  if(type==='terrain'){hitFx.push({x:im.x,y:im.y-4,start:now,heavy:special,k});try{spawnTerrainDebris({x:im.x,y:im.y,r:(special?55:36)*CHAR_SCALE})}catch(_){}if(special&&pn.hero==='Kaelen')try{addBigExplosion(im.x,im.y-8,pn.dir)}catch(_){}if(special&&pn.hero==='Dolmen')try{addQuakeFx(im.x,0,true)}catch(_){}}
+  else if(type==='character'){hitFx.push({x:im.x,y:im.y,start:now,heavy:special,k})}
+  if(special&&pn.hero==='Zephyron'&&type!=='outside'){for(let i=0;i<4;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i%2?17.5:-17.5);hitFx.push({x:bx,y:ground(bx)-6,start:performance.now(),heavy:false,k:1});try{spawnDust(bx,ground(bx),10)}catch(_){}if(i===0)try{sndPlay('z_eimp',{pan:sfxPan(bx)})}catch(_){}},i*300)}
+  if(pn.bomb){setTimeout(()=>{if(!AUTH.on)return;try{sndPlay('bomba_lanca',{})}catch(_){}},400);for(let i=0;i<2;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i?24:-24);hitFx.push({x:bx,y:ground(bx)-6,start:performance.now(),heavy:false,k:1});try{sndPlay('bomba_impacto',{pan:sfxPan(bx)})}catch(_){}try{spawnDust(bx,ground(bx),10)}catch(_){}},1200+i*220)}
+  lastImpact[pn.side]={x:Math.max(6,Math.min(894,im.x)),y:im.y,lab:type==='character'?'Acertou!':(type==='outside'?'Fora':'Impacto'),kind:type==='character'?'hit':'out',angle:0,power:Math.round(pn.power),dist:0};
+  const done=s.adone;shot=null;setTimeout(done,type==='outside'?60:Math.max(260,pn.bomb?1600:(special&&pn.hero==='Zephyron'?1300:300)));
+ }
+ // dano/cura oficiais (diferenças de HP): só mostra; os valores vêm do servidor
+ function hpFeedback(prev,s,shotPn){
+  const now=performance.now();
+  for(const slot of [1,2]){
+   const a=pl(prev,slot),b=pl(s,slot),sd=sideOf(slot),x=slot===1?px:ex,d=Math.round(b.hp-a.hp);
+   if(!d)continue;hpBarUntil[sd]=now+3000;
+   if(d<0){const dmg=-d,sp=!!(shotPn&&shotPn.attack==='special'),poisonTick=!shotPn;
+    if(poisonTick)damageFx.push({x,y:ground(x)-(132*CHAR_SCALE+26),dmg,label:'-'+dmg,kind:'poison',heavy:false,mult:1,start:now});
+    else{try{addHitFx(x,ground(x),dmg,sp,shotPn.hero==='Kaelen'?KAELEN_FX:1,1)}catch(_){}try{addHitReact(sd,shotPn.dir,shotPn.hero);addHitBurst(x,ground(x)-30,shotPn.hero)}catch(_){}if(sp)try{addSpecialImpactFx(x,ground(x)-30,shotPn.hero,sd,shotPn.dir,false,shotPn.type==='terrain')}catch(_){}shakeDur=170;shakeAmp=sp?6:4;shakeUntil=now+170}
+   }else damageFx.push({x,y:ground(x)-(132*CHAR_SCALE+26),dmg:0,label:'+'+d,kind:'heal',heavy:false,mult:1,start:now});
+  }
+ }
+
+ // ---------- aplicação do estado ----------
+ function applyFinal(s,prev,shotPn){
+  AUTH.state=s;
+  const st=Date.parse(s.server_time);if(Number.isFinite(st))off=st-Date.now();
+  try{terrain(s)}catch(e){logErr('p09f-terreno',e);note('Terreno oficial indisponível: '+e.message,3000)}
+  const P1=pl(s,1),P2=pl(s,2);
+  placeSide('player',P1,prev&&pl(prev,1));placeSide('enemy',P2,prev&&pl(prev,2));
+  php=pct(P1);ehp=pct(P2);special=lvl(P1.energy);enemySpecial=lvl(P2.energy);
+  wind=Number.isFinite(+s.wind)?+s.wind:0;
+  syncItems(s);
+  effects(s);
+  const actor=pl(s,s.turn_slot);stepsThisTurn=actor?(actor.steps_used|0):0;
+  if(prev)hpFeedback(prev,s,shotPn);
+  const newTurn=sideOf(s.turn_slot),changed=!prev||s.turn_no!==prev.turn_no||s.turn_slot!==prev.turn_slot;
+  turn=newTurn;shot=null;turnFired=false;aimLock=false;
+  if(changed){attackMode='normal';try{resetAimUI()}catch(_){}AUTH.bomb=false;itemFx.player.bomb=0;itemFx.enemy.bomb=0}
+  update();
+  if(s.status==='active'){
+   gameOver=false;
+   if(changed){status.textContent=newTurn===mySide?'Seu turno':'Turno do oponente';showTurnIntro(newTurn)}
+   else if(!turnIntro&&!turnTimerHandle)startTurnClock(newTurn);
+  }else finish(s);
+  hud();
+ }
+ function finish(s){
+  if(AUTH.ended)return;AUTH.ended=true;
+  gameOver=true;stopTurnClock();turnIntro=false;turnOverlay.style.display='none';
+  const me=pl(s,s.my_slot),r=s.result||{},reason=String(r.reason||'');
+  const mySd=sideOf(s.my_slot),foeSd=mySd==='player'?'enemy':'player';
+  const loserSide=r.winner_team==null?null:(r.winner_team===me.team?foeSd:mySd);
+  const P1=pl(s,1),P2=pl(s,2);
+  if(P1.hp<=0)php=0;if(P2.hp<=0)ehp=0;
+  if(loserSide&&P1.hp>0&&P2.hp>0)surrenderSide=loserSide;   // fim sem morte (rendição, tempo, desconexão): o perdedor é o do servidor
+  AUTH.endInfo={win:r.winner_team!=null&&r.winner_team===me.team,draw:r.winner_team==null,reason};
+  update();
+  clearTimeout(endTimer);endTimer=setTimeout(showEndScreen,(P1.hp<=0||P2.hp<=0)?1300:700);
+ }
+ window.authEndScreen=function(win){ // chamado por showEndScreen (substitui progAward/econAward)
+  const info=AUTH.endInfo||{},reasonTxt={surrender:'RENDI\u00c7\u00c3O',timeout:'TEMPO ESGOTADO',disconnect:'DESCONEX\u00c3O',abandon:'ABANDONO',cancelled:'PARTIDA CANCELADA'};
+  const why=reasonTxt[String(info.reason).toLowerCase()]||'';
+  if(info.draw){endWho.textContent='PARTIDA ENCERRADA \u00b7 SEM VENCEDOR';try{document.getElementById('peTitle').textContent='ENCERRADA'}catch(_){}}
+  else if(why)endWho.textContent=(info.win?'VOC\u00ca VENCEU':'VOC\u00ca PERDEU')+' \u00b7 '+why;
+  PROG_M.done=true;
+  try{endAgain.textContent='VOLTAR AO LOBBY'}catch(_){}
+  if(info.draw)endOverlay.className='endOverlay lose show';
+  const box=document.getElementById('rkEnd'),g=box&&box.querySelector('.rkGain');
+  if(g){g.textContent='Registrando resultado oficial...';g.classList.add('zero')}
+  const me=pl(AUTH.state,AUTH.state.my_slot),mh=me&&me.hero,before={xp:PROG.xp|0,coins:PROG.coins|0,mp:((PROG.heroes[mh]||{}).mp)|0};
+  try{liveSet(false)}catch(_){}
+  const row=document.getElementById('peGold');if(row){const v=document.getElementById('peGoldV'),w=document.getElementById('peGoldW');v.textContent='+0';w.textContent='registrando...'}
+  (async()=>{
+   let ok=false,after=before;
+   for(let i=0;i<4&&AUTH.on;i++){await sleep(i?1500:800);try{await accPull();after={xp:PROG.xp|0,coins:PROG.coins|0,mp:((PROG.heroes[mh]||{}).mp)|0};if(after.xp!==before.xp||after.coins!==before.coins||after.mp!==before.mp){ok=true;break}}catch(_){}}
+   if(!AUTH.on)return;
+   const dx=after.xp-before.xp,dg=after.coins-before.coins,dm=after.mp-before.mp,r=(AUTH.state.result||{}).rewards;
+   try{const rk=progRank(PROG.xp);progBadge(box.querySelector('.rkBadge'),rk,true);box.querySelector('.rkName').textContent=rk.name;box.querySelector('.rkSub').textContent=progSub(rk);box.querySelector('.rkFill').style.width=(rk.max?100:rk.into/rk.need*100)+'%';box.classList.add('show');endOverlay.classList.add('hasRk')}catch(_){}
+   if(g){g.textContent=dx>0?'+'+dx+' XP':(ok||AUTH.test?'+0 XP':'Resultado registrado');g.classList.toggle('zero',dx<=0)}
+   const gm=document.querySelector('.rkGainM');if(gm)gm.textContent=dm>0?'+'+dm+' maestria \u00b7 '+heroDisp(mh):'';
+   peGoldShow(dg,(AUTH.test&&dg===0&&dx===0)?'Partida de teste: sem recompensas':((dg||dx||dm||r)?'Pagamento oficial do servidor':'Aguardando o servidor concluir o pagamento'));
+  })();
+ };
+
+ // ---------- fila de estados (tiros tocam inteiros antes de mostrar o resultado) ----------
+ function enqueue(s){
+  if(!AUTH.on||s.session_id!==AUTH.id)return;
+  if(AUTH.state&&s.revision<=AUTH.state.revision)return;
+  AUTH.queue.push(s);
+  if(AUTH.queue.length>6){const last=AUTH.queue[AUTH.queue.length-1];AUTH.queue=AUTH.queue.filter((q,i)=>i>=AUTH.queue.length-3||q.turn_no!==last.turn_no||q.status!==last.status)}
+  pump();
+ }
+ async function pump(){
+  if(AUTH.busy||!AUTH.ready)return;
+  const s=AUTH.queue.shift();if(!s)return;
+  if(AUTH.state&&s.revision<=AUTH.state.revision)return pump();
+  AUTH.busy=true;
+  const prev=AUTH.state;
+  try{
+   let pn=null;
+   if(prev&&shotLike(prev,s)){
+    const evs=await getEvents(s);
+    AUTH.prevUnionOld=AUTH.prevU;
+    // pré-calcula máscara nova para inferir o ponto de impacto (sem alterar nada ainda)
+    try{if(s.terrain_revision!==prev.terrain_revision){const [fl,ob]=fbD2Mask(s.terrain),U=new Uint8Array(900*470);for(let i=0;i<U.length;i++)U[i]=(fl.charCodeAt(i)|ob.charCodeAt(i))?1:0;AUTH.prevUnionNew=U}else AUTH.prevUnionNew=null}catch(_){AUTH.prevUnionNew=null}
+    pn=plan(prev,s,evs);AUTH.lastCmd=null;
+   }
+   if(pn){await new Promise(res=>play(pn,res))}
+   else if(AUTH.lastCmd&&prev&&s.revision>AUTH.lastCmd.rev)AUTH.lastCmd=null;
+   if(AUTH.on&&AUTH.id===s.session_id)applyFinal(s,prev,pn);
+  }catch(e){logErr('p09f-estado',e);try{shot=null;turnFired=false;if(AUTH.on&&AUTH.id===s.session_id)applyFinal(s,prev,null)}catch(e2){logErr('p09f-estado2',e2)}}
+  finally{AUTH.busy=false;if(AUTH.queue.length)setTimeout(pump,0)}
+ }
+
+ // ---------- relógio do turno (servidor) ----------
+ function clockStart(){
+  stopTurnClock();
+  const tick=()=>{
+   const s=AUTH.state;if(!s||s.status!=='active'||!s.deadline){arenaTimer.textContent='--';return}
+   const dl=Date.parse(s.deadline),left=Math.max(0,Math.ceil((dl-serverNow())/1000));
+   arenaTimer.textContent=left;arenaTimer.style.color=left<=3?'#ff7676':'#fff3c4';
+   if(left<=0&&AUTH.timeoutRev!==s.revision&&!AUTH.sending&&!AUTH.busy){
+    AUTH.timeoutRev=s.revision;
+    setTimeout(()=>{const c=AUTH.state;if(c&&c.revision===s.revision&&c.status==='active'&&AUTH.on)send('timeout',{},{quiet:true,force:true}).catch(()=>{})},900+(s.turn_slot===s.my_slot?0:1500));
+   }
+  };
+  tick();turnTimerHandle=setInterval(tick,200);
+ }
+
+ // ---------- ações dos controles originais ----------
+ window.authMove=function(d){
+  if(!canAct())return;
+  const s=AUTH.state,p=pl(s,s.my_slot);
+  if(stepsThisTurn>=MAX_STEPS){showToast('M\u00e1ximo de '+MAX_STEPS+' passos por turno');return}
+  const sd=sideOf(s.my_slot);
+  if(p.steps_used>=10)return;
+  act('move',{dir:d});
+ };
+ window.authFace=function(d){
+  if(!canAct())return;
+  d=d<0?-1:1;const s=AUTH.state,sd=sideOf(s.my_slot);
+  aimDir[sd]=d;if(sd==='player')facing=d;else enemyFacing=d;aimGuideUntil=performance.now()+AIM_GUIDE_MS;applyFaceUI();
+  act('face',{dir:d});
+ };
+ window.authFire=function(){
+  if(!canAct())return;
+  if(power<3){showToast('Puxe para tr\u00e1s em qualquer ponto da tela (estilingue) para dar \u00e2ngulo e pot\u00eancia',2600);openAimPanel();return}
+  const kind=attackMode==='special'?'special':'normal',a=+angle.value,p=power,bomb=AUTH.bomb;
+  turnFired=true;
+  act(kind,{angle:Math.max(0,Math.min(120,a)),power:Math.max(0,Math.min(100,p)),bomb},()=>{turnFired=false});
+  try{resetAimUI()}catch(_){}
+ };
+ window.authSurrender=function(){
+  closeSurrender();
+  act('surrender',{});
+ };
+ const _useItem=useItem;
+ useItem=function(side,slot,byAI){
+  if(!AUTH.on)return _useItem.apply(this,arguments);
+  const it=items[side]&&items[side][slot];if(!it||it.used)return false;
+  const me=pl(AUTH.state,AUTH.state.my_slot);
+  if(it.key==='kit'){if(me.hp>=me.max_hp){showToast('A vida j\u00e1 est\u00e1 cheia',1800);return false}itemArm=null;act('heal',{});return false}
+  if(it.key==='bomb'){AUTH.bomb=true;itemFx[side].bomb=1;itemArm=null;itemVfx.push({side,key:'bomb',start:performance.now(),seed:Math.random()*100});showToast('Bomba armada \u00b7 sai com o pr\u00f3ximo ataque',2200);renderItemUI();return false}
+  return false;
+ };
+ const _canAct=canAct;
+ canAct=function(){return _canAct()&&(!AUTH.on||(!!AUTH.state&&AUTH.state.status==='active'&&AUTH.state.phase==='aim'&&!AUTH.sending&&!AUTH.busy))};
+ const _update=update;
+ update=function(){_update();if(AUTH.on)hud()};
+ window.authHoldTick=function(){ // andar segurando a seta: 1 comando por vez, no ritmo do servidor
+  const d=holdState.dir;if(!d)return;
+  if(!canAct()||currentSide()!==holdState.side){holdState.dir=0;return}
+  const now=performance.now();if(now-holdState.t0<HOLD_MS||now<walkEnd[holdState.side]||AUTH.sending)return;
+  if(aimDir[holdState.side]!==d||stepsThisTurn>=MAX_STEPS)return;
+  authMove(d);
+ };
+
+ // ---------- entrada e saída ----------
+ function leaveSilent(){
+  try{AUTH.mon&&AUTH.mon.stop()}catch(_){}AUTH.mon=null;
+  stopTurnClock();clearTimeout(endTimer);
+  for(const k in DEF_BAK){ITEM_DEFS[k].sub=DEF_BAK[k].sub;ITEM_DEFS[k].desc=DEF_BAK[k].desc;delete DEF_BAK[k]}
+  document.querySelectorAll('.fbEn').forEach(e=>e.remove());
+  craters=craters.filter(c=>!c.authMask);
+  Object.assign(AUTH,{on:false,id:null,state:null,queue:[],busy:false,ready:false,sending:false,pending:null,lastCmd:null,bomb:false,items0:null,cut:null,prevU:null,tracked:null,terrainKey:'',ended:false,endInfo:null,evSeq:0,evFail:0,poison:{player:0,enemy:0},begun:false,timeoutRev:0});
+  online=false;mySide='player';
+  try{endAgain.textContent='JOGAR NOVAMENTE'}catch(_){}
+  if(bannerEl)bannerEl.style.display='none';
+ }
+ function leave(){
+  const was=AUTH.on;leaveSilent();
+  if(was){try{hideEndScreen()}catch(_){}surrenderSide='';fellSide='';gameOver=false;terrainLayer=null;try{backSelect()}catch(_){}}
+ }
+ async function begin(s){
+  const me=pl(s,s.my_slot),P1=pl(s,1),P2=pl(s,2);
+  if(!me||!P1||!P2)throw Error('Partida sem dois participantes');
+  AUTH.on=true;AUTH.cutCount=0;AUTH.slot=s.my_slot;AUTH.test=TEST_URL||!!s.is_test;AUTH.queue=[];AUTH.state=null;AUTH.ended=false;AUTH.items0=null;AUTH.cut=null;AUTH.prevU=null;AUTH.tracked=null;AUTH.terrainKey='';AUTH.poison={player:0,enemy:0};
+  online=true;mySide=sideOf(s.my_slot);NET.battleOn=false;
+  hero=P1.hero;enemyHero=P2.hero;PIL.player=P1.pilot==='f'?'f':'m';PIL.enemy=P2.pilot==='f'?'f':'m';
+  modeScreen.classList.add('hidden');selection.classList.add('hidden');prebattle.classList.add('hidden');
+  try{document.getElementById('onlineLobby').classList.add('hidden')}catch(_){}
+  // textos dos itens conforme as regras oficiais (cura 120; bomba 2 impactos de 50)
+  if(!DEF_BAK.kit){DEF_BAK.kit={sub:ITEM_DEFS.kit.sub,desc:ITEM_DEFS.kit.desc};DEF_BAK.bomb={sub:ITEM_DEFS.bomb.sub,desc:ITEM_DEFS.bomb.desc}}
+  ITEM_DEFS.kit.sub='Cura 120 de vida';ITEM_DEFS.kit.desc='Kit de Primeiros Socorros: cura 120 de vida (at\u00e9 o m\u00e1ximo)';
+  ITEM_DEFS.bomb.sub='2 impactos de 50';ITEM_DEFS.bomb.desc='Bomba: depois do seu ataque ca\u00edem 2 bombas (50 de dano cada)';
+  const mid=mapIdOf(s);mapFinalId=mid;mapReadyP=applyMap(mid);await mapReadyP;
+  if(!AUTH.on)return;
+  keepItemsOnce=true;
+  game.classList.remove('hidden');document.body.classList.add('playing');
+  reset();PROG_M.done=true;surrenderSide='';fellSide='';
+  craters=craters.filter(c=>!c.authMask);
+  if(!drawStarted){drawStarted=true;draw()}
+  try{v46Enter()}catch(_){}
+  AUTH.ready=true;applyFinal(s,null,null);
+  if(AUTH.mapWarn)note('Mapa oficial n\u00e3o informado no estado: usando Miramo',3000);
+  if(AUTH.queue.length)pump();
+ }
+ function onState(s){
+  if(!AUTH.begun){AUTH.begun=true;AUTH.id=s.session_id;begin(s).catch(e=>{logErr('p09f-inicio',e);note('Falha ao abrir a partida oficial: '+e.message,4000);leave()});return}
+  enqueue(s);
+ }
+ function report(m){if(/recebido/i.test(m)){if(bannerEl)clearBannerSoon();toastedNet=0;return}const n=Date.now();if(n-toastedNet>6000){toastedNet=n;setBanner('Reconectando ao servidor oficial...')}}
+ async function start(id){
+  if(!UUID.test(id))throw Error('ID invalido');
+  if(!ACC.sb||!ACC.user)throw Error('Login necessario');
+  if(AUTH.on||AUTH.begun)leaveSilent();
+  AUTH.id=id;AUTH.begun=false;AUTH.mon=fbCreateSyncMonitor(ACC.sb,onState,report);
+  await AUTH.mon.start(id);
+ }
+ async function list(){if(!ACC.sb||!ACC.user)throw Error('Login necessario');const {data,error}=await ACC.sb.rpc('fb_battle_resume');if(error)throw Error(error.message);return Array.isArray(data)?data:[]}
+ async function resume(){
+  const rows=(await list()).filter(r=>r&&UUID.test(r.session_id));
+  if(!rows.length){try{lbToast('Nenhuma partida oficial aberta')}catch(_){}return null}
+  if(rows.length===1){await start(rows[0].session_id);return rows[0].session_id}
+  return chooser(rows);
+ }
+ function chooser(rows){
+  return new Promise(res=>{
+   const d=document.createElement('dialog');d.style.cssText='background:#142338;color:#f6e5b5;border:1px solid #b48c49;border-radius:12px;padding:14px;min-width:260px';
+   d.innerHTML='<b>Partidas oficiais abertas</b><div data-l style="display:flex;flex-direction:column;gap:6px;margin:10px 0"></div><button type="button" data-x>Fechar</button>';
+   document.body.appendChild(d);
+   for(const r of rows){const b=document.createElement('button');b.type='button';b.textContent=(r.status||'')+' \u00b7 '+String(r.session_id).slice(0,8);b.onclick=()=>{d.close();d.remove();start(r.session_id).then(()=>res(r.session_id)).catch(e=>{note(e.message,3000);res(null)})};d.querySelector('[data-l]').appendChild(b)}
+   d.querySelector('[data-x]').onclick=()=>{d.close();d.remove();res(null)};d.showModal();
+  });
+ }
+ window.authLeave=leave;
+ window.fbAuth=Object.freeze({enabled:ENABLED,start,resume,list,leave,state:()=>AUTH.state?JSON.parse(JSON.stringify(AUTH.state)):null,
+  events:()=>AUTH.dump.slice(),
+  status:()=>({version:'09F',on:AUTH.on,session:AUTH.id,revision:AUTH.state&&AUTH.state.revision,test:AUTH.test,pending:!!AUTH.pending,queued:AUTH.queue.length,cutPixels:AUTH.cutCount||0,evFail:AUTH.evFail,gatewayFunction:AUTH.test?'fb_battle_test_command':'fb_battle_command'})});
+
+ // gatilhos de reconexão
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AUTH.on)try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}});
+ window.addEventListener('online',()=>{if(AUTH.on)try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}});
+
+ // botão de entrada (só com ?fb_auth=1)
+ if(ENABLED){
+  const b=document.createElement('button');b.type='button';b.id='fbAuthBtn';b.textContent='PARTIDA OFICIAL';
+  b.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99998;padding:8px 12px;border-radius:10px;border:1px solid #b48c49;background:#142338;color:#ffe9a8;font:700 12px Arial;cursor:pointer';
+  b.onclick=()=>resume().catch(e=>{try{lbToast(e.message)}catch(_){}});
+  document.body.appendChild(b);
+  new MutationObserver(()=>{b.style.display=modeScreen.classList.contains('hidden')?'none':''}).observe(modeScreen,{attributes:true,attributeFilter:['class']});
+  // retomada automática após o login
+  (async()=>{for(let i=0;i<60;i++){if(ACC.ready)break;await sleep(500)}if(!ACC.ready||!ACC.user||!ACC.server)return;try{const rows=(await list()).filter(r=>r&&UUID.test(r.session_id));if(rows.length===1&&!AUTH.on&&!AUTH.begun)await start(rows[0].session_id)}catch(_){}})();
+ }
+ AUTH.clockStart=clockStart;AUTH.sleep=sleep;
+})();
 
 </script></body></html>

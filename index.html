@@ -5256,8 +5256,8 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
  }
  async function rpcSend(p){
   const sur=p.p_kind==='surrender';
-  const fn=AUTH.test?(sur?'fb_battle_test_surrender':'fb_battle_test_command'):'fb_battle_command';
-  const args=(AUTH.test&&sur)?{p_session:p.p_session,p_request:p.p_request,p_revision:p.p_revision}:p;
+  const fn=sur?(AUTH.test?'fb_battle_test_surrender':'fb_battle_surrender'):(AUTH.test?'fb_battle_test_command':'fb_battle_command');
+  const args=sur?{p_session:p.p_session,p_request:p.p_request,p_revision:p.p_revision}:p;
   const {data,error}=await ACC.sb.rpc(fn,args);
   if(error)throw error;return data;
  }
@@ -5296,7 +5296,8 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   catch(e){
    const m=(e&&e.message)||String(e);
    if(onFail)try{onFail()}catch(_){}
-   note(/gateway|fechad|closed|disabled|not enabled/i.test(m)?'Gateway oficial fechado: use uma partida de teste (?fb_test=1)':m,2800);
+   if(/Could not find the function|PGRST202|does not exist/i.test(m)){note('Função do servidor ausente: '+m.slice(0,90)+' (instale o SQL 02 do 09F)',5000);try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}return false}
+   note(/gateway|fechad|closed|disabled|not enabled|indispon/i.test(m)&&!/Partida indisponivel/.test(m)?'Gateway oficial fechado: use uma partida de teste (?fb_test=1)':m,2800);
    try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}
    return false;
   }
@@ -5403,21 +5404,29 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   return n?{x:sx/n,y:sy/n,n}:null;
  }
  function pts(arr){if(!Array.isArray(arr)||arr.length<2)return null;const o=[];for(const q of arr){const x=Array.isArray(q)?q[0]:q&&q.x,y=Array.isArray(q)?q[1]:q&&q.y;if(!Number.isFinite(+x)||!Number.isFinite(+y))return null;o.push({x:+x,y:+y})}return o}
- function fromEvents(evs){ // tolerante: usa trajetória/impacto SE o servidor os fornecer
-  let path=null,imp=null;
-  for(const e of evs||[]){const d=Object.assign({},e,(e&&(e.payload||e.data||e.details))||{});
-   for(const k of ['path','points','trajectory','trail','positions']){const p=pts(d[k]);if(p&&p.length>path?.length||(!path&&p))path=p}
-   for(const k of ['impact','hit','landing','end','explosion']){const q=d[k];if(q&&Number.isFinite(+q.x)&&Number.isFinite(+q.y))imp={x:+q.x,y:+q.y,type:q.type||q.kind||''}}
-   if(!imp){const arr=d.impacts||d.explosions;if(Array.isArray(arr)&&arr.length){const q=arr[0];if(q&&Number.isFinite(+q.x)&&Number.isFinite(+q.y))imp={x:+q.x,y:+q.y,type:q.type||''}}}
-  }
-  return path||imp?{path,imp}:null;
+ const PATH_KEYS=/^(path|points|trajectory|trail|positions|flight|samples|track)$/i,IMP_KEYS=/(impact|hit|landing|land|explosion|crater|end|target|point)/i;
+ function scan(o,out,depth){ // procura trajetória (lista de pontos) e impactos em qualquer lugar de result
+  if(!o||typeof o!=='object'||depth>5)return;
+  if(Array.isArray(o)){const p=pts(o);if(p&&p.length>=4){if(!out.path||p.length>out.path.length)out.path=p;return}for(const v of o.slice(0,40))scan(v,out,depth+1);return}
+  for(const k of Object.keys(o)){const v=o[k];
+   if(PATH_KEYS.test(k)){const p=pts(v);if(p&&(!out.path||p.length>out.path.length)){out.path=p;continue}}
+   if(IMP_KEYS.test(k)&&v&&typeof v==='object'&&!Array.isArray(v)&&Number.isFinite(+v.x)&&Number.isFinite(+v.y)){out.imps.push({x:+v.x,y:+v.y,type:String(v.type||v.kind||k)});continue}
+   if(IMP_KEYS.test(k)&&Array.isArray(v)){for(const q of v.slice(0,8)){if(q&&Number.isFinite(+q.x)&&Number.isFinite(+q.y))out.imps.push({x:+q.x,y:+q.y,type:String(q.type||q.kind||k)})}}
+   scan(v,out,depth+1)}
  }
- async function getEvents(s){
+ function fromEvents(evs){
+  const out={path:null,imps:[]};
+  for(const e of evs||[])if(e&&/^(normal|special)$/.test(String(e.kind||'')))scan(e.result,out,0);
+  if(!out.path&&!out.imps.length)for(const e of evs||[])scan(e&&e.result,out,0);
+  return out.path||out.imps.length?{path:out.path,imp:out.imps[0]||null,all:out.imps}:null;
+ }
+ async function getEvents(prev,s){
   if(AUTH.evFail>=3)return [];
   try{
-   const r=await Promise.race([ACC.sb.rpc('fb_battle_events',{p_session:s.session_id,p_after:AUTH.evSeq|0}),sleep(1500).then(()=>({error:{message:'timeout'}}))]);
-   if(r.error)throw r.error;const rows=Array.isArray(r.data)?r.data:(r.data&&Array.isArray(r.data.events)?r.data.events:[]);
-   for(const e of rows){const n=+(e.seq??e.id??e.event_no??e.n);if(Number.isFinite(n)&&n>AUTH.evSeq)AUTH.evSeq=n}
+   const r=await Promise.race([ACC.sb.rpc('fb_battle_events',{p_session:s.session_id,p_after:Math.max(0,prev?prev.revision:0)}),sleep(1500).then(()=>({error:{message:'timeout'}}))]);
+   if(r.error)throw r.error;
+   const rows=(Array.isArray(r.data)?r.data:[]).filter(e=>e&&Number.isFinite(+e.resulting_revision)&&e.resulting_revision<=s.revision&&e.resulting_revision>(prev?prev.revision:0));
+   for(const e of rows)if(e.resulting_revision>AUTH.evSeq)AUTH.evSeq=e.resulting_revision;
    AUTH.dump=AUTH.dump.concat(rows).slice(-60);AUTH.evFail=0;return rows;
   }catch(e){AUTH.evFail++;return []}
  }
@@ -5429,7 +5438,9 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   const mz=muzzle(sd,dir,x0,false),ang=(cmd&&Number.isFinite(cmd.angle)?cmd.angle:50)*Math.PI/180;
   let imp=null,type='outside',ev=fromEvents(evs);
   const tx=foe.x,ty=ground(tx)-48*CHAR_SCALE,dmgFoe=foe0.hp-foe.hp;
+  if(!ev&&evs&&evs.length&&AUTH.dump.length)AUTH.shape=true;
   if(ev&&ev.imp){imp={x:ev.imp.x,y:ev.imp.y};type=dmgFoe>0?'character':'terrain'}
+  else if(ev&&ev.path){const e=ev.path[ev.path.length-1];imp={x:e.x,y:e.y};type=dmgFoe>0?'character':(s.terrain_revision!==prev.terrain_revision?'terrain':'outside')}
   else if(s.terrain_revision!==prev.terrain_revision&&AUTH.prevUnionNew){const c=centroid(AUTH.prevUnionOld,AUTH.prevUnionNew);if(c){imp={x:c.x,y:c.y};type='terrain'}}
   if(!imp&&dmgFoe>0){imp={x:tx,y:ty};type='character'}
   if(!imp&&cmd){const d=Math.max(40,Math.min(850,cmd.power*PWR_MAX_DIST/100*.9));const ix=Math.max(8,Math.min(892,mz.x+dir*d));imp={x:ix,y:ground(ix)};type='outside'}
@@ -5504,7 +5515,8 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
    gameOver=false;
    if(changed){status.textContent=newTurn===mySide?'Seu turno':'Turno do oponente';showTurnIntro(newTurn)}
    else if(!turnIntro&&!turnTimerHandle)startTurnClock(newTurn);
-  }else finish(s);
+  }else if(s.status==='finished'||s.status==='cancelled')finish(s);
+  else{gameOver=false;status.textContent='Aguardando o in\u00edcio da partida oficial';arenaTimer.textContent='--'}
   hud();
  }
  function finish(s){
@@ -5561,8 +5573,10 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   const prev=AUTH.state;
   try{
    let pn=null;
-   if(prev&&shotLike(prev,s)){
-    const evs=await getEvents(s);
+   const evAll=(prev&&s.revision>prev.revision)?await getEvents(prev,s):[];
+   const evShot=evAll.some(e=>/^(normal|special)$/.test(String(e.kind||'')));
+   if(prev&&(evShot||shotLike(prev,s))){
+    const evs=evAll;
     AUTH.prevUnionOld=AUTH.prevU;
     // pré-calcula máscara nova para inferir o ponto de impacto (sem alterar nada ainda)
     try{if(s.terrain_revision!==prev.terrain_revision){const [fl,ob]=fbD2Mask(s.terrain),U=new Uint8Array(900*470);for(let i=0;i<U.length;i++)U[i]=(fl.charCodeAt(i)|ob.charCodeAt(i))?1:0;AUTH.prevUnionNew=U}else AUTH.prevUnionNew=null}catch(_){AUTH.prevUnionNew=null}

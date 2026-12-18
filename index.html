@@ -2041,11 +2041,21 @@ function heroBox(name){   // caixa do canvas da montaria, em frações do retân
   return _heroBox[name]={x0:Math.min(0,q.fx0),y0:Math.min(0,q.fy0),x1:Math.max(1,q.fx0+q.fw),y1:Math.max(1,q.fy0+q.fh)};
 }
 function layerOf(img,cols,rows,fi,ri,geo){const cw=img.naturalWidth/cols,ch=img.naturalHeight/rows;return{img,sx:fi*cw,sy:ri*ch,sw:cw,sh:ch,fx0:geo.fx0,fy0:geo.fy0,fw:geo.fw,fh:geo.fh}}
+// Renderer optimization: keep only the last static raster per destination canvas.
+const FB_RENDER_CACHE=new WeakMap();
+const FB_RENDER_STATS={painted:0,reused:0};
+window.fbRenderStats=()=>({fpsApprox:Math.round(1000/PERF.ema),...FB_RENDER_STATS});
 function paintHero(cvEl,box,L){
+  const staticFrame=!L.b&&!L.u&&!L.o;
+  const signature=staticFrame?[cvEl.width,cvEl.height,box.x0,box.y0,box.x1,box.y1,L.img,L.img.src,L.img.naturalWidth,L.img.naturalHeight,L.sx,L.sy,L.sw,L.sh,L.fx0,L.fy0,L.fw,L.fh]:null;
+  const previous=FB_RENDER_CACHE.get(cvEl);
+  if(signature&&previous&&signature.every((v,i)=>v===previous[i])){FB_RENDER_STATS.reused++;return;}
+  FB_RENDER_CACHE.delete(cvEl);FB_RENDER_STATS.painted++;
+
   const g=cvEl.getContext('2d'),W=cvEl.width,Hh=cvEl.height,bwF=box.x1-box.x0,bhF=box.y1-box.y0;
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,Hh);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   const dr=(Q,a)=>{if(a<=.001)return;g.globalAlpha=a;g.drawImage(Q.img,Q.sx,Q.sy,Q.sw,Q.sh,(Q.fx0-box.x0)/bwF*W,(Q.fy0-box.y0)/bhF*Hh,Q.fw/bwF*W,Q.fh/bhF*Hh)};
-  if(!L.b&&!L.u&&!L.o){dr(L,1);g.globalAlpha=1;return}   // caminho normal (as outras montarias): um quadro so
+  if(staticFrame){dr(L,1);g.globalAlpha=1;FB_RENDER_CACHE.set(cvEl,signature);return}   // caminho normal (as outras montarias): um quadro so
   // V99.2: mistura linear de quadros ('lighter' soma as cores ja multiplicadas pelo alfa = mistura correta, tambem nas bordas)
   g.globalCompositeOperation='lighter';
   const ua=L.u?L.ua:1;
@@ -2096,13 +2106,13 @@ function hmStep(h,state,now,mdir,side,name){   // devolve {tx,rot,sx,sy} (tx em 
   return{tx:h.kick*mdir,rot:h.lean*mdir,sx:1-sq*.55,sy:1+sq};
 }
 function syncDomCharacters(){
- const rect=cv.getBoundingClientRect(),sx=rect.width/900,sy=rect.height/470,S=CHAR_SCALE,now=performance.now();
+ const offsetLeft=cv.offsetLeft,offsetTop=cv.offsetTop,rect=cv.getBoundingClientRect(),sx=rect.width/900,sy=rect.height/470,S=CHAR_SCALE,now=performance.now();
  const setSrc=(el,file)=>{if(!el.src.endsWith(file))el.src=file};
  const set=(el,x,y,name,face,moving=false,mdir=0,tkey='p')=>{
     const sp=sprOf(name,tkey==='p'?'player':'enemy'),slope=slopeFor(tkey,x,sp.w*S);
     if(!moving)gaitFrame(tkey,x,false,name);
     const hv=HERO_CV[tkey],cn='domSprite'+(moving?' walking':'');
-    el.className=cn;hv.className=cn;
+    if(el.className!==cn)el.className=cn;if(hv.className!==cn)hv.className=cn;
     const w=sp.w*S*sx*BATTLE_VIS,h=sp.h*S*sy*BATTLE_VIS,yb=y+sp.pb*S;
     const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
     let P=null;   // P = o que desenhar neste quadro: {key, L (camada da folha)}
@@ -2142,17 +2152,17 @@ function syncDomCharacters(){
       }
     }
     const dD=DEFS[side],dO=dD?defPose(dD,now,S*sx):null;
-    if(dD&&dO.art&&defDrawArt(tkey,dD,now,cv.offsetLeft+x*sx,cv.offsetTop+(yb-CAM.y)*sy,w/BATTLE_VIS)){hv.style.visibility='hidden';el.style.visibility='hidden';return}   // V90: lápide no chão
+    if(dD&&dO.art&&defDrawArt(tkey,dD,now,offsetLeft+x*sx,offsetTop+(yb-CAM.y)*sy,w/BATTLE_VIS)){hv.style.visibility='hidden';el.style.visibility='hidden';return}   // V90: lápide no chão
     if(hv._defImg&&!dD)hv._defImg.style.visibility='hidden';
     if(dD&&mountOk(name,side))P={key:'idle',L:layerOf(mountSheet(name,side),8,rowsOf(mountSheet(name,side)),0,0,actGeo(name))};   // fase do golpe: pose parada, sem balanço
     if(P){
       const box=heroBox(name),dp=Math.min(window.devicePixelRatio||1,3);
       const bw=(box.x1-box.x0)*w,bh=(box.y1-box.y0)*h;
       hv.style.width=bw+'px';hv.style.height=bh+'px';
-      hv.style.left=(cv.offsetLeft+x*sx-w/2+box.x0*w)+'px';hv.style.top=(cv.offsetTop+(yb-CAM.y)*sy-h+box.y0*h)+'px';   // V29: -CAM.y = câmera
+      hv.style.left=(offsetLeft+x*sx-w/2+box.x0*w)+'px';hv.style.top=(offsetTop+(yb-CAM.y)*sy-h+box.y0*h)+'px';   // V29: -CAM.y = câmera
       hv.style.transformOrigin=((.5-box.x0)*w)+'px '+((1-box.y0)*h)+'px';   // gira e espelha em torno do centro/pé do sprite, não do canvas (que tem margem)
       const pw=Math.max(16,Math.round(bw*dp)),ph=Math.max(16,Math.round(bh*dp));
-      if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
+      if(hv.width!==pw||hv.height!==ph){FB_RENDER_CACHE.delete(hv);hv.width=pw;hv.height=ph}
       paintHero(hv,box,P.L);
       const mo=dD?null:hmStep(hmGet(tkey,name,now),P.key==='fire'?'aim':P.key,now,mdir,side,name);   // V71: camada de movimento (molas)
       if(dO){hv.style.filter=dO.f;hv._def=true}else if(hv._def){hv.style.filter='';hv._def=false}   // V68
@@ -2162,7 +2172,7 @@ function syncDomCharacters(){
     }
     // caminho de segurança: a folha ainda não carregou (ou falta o arquivo) -> card da montaria com o piloto
     hv.style.visibility='hidden';
-    el.style.width=w+'px';el.style.height=h+'px';el.style.left=(cv.offsetLeft+x*sx-w/2)+'px';el.style.top=(cv.offsetTop+(yb-CAM.y)*sy-h)+'px';
+    el.style.width=w+'px';el.style.height=h+'px';el.style.left=(offsetLeft+x*sx-w/2)+'px';el.style.top=(offsetTop+(yb-CAM.y)*sy-h)+'px';
     el.style.visibility='visible';setSrc(el,stageOf(name,side));el.style.objectFit='contain';el.style.objectPosition='50% 100%';
     el.style.transform='rotate('+slope.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
   };
@@ -5121,4 +5131,20 @@ setTimeout(accInit,400);
     // primeiro acesso de quem ainda não escolheu piloto
     if(!PROG.pilot&&!modeScreen.classList.contains('hidden'))pilOpen();
   })();
+
+// P09B: dormant transport adapter, deliberately not connected to legacy controls.
+window.fbAuthority=(()=>{
+ let state=null, pending=null, busy=false, generation=0;
+ const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+ const copy=v=>JSON.parse(JSON.stringify(v));
+ async function rpc(name,args={}){if(!ACC.sb||!ACC.user)throw Error('Login necessario');const {data,error}=await ACC.sb.rpc(name,args);if(error)throw Error(error.message);return data;}
+ function validate(s,id){if(!s||s.session_id!==id||!Number.isSafeInteger(s.revision)||!Array.isArray(s.players)||s.players.length!==2||![1,2].includes(s.my_slot))throw Error('Estado oficial invalido');for(const p of s.players){if(![p.hp,p.max_hp,p.energy,p.x,p.y,p.atk,p.def,p.mov].every(v=>typeof v==='number'&&Number.isFinite(v))||p.hp<0||p.hp>p.max_hp||p.energy<0||p.energy>100)throw Error('Participante invalido');}return s;}
+ async function sync(id){if(!uuid(id))throw Error('Partida invalida');const g=generation,old=state&&state.session_id===id?state:null;const s=validate(await rpc('fb_battle_sync',{p_session:id,p_terrain_revision:old?.terrain_revision??-1}),id);if(g!==generation)throw Error('Consulta cancelada');if(state&&state.session_id===id&&s.revision<state.revision)return copy(state);if(s.terrain===null){if(!old||old.terrain_revision!==s.terrain_revision||!old.terrain)throw Error('Terreno ausente; recupere estado completo');s.terrain=old.terrain;}state=s;return copy(s);}
+ async function resume(){return rpc('fb_battle_resume');}
+ async function events(after=0){if(!state||!Number.isSafeInteger(after)||after<0)throw Error('Revisao invalida');return rpc('fb_battle_events',{p_session:state.session_id,p_after:after});}
+ function command(kind,args={}){if(!state||state.status!=='active')throw Error('Partida inativa');if(!['move','face','heal','normal','special','pass','timeout'].includes(kind))throw Error('Comando invalido');let c={};if(kind==='move'||kind==='face'){if(![-1,1].includes(args.dir))throw Error('Direcao invalida');c.dir=args.dir;}if(kind==='heal'){if(!Number.isInteger(args.slot)||args.slot<0||args.slot>1)throw Error('Item invalido');c.slot=args.slot;}if(kind==='normal'||kind==='special'){if(!Number.isFinite(args.angle)||args.angle<0||args.angle>120||!Number.isFinite(args.power)||args.power<0||args.power>100)throw Error('Mira invalida');c={angle:args.angle,power:args.power};if(args.bomb_slot!==undefined){if(!Number.isInteger(args.bomb_slot)||args.bomb_slot<0||args.bomb_slot>1)throw Error('Item invalido');c.bomb_slot=args.bomb_slot;}}return {p_session:state.session_id,p_request:crypto.randomUUID(),p_revision:state.revision,p_kind:kind,p_command:c};}
+ // No write RPC until later reviewed cutover. Build payloads for inspection only.
+ return Object.freeze({resume,sync,events,previewCommand:command,state:()=>state?copy(state):null,reset:()=>{generation++;state=null;pending=null;busy=false;},status:()=>({version:'09B',writesEnabled:false,legacyUnchanged:true})});
+})();
+
 </script></body></html>

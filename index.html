@@ -3556,7 +3556,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V110'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V114'                                               // matchmaking autenticado + P09F oficial; geração de tentativa no cliente
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3754,7 +3754,7 @@ window.addEventListener('pagehide',()=>{if(Q.ch)try{Q.ch.untrack()}catch(_){}if(
 // (escolha de personagem, pré-batalha, jogo). Se alguém cancelar/sumir no meio, o aperto de mão expira e os dois voltam a procurar.
 // Heartbeat a cada 4 s: quem some da fila sem avisar (aba fechada, celular em segundo plano) deixa de ser candidato depois de ~11 s.
 // ===================================================================================================================
-const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0};   // st: off | connecting | seeking | offered | accepted
+const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0,cancelled:false,inflight:null,active:false,generation:0};   // st: off | connecting | seeking | offered | accepted
 const Q_HB_MS=4000,Q_LIVE_MS=11000,Q_OFFER_MS=2000,Q_ACCEPT_MS=4500;
 function qBefore(t1,i1,t2,i2){return t1<t2||(t1===t2&&i1<i2)}
 function qQuiet(fn){try{const p=fn();if(p&&p.catch)p.catch(()=>{})}catch(_){}}
@@ -3764,34 +3764,48 @@ function olShowAuto(msg,err){
   $o('olBack').textContent=err?'\u2190 VOLTAR':'\u2190 CANCELAR BUSCA';olStatus(msg,err);
 }
 function qStop(keepMs){
-  clearTimeout(Q.timer);clearInterval(Q.tick);clearInterval(Q.hb);Q.tick=0;Q.hb=0;
+  Q.generation++;Q.cancelled=true;clearTimeout(Q.timer);clearInterval(Q.tick);clearInterval(Q.hb);Q.tick=0;Q.hb=0;
   const ch=Q.ch,sb=Q.sb;Q.ch=null;Q.sb=null;Q.st='off';Q.seen={};Q.partner='';Q.offerTo='';
   if(ch){qQuiet(()=>ch.untrack());setTimeout(()=>{qQuiet(()=>ch.unsubscribe());qQuiet(()=>sb&&sb.removeChannel(ch))},keepMs||60)}
 }
 function qFail(msg){qStop();olShowAuto(msg,true)}
-function qStart(msg){
-  qStop();NET.auto=false;
-  Q.id=Math.random().toString(36).slice(2,10);Q.t=Date.now();Q.st='connecting';Q.seen={};
-  online=true;mySide='player';gameRng=Math.random;
-  Q.note=msg||'';Q.noteUntil=performance.now()+6000;   // aviso (ex.: "O oponente saiu") fica visível por 6 s
-  olShowAuto(msg||'Conectando ao servidor...');
-  const me=Q.id;
-  netLoadLib().then(()=>{
-    if(Q.st!=='connecting'||Q.id!==me)return;
-    const sb=window.supabase.createClient(NET_CFG.url,NET_CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-    const ch=sb.channel('fq-'+NET_CFG.ver,{config:{broadcast:{ack:true,self:false},presence:{key:Q.id}}});
-    Q.sb=sb;Q.ch=ch;
-    ch.on('broadcast',{event:'q'},m=>qRecv(m&&m.payload));
-    ch.on('presence',{event:'sync'},qEval);
-    ch.subscribe(st=>{
-      if(Q.ch!==ch)return;
-      if(st==='SUBSCRIBED'){
-        Q.st='seeking';qQuiet(()=>ch.track({id:Q.id,t:Q.t,ver:NET_CFG.ver}));
-        olStatus(Q.note&&performance.now()<Q.noteUntil?Q.note:'Procurando oponente...');
-        Q.tick=setInterval(qEval,1000);Q.hb=setInterval(()=>qSend({t:'hb'}),Q_HB_MS);qEval();
-      }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){qFail('N\u00e3o foi poss\u00edvel conectar ao servidor online ('+st+').')}
-    });
-  }).catch(()=>{if(Q.id===me&&Q.st==='connecting')qFail('N\u00e3o foi poss\u00edvel carregar o servi\u00e7o online. Verifique a internet.')});
+async function qStart(msg){
+  qStop();const generation=++Q.generation;NET.auto=false;Q.cancelled=false;Q.st='connecting';Q.active=true;
+  const isCurrent=()=>Q.generation===generation&&!Q.cancelled;
+  online=true;mySide='player';gameRng=Math.random;olShowAuto(msg||'Conectando à fila oficial...');
+  try{
+    for(let i=0;i<40&&(!ACC.ready||!ACC.user||!ACC.sb);i++){
+      await new Promise(r=>setTimeout(r,500));
+      if(!isCurrent())return;
+    }
+    if(!isCurrent())return;
+    if(!ACC.ready||!ACC.user||!ACC.sb||!ACC.server)throw Error('Entre na sua conta e aguarde o perfil carregar para jogar Multiplayer.');
+    if(!window.fbAuth||!window.fbAuth.enabled)throw Error('Motor P09F indisponível nesta versão.');
+    const selectedHero=LB.play||PROG.mount||'Kaelen',selectedPilot=myPilot();
+    Q.st='seeking';olStatus('Procurando oponente...');
+    while(isCurrent()){
+      const request=ACC.sb.rpc('fb_battle_matchmake',{p_hero:selectedHero,p_pilot:selectedPilot,p_map:'miramo',p_client_version:NET_CFG.ver});
+      Q.inflight=request;
+      const {data,error}=await request;
+      if(Q.inflight===request)Q.inflight=null;
+      if(!isCurrent())return;
+      if(error)throw Error(error.message||'Falha no matchmaking.');
+      if(data&&data.status==='matched'&&data.session_id){
+        Q.active=false;Q.st='matched';olStatus('Oponente encontrado! Iniciando P09F...');
+        qStop();Q.cancelled=false;
+        if(Q.generation!==generation+1)return;
+        await window.fbAuth.start(data.session_id);
+        if(Q.generation!==generation+1)return;
+        netLog('P09F oficial iniciado: '+data.session_id);return;
+      }
+      if(data&&data.status==='pending_invite')throw Error('Você possui um convite de batalha pendente.');
+      olStatus('Procurando oponente...');await new Promise(r=>{Q.timer=setTimeout(r,1600)});
+      if(!isCurrent())return;
+    }
+  }catch(e){
+    if(!isCurrent())return;
+    Q.active=false;qStop();qFail(e.message||'Não foi possível iniciar o Multiplayer.');
+  }
 }
 function qSend(o){
   const ch=Q.ch;if(!ch)return;const p=Object.assign({id:Q.id},o),retry=o.t!=='hb';let n=0;
@@ -3862,7 +3876,19 @@ $o('olCopy').addEventListener('click',()=>{
   const ok=()=>olStatus('Link copiado! Mande para o seu amigo.');
   try{navigator.clipboard.writeText(link).then(ok,()=>window.prompt('Copie o link:',link))}catch(_){window.prompt('Copie o link:',link)}
 });
-$o('olBack').addEventListener('click',()=>{qStop();NET.auto=false;netTeardown(false);online=false;mySide='player';gameRng=Math.random;$o('onlineLobby').classList.add('hidden');modeScreen.classList.remove('hidden')});
+$o('olBack').addEventListener('click',async()=>{
+  Q.generation++;Q.cancelled=true;clearTimeout(Q.timer);Q.active=false;
+  const pending=Q.inflight;
+  if(pending)try{await pending}catch(_){}
+  let cancelResult=null;
+  if(ACC.sb)try{const r=await ACC.sb.rpc('fb_battle_cancel_search');if(!r.error)cancelResult=r.data}catch(_){}
+  qStop();Q.cancelled=true;NET.auto=false;netTeardown(false);online=false;mySide='player';gameRng=Math.random;
+  $o('onlineLobby').classList.add('hidden');modeScreen.classList.remove('hidden');
+  if(cancelResult&&cancelResult.status==='matched'&&cancelResult.session_id){
+    olShowAuto('O pareamento foi concluído antes do cancelamento. Conectando à partida...');
+    online=true;Q.cancelled=false;try{await window.fbAuth.start(cancelResult.session_id)}catch(e){olShowAuto('A partida foi criada, mas não foi possível conectar: '+(e.message||e),true)}
+  }
+});
 $o('selLeave').addEventListener('click',e=>{e.preventDefault();backSelect()});
 $o('olToFriend').addEventListener('click',()=>{qStop();olShowMenu('')});          // V34: jogar com amigo (c\u00f3digo)
 $o('olToAuto').addEventListener('click',()=>{qStart()});                           // volta para a busca autom\u00e1tica
@@ -5232,7 +5258,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
 // Ativação: ?fb_auth=1  (botão "PARTIDA OFICIAL" no lobby)   |   ?fb_auth=1&fb_test=1 usa as funções de teste (sem recompensas).
 // ===================================================================================================================
 (()=>{
- const QS=new URLSearchParams(location.search),ENABLED=QS.get('fb_auth')==='1',TEST_URL=QS.get('fb_test')==='1';
+ const QS=new URLSearchParams(location.search),ENABLED=QS.get('fb_auth')!=='0',TEST_URL=QS.get('fb_test')==='1';
  const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  const sideOf=slot=>slot===1?'player':'enemy';
  const pl=(s,slot)=>s&&s.players.find(p=>p.slot===slot)||null;

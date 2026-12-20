@@ -1,4 +1,4 @@
-<!-- V114: matchmaking com cancelamento não bloqueante, espera cancelável e proteção contra início duplicado. Base visual/jogabilidade preservada. V110: ZEPHYRON no sistema PILOTO + MONTARIA em camadas (igual a Ignarok e Venaurum): imagens/montarias/zephyron_tras.png e zephyron_frente.png (8x5: repouso, mira, ataque, dano, movimento; a vitoria usa a linha do repouso). Pilotos universais masculino e feminino entre as camadas, mesma escala do Ignarok. Raio no lugar da engrenagem, manches baixos; turbina gira e canhao sobe/recua por codigo. A piscada antiga (blink) saiu: vem da linha de repouso do piloto. Atributos, especial e area de acerto iguais. Se algum arquivo faltar, o jogo continua com imagens/zephyron_m.png e zephyron_f.png. Versao online V110. -->
+<!-- V116: transporte de comandos pendentes e recuperação de disparo corrigidos. Base visual/jogabilidade preservada. V114: matchmaking com cancelamento não bloqueante, espera cancelável e proteção contra início duplicado. Base visual/jogabilidade preservada. V110: ZEPHYRON no sistema PILOTO + MONTARIA em camadas (igual a Ignarok e Venaurum): imagens/montarias/zephyron_tras.png e zephyron_frente.png (8x5: repouso, mira, ataque, dano, movimento; a vitoria usa a linha do repouso). Pilotos universais masculino e feminino entre as camadas, mesma escala do Ignarok. Raio no lugar da engrenagem, manches baixos; turbina gira e canhao sobe/recua por codigo. A piscada antiga (blink) saiu: vem da linha de repouso do piloto. Atributos, especial e area de acerto iguais. Se algum arquivo faltar, o jogo continua com imagens/zephyron_m.png e zephyron_f.png. Versao online V110. -->
 <!-- V109: folhas da Ignarok com 5 linhas (a vitoria usa a linha do repouso). V108: folhas do Venaurum com 5 linhas (repouso, mira, ataque, dano, movimento); a vitoria usa a linha do repouso. Quadros das folhas inalterados. Versao online V108. -->
 <!-- V107: (1) Venaurum: caminhada com o corpo do mesmo tamanho do repouso; (2) Ignarok: montaria 10% maior (piloto igual); (3) vento ate 3 m/s; (4) cratera do ataque padrao +15%; (5) especial da Ignarok: projetil 50% menor e area de impacto -10 px; (6) Zephyron ataque padrao: raio do ceu no ponto de queda; (7) ESCOLHER MONTARIA: so a montaria (Ignarok e Venaurum); (8) pos-batalha: vencedor com a animacao de vitoria. Versao online V107. -->
 <!-- V105: (1) piloto universal MASCULINO v3 (linha da mira nova: o piloto se inclina para a frente e se abaixa) e piloto FEMININO universal v1 (imagens/pilotos/piloto_f_universal_v1.png) na Ignarok; (2) as linhas de DANO e VITORIA do piloto universal agora sao usadas na batalha (dano = ao levar um golpe, vitoria = ao vencer); (3) piloto+montaria 10% maiores na batalha (BATTLE_VIS, so visual); (4) voo do tiro recupera passos atrasados e as particulas do rastro ficaram mais leves. Versao online V105. Visual in this file was generated with Microsoft Copilot. -->
@@ -3556,7 +3556,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V114'                                               // matchmaking autenticado + P09F oficial
+  ver:'V116'                                               // matchmaking autenticado + P09F oficial
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -5277,7 +5277,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
  function serverNow(){return Date.now()+off}
 
  // ---------- transporte de comandos (idempotente) ----------
- const transient=e=>{const m=String((e&&e.message)||e||'');return !(e&&e.code)&&/fetch|network|timeout|abort|offline|conex/i.test(m)};
+ const transient=e=>{const m=String((e&&e.message)||e||'');const status=Number(e&&(e.status||e.statusCode||(e.context&&e.context.status))||0);return !(e&&e.code)&&([408,425,429,500,502,503,504,520,521,522,523,524].includes(status)||/fetch|network|timeout|abort|offline|conex|gateway|temporar|upstream|reset before headers|connection reset/i.test(m))};
  function build(s,kind,args){
   if(kind==='timeout')return {p_session:s.session_id,p_request:crypto.randomUUID(),p_revision:s.revision,p_kind:'timeout',p_command:{}};
   if(kind==='surrender')return {p_session:s.session_id,p_request:crypto.randomUUID(),p_revision:s.revision,p_kind:'surrender',p_command:{}};
@@ -5298,8 +5298,16 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   const s=AUTH.state;
   if(s.status!=='active'&&kind!=='timeout')throw Error('Partida encerrada');
   let p=AUTH.pending;
-  if(p){if(kind!==p.kind&&!opts.force){note('Reenviando comando anterior...',1400);}}
-  else{p={kind,payload:build(s,kind,args||{}),tries:0};AUTH.pending=p;
+  const intent=JSON.stringify(args||{});
+  if(p){
+   if(!opts.retryPending&&(kind!==p.kind||intent!==p.intent)){
+    note('Existe um comando anterior pendente. Reenvie-o antes de executar outra ação.',2600);
+    setBanner('Comando pendente: confirme o reenvio antes de continuar.');
+    return false;
+   }
+   if(opts.retryPending)kind=p.kind;
+  }
+  else{p={kind,intent,payload:build(s,kind,args||{}),tries:0};AUTH.pending=p;
    if(kind==='normal'||kind==='special'){const c=p.payload.p_command;AUTH.lastCmd={kind,rev:p.payload.p_revision,angle:c.angle,power:c.power,bomb:c.bomb_slot!==undefined,slot:s.my_slot,at:performance.now()}}}
   AUTH.sending=true;
   try{
@@ -5321,7 +5329,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   }finally{AUTH.sending=false;clearBannerSoon()}
  }
  async function act(kind,args,onFail){
-  try{return await send(kind,args)}
+  try{const ok=await send(kind,args);if(!ok&&onFail)try{onFail()}catch(_){}return ok}
   catch(e){
    const m=(e&&e.message)||String(e);
    if(onFail)try{onFail()}catch(_){}
@@ -5332,8 +5340,13 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   }
  }
  let bannerEl=null,bannerT=0;
- function setBanner(t){try{if(!bannerEl){bannerEl=document.createElement('div');bannerEl.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;background:rgba(20,35,56,.92);color:#ffe9a8;border:1px solid #b48c49;border-radius:10px;padding:6px 12px;font:700 12px Arial;pointer-events:none';(document.querySelector('#game .arena')||game).appendChild(bannerEl)}bannerEl.textContent=t;bannerEl.style.display='block';clearTimeout(bannerT)}catch(_){}}
- function clearBannerSoon(){clearTimeout(bannerT);bannerT=setTimeout(()=>{if(bannerEl)bannerEl.style.display='none'},1800)}
+ function setBanner(t){try{
+  if(!bannerEl){bannerEl=document.createElement('div');bannerEl.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;background:rgba(20,35,56,.96);color:#ffe9a8;border:1px solid #b48c49;border-radius:10px;padding:7px 10px;font:700 12px Arial;pointer-events:auto;max-width:92%;text-align:center';(document.querySelector('#game .arena')||game).appendChild(bannerEl)}
+  bannerEl.textContent=t;
+  if(AUTH.pending){const b=document.createElement('button');b.type='button';b.textContent=' REENVIAR COMANDO PENDENTE';b.style.cssText='display:block;margin:6px auto 0;padding:7px 10px;border:1px solid #ffe9a8;border-radius:7px;background:#b48c49;color:#142338;font-weight:900;cursor:pointer';b.onclick=()=>{const p=AUTH.pending;if(!p||AUTH.sending)return;send(p.kind,JSON.parse(p.intent||'{}'),{retryPending:true}).then(ok=>{if(ok){if(bannerEl)bannerEl.style.display='none';try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}}}).catch(e=>note((e&&e.message)||String(e),3000))};bannerEl.appendChild(b)}
+  bannerEl.style.display='block';clearTimeout(bannerT)
+ }catch(_){}}
+ function clearBannerSoon(){clearTimeout(bannerT);bannerT=setTimeout(()=>{if(bannerEl&&!AUTH.pending)bannerEl.style.display='none'},1800)}
 
  // ---------- terreno oficial -> máscara/camadas do renderizador original ----------
  // GM (piso) e platforms (ilhas/obstáculos) são reduzidos ao que o servidor ainda mantém. Só REMOVE pixels (nunca cria).
@@ -5660,6 +5673,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   closeSurrender();
   act('surrender',{});
  };
+ window.authRetryPending=function(){const p=AUTH.pending;if(!p||AUTH.sending)return Promise.resolve(false);return send(p.kind,JSON.parse(p.intent||'{}'),{retryPending:true});};
  const _useItem=useItem;
  useItem=function(side,slot,byAI){
   if(!AUTH.on)return _useItem.apply(this,arguments);

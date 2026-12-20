@@ -1,4 +1,4 @@
-<!-- V110: ZEPHYRON no sistema PILOTO + MONTARIA em camadas (igual a Ignarok e Venaurum): imagens/montarias/zephyron_tras.png e zephyron_frente.png (8x5: repouso, mira, ataque, dano, movimento; a vitoria usa a linha do repouso). Pilotos universais masculino e feminino entre as camadas, mesma escala do Ignarok. Raio no lugar da engrenagem, manches baixos; turbina gira e canhao sobe/recua por codigo. A piscada antiga (blink) saiu: vem da linha de repouso do piloto. Atributos, especial e area de acerto iguais. Se algum arquivo faltar, o jogo continua com imagens/zephyron_m.png e zephyron_f.png. Versao online V110. -->
+<!-- V114: matchmaking com cancelamento não bloqueante, espera cancelável e proteção contra início duplicado. Base visual/jogabilidade preservada. V110: ZEPHYRON no sistema PILOTO + MONTARIA em camadas (igual a Ignarok e Venaurum): imagens/montarias/zephyron_tras.png e zephyron_frente.png (8x5: repouso, mira, ataque, dano, movimento; a vitoria usa a linha do repouso). Pilotos universais masculino e feminino entre as camadas, mesma escala do Ignarok. Raio no lugar da engrenagem, manches baixos; turbina gira e canhao sobe/recua por codigo. A piscada antiga (blink) saiu: vem da linha de repouso do piloto. Atributos, especial e area de acerto iguais. Se algum arquivo faltar, o jogo continua com imagens/zephyron_m.png e zephyron_f.png. Versao online V110. -->
 <!-- V109: folhas da Ignarok com 5 linhas (a vitoria usa a linha do repouso). V108: folhas do Venaurum com 5 linhas (repouso, mira, ataque, dano, movimento); a vitoria usa a linha do repouso. Quadros das folhas inalterados. Versao online V108. -->
 <!-- V107: (1) Venaurum: caminhada com o corpo do mesmo tamanho do repouso; (2) Ignarok: montaria 10% maior (piloto igual); (3) vento ate 3 m/s; (4) cratera do ataque padrao +15%; (5) especial da Ignarok: projetil 50% menor e area de impacto -10 px; (6) Zephyron ataque padrao: raio do ceu no ponto de queda; (7) ESCOLHER MONTARIA: so a montaria (Ignarok e Venaurum); (8) pos-batalha: vencedor com a animacao de vitoria. Versao online V107. -->
 <!-- V105: (1) piloto universal MASCULINO v3 (linha da mira nova: o piloto se inclina para a frente e se abaixa) e piloto FEMININO universal v1 (imagens/pilotos/piloto_f_universal_v1.png) na Ignarok; (2) as linhas de DANO e VITORIA do piloto universal agora sao usadas na batalha (dano = ao levar um golpe, vitoria = ao vencer); (3) piloto+montaria 10% maiores na batalha (BATTLE_VIS, so visual); (4) voo do tiro recupera passos atrasados e as particulas do rastro ficaram mais leves. Versao online V105. Visual in this file was generated with Microsoft Copilot. -->
@@ -3556,7 +3556,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V114'                                               // matchmaking autenticado + P09F oficial; geração de tentativa no cliente
+  ver:'V114'                                               // matchmaking autenticado + P09F oficial
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3754,7 +3754,7 @@ window.addEventListener('pagehide',()=>{if(Q.ch)try{Q.ch.untrack()}catch(_){}if(
 // (escolha de personagem, pré-batalha, jogo). Se alguém cancelar/sumir no meio, o aperto de mão expira e os dois voltam a procurar.
 // Heartbeat a cada 4 s: quem some da fila sem avisar (aba fechada, celular em segundo plano) deixa de ser candidato depois de ~11 s.
 // ===================================================================================================================
-const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0,cancelled:false,inflight:null,active:false,generation:0};   // st: off | connecting | seeking | offered | accepted
+const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0,cancelled:false,inflight:null,active:false,delayResolve:null,startingSession:'',startedSession:''};   // st: off | connecting | seeking | offered | accepted
 const Q_HB_MS=4000,Q_LIVE_MS=11000,Q_OFFER_MS=2000,Q_ACCEPT_MS=4500;
 function qBefore(t1,i1,t2,i2){return t1<t2||(t1===t2&&i1<i2)}
 function qQuiet(fn){try{const p=fn();if(p&&p.catch)p.catch(()=>{})}catch(_){}}
@@ -3764,49 +3764,47 @@ function olShowAuto(msg,err){
   $o('olBack').textContent=err?'\u2190 VOLTAR':'\u2190 CANCELAR BUSCA';olStatus(msg,err);
 }
 function qStop(keepMs){
-  Q.generation++;Q.cancelled=true;clearTimeout(Q.timer);clearInterval(Q.tick);clearInterval(Q.hb);Q.tick=0;Q.hb=0;
+  Q.cancelled=true;
+  if(Q.delayResolve){const wake=Q.delayResolve;Q.delayResolve=null;wake()}
+  clearTimeout(Q.timer);Q.timer=0;clearInterval(Q.tick);clearInterval(Q.hb);Q.tick=0;Q.hb=0;
   const ch=Q.ch,sb=Q.sb;Q.ch=null;Q.sb=null;Q.st='off';Q.seen={};Q.partner='';Q.offerTo='';
   if(ch){qQuiet(()=>ch.untrack());setTimeout(()=>{qQuiet(()=>ch.unsubscribe());qQuiet(()=>sb&&sb.removeChannel(ch))},keepMs||60)}
 }
+function qWait(ms){return new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(Q.timer);Q.timer=0;if(Q.delayResolve===finish)Q.delayResolve=null;resolve()};Q.delayResolve=finish;Q.timer=setTimeout(finish,ms)})}
+async function qLaunchSession(sessionId){
+  if(!sessionId||Q.startedSession===sessionId||Q.startingSession===sessionId)return;
+  Q.startingSession=sessionId;Q.cancelled=false;Q.active=false;Q.st='matched';
+  try{await window.fbAuth.start(sessionId);Q.startedSession=sessionId;netLog('P09F oficial iniciado: '+sessionId)}
+  finally{if(Q.startingSession===sessionId)Q.startingSession=''}
+}
 function qFail(msg){qStop();olShowAuto(msg,true)}
 async function qStart(msg){
-  qStop();const generation=++Q.generation;NET.auto=false;Q.cancelled=false;Q.st='connecting';Q.active=true;
-  const isCurrent=()=>Q.generation===generation&&!Q.cancelled;
+  qStop();NET.auto=false;Q.cancelled=false;Q.st='connecting';Q.active=true;
   online=true;mySide='player';gameRng=Math.random;olShowAuto(msg||'Conectando à fila oficial...');
   try{
-    for(let i=0;i<40&&(!ACC.ready||!ACC.user||!ACC.sb);i++){
-      await new Promise(r=>setTimeout(r,500));
-      if(!isCurrent())return;
-    }
-    if(!isCurrent())return;
+    for(let i=0;i<40&&(!ACC.ready||!ACC.user||!ACC.sb);i++){if(Q.cancelled)return;await qWait(500)}
+    if(Q.cancelled)return;
     if(!ACC.ready||!ACC.user||!ACC.sb||!ACC.server)throw Error('Entre na sua conta e aguarde o perfil carregar para jogar Multiplayer.');
     if(!window.fbAuth||!window.fbAuth.enabled)throw Error('Motor P09F indisponível nesta versão.');
     const selectedHero=LB.play||PROG.mount||'Kaelen',selectedPilot=myPilot();
     Q.st='seeking';olStatus('Procurando oponente...');
-    while(isCurrent()){
+    while(!Q.cancelled){
       const request=ACC.sb.rpc('fb_battle_matchmake',{p_hero:selectedHero,p_pilot:selectedPilot,p_map:'miramo',p_client_version:NET_CFG.ver});
       Q.inflight=request;
       const {data,error}=await request;
       if(Q.inflight===request)Q.inflight=null;
-      if(!isCurrent())return;
+      if(Q.cancelled)return;
       if(error)throw Error(error.message||'Falha no matchmaking.');
       if(data&&data.status==='matched'&&data.session_id){
-        Q.active=false;Q.st='matched';olStatus('Oponente encontrado! Iniciando P09F...');
-        qStop();Q.cancelled=false;
-        if(Q.generation!==generation+1)return;
-        await window.fbAuth.start(data.session_id);
-        if(Q.generation!==generation+1)return;
-        netLog('P09F oficial iniciado: '+data.session_id);return;
+        Q.active=false;Q.st='matched';olStatus('Oponente encontrado! Iniciando P09F...');qStop();
+        await qLaunchSession(data.session_id);return;
       }
       if(data&&data.status==='pending_invite')throw Error('Você possui um convite de batalha pendente.');
-      olStatus('Procurando oponente...');await new Promise(r=>{Q.timer=setTimeout(r,1600)});
-      if(!isCurrent())return;
+      olStatus('Procurando oponente...');await qWait(2400);
     }
-  }catch(e){
-    if(!isCurrent())return;
-    Q.active=false;qStop();qFail(e.message||'Não foi possível iniciar o Multiplayer.');
-  }
+  }catch(e){const cancelled=Q.cancelled;Q.active=false;qStop();if(!cancelled)qFail(e.message||'Não foi possível iniciar o Multiplayer.');}
 }
+
 function qSend(o){
   const ch=Q.ch;if(!ch)return;const p=Object.assign({id:Q.id},o),retry=o.t!=='hb';let n=0;
   const go=()=>{let pr;try{pr=ch.send({type:'broadcast',event:'q',payload:p})}catch(e){pr=Promise.reject(e)}
@@ -3877,16 +3875,21 @@ $o('olCopy').addEventListener('click',()=>{
   try{navigator.clipboard.writeText(link).then(ok,()=>window.prompt('Copie o link:',link))}catch(_){window.prompt('Copie o link:',link)}
 });
 $o('olBack').addEventListener('click',async()=>{
-  Q.generation++;Q.cancelled=true;clearTimeout(Q.timer);Q.active=false;
-  const pending=Q.inflight;
+  Q.cancelled=true;if(Q.delayResolve){const wake=Q.delayResolve;Q.delayResolve=null;wake()}Q.active=false;
+  const pending=Q.inflight;let cancelResult=null;
+  const cancelRpc=async()=>{if(!ACC.sb)return null;try{const r=await ACC.sb.rpc('fb_battle_cancel_search');return r.error?null:r.data}catch(_){return null}};
+  // Primeiro cancela em paralelo: não deixa a interface presa esperando o RPC de busca.
+  cancelResult=await cancelRpc();
   if(pending)try{await pending}catch(_){}
-  let cancelResult=null;
-  if(ACC.sb)try{const r=await ACC.sb.rpc('fb_battle_cancel_search');if(!r.error)cancelResult=r.data}catch(_){}
+  // Se o cancelamento chegou antes de a inscrição ser gravada, repete após o RPC pendente.
+  if(!cancelResult||cancelResult.status!=='matched'){
+    const reconciled=await cancelRpc();if(reconciled)cancelResult=reconciled;
+  }
   qStop();Q.cancelled=true;NET.auto=false;netTeardown(false);online=false;mySide='player';gameRng=Math.random;
   $o('onlineLobby').classList.add('hidden');modeScreen.classList.remove('hidden');
   if(cancelResult&&cancelResult.status==='matched'&&cancelResult.session_id){
     olShowAuto('O pareamento foi concluído antes do cancelamento. Conectando à partida...');
-    online=true;Q.cancelled=false;try{await window.fbAuth.start(cancelResult.session_id)}catch(e){olShowAuto('A partida foi criada, mas não foi possível conectar: '+(e.message||e),true)}
+    online=true;Q.cancelled=false;try{await qLaunchSession(cancelResult.session_id)}catch(e){olShowAuto('A partida foi criada, mas não foi possível conectar: '+(e.message||e),true)}
   }
 });
 $o('selLeave').addEventListener('click',e=>{e.preventDefault();backSelect()});
@@ -5208,7 +5211,7 @@ if(new URLSearchParams(location.search).get('fb_lab')==='1'){
 function fbCreateSyncMonitor(client,render,report,clock=globalThis){
  let id=null,channel=null,timer=null,epoch=0,busy=false,dirty=false,state=null;
  function stop(){epoch++;if(timer!==null)clock.clearInterval(timer);timer=null;if(channel)client.removeChannel(channel);channel=null;id=null;state=null;busy=false;dirty=false;}
- async function refresh(){if(!id)return;if(busy){dirty=true;return;}busy=true;const e=epoch,match=id;try{do{dirty=false;const old=state;const {data,error}=await client.rpc('fb_battle_sync',{p_session:match,p_terrain_revision:old?.terrain_revision??-1});if(e!==epoch)return;if(error)throw Error(error.message);if(!data||data.session_id!==match||!Number.isSafeInteger(data.revision)||!Array.isArray(data.players)||data.players.length!==2||![1,2].includes(data.my_slot))throw Error('Partida indisponivel');if(old&&data.revision<old.revision)continue;if(data.terrain===null){if(!old?.terrain||old.terrain_revision!==data.terrain_revision)throw Error('Terreno incompleto');data.terrain=old.terrain;}state=data;render(data);report('Estado oficial recebido');if(data.status==='finished'||data.status==='cancelled'){dirty=false;if(timer!==null)clock.clearInterval(timer);timer=null;if(channel)client.removeChannel(channel);channel=null;break;}}while(dirty&&e===epoch);}catch(err){if(e===epoch)report(err.message);}finally{if(e===epoch)busy=false;}}
+ async function refresh(){if(!id)return;if(busy){dirty=true;return;}busy=true;const e=epoch,match=id;try{do{dirty=false;const old=state;let response=null,lastError=null;for(let attempt=0;attempt<5;attempt++){try{response=await client.rpc('fb_battle_sync',{p_session:match,p_terrain_revision:old?.terrain_revision??-1});lastError=response&&response.error?Error(response.error.message):null;if(!lastError)break;}catch(err){lastError=err;}if(e!==epoch)return;const msg=String(lastError&&lastError.message||lastError||'');const transient=/fetch|network|timeout|abort|offline|conex|520|521|522|502|503|504|gateway|temporar|database/i.test(msg);if(!transient||attempt===4)throw lastError||Error('Falha de sincronizacao');await new Promise(resolve=>clock.setTimeout(resolve,Math.min(8000,1000*Math.pow(2,attempt))));}if(e!==epoch)return;const data=response&&response.data;if(!data||data.session_id!==match||!Number.isSafeInteger(data.revision)||!Array.isArray(data.players)||data.players.length!==2||![1,2].includes(data.my_slot))throw Error('Partida indisponivel');if(old&&data.revision<old.revision)continue;if(data.terrain===null){if(!old?.terrain||old.terrain_revision!==data.terrain_revision)throw Error('Terreno incompleto');data.terrain=old.terrain;}state=data;render(data);report('Estado oficial recebido');if(data.status==='finished'||data.status==='cancelled'){dirty=false;if(timer!==null)clock.clearInterval(timer);timer=null;if(channel)client.removeChannel(channel);channel=null;break;}}while(dirty&&e===epoch);}catch(err){if(e===epoch)report(err.message);}finally{if(e===epoch)busy=false;}}
  function start(match){if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(match))throw Error('ID invalido');stop();id=match;const e=epoch;channel=client.channel('fb09d:'+match+':'+e).on('postgres_changes',{event:'UPDATE',schema:'public',table:'fb_battle_sessions',filter:'id=eq.'+match},()=>{if(e===epoch)refresh();}).subscribe(status=>{if(e!==epoch)return;if(status==='SUBSCRIBED')refresh();else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))report('Realtime indisponivel; consulta periodica ativa');});timer=clock.setInterval(refresh,4000);return refresh();}
  return {start,stop,refresh,state:()=>state};
 }
@@ -5694,6 +5697,26 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   const was=AUTH.on;leaveSilent();
   if(was){try{hideEndScreen()}catch(_){}surrenderSide='';fellSide='';gameOver=false;terrainLayer=null;try{backSelect()}catch(_){}}
  }
+ async function officialPreBattle(s){
+  const P1=pl(s,1),P2=pl(s,2),mid=mapIdOf(s);if(!P1||!P2)throw Error('Partida sem participantes para a pré-batalha');
+  pbClear();hero=P1.hero;enemyHero=P2.hero;mapFinalId=mid;
+  pbFillSide('L',P1.hero, s.my_slot===1?'VOCÊ':'OPONENTE');pbFillSide('R',P2.hero, s.my_slot===2?'VOCÊ':'OPONENTE');
+  pbBuildItemSlots();
+  const keys=(P1.items||[]).map(k=>k==='heal'?'kit':k);
+  const slotEls=document.getElementById('pbSlotsC');
+  for(let i=0;i<ITEM_CFG.slots;i++){
+   const el=slotEls.children[i],key=keys[i],d=key&&ITEM_DEFS[key];if(!el||!d)continue;
+   const box=el.querySelector('.pbBox'),img=el.querySelector('img'),name=el.querySelector('.pbN'),sub=el.querySelector('.pbS');
+   img.src=d.img;box.classList.remove('spin');box.classList.add('lock');box.style.setProperty('--ic','rgb('+d.col+')');box.style.setProperty('--icg','rgba('+d.col+',.7)');name.textContent=d.name;sub.textContent=d.sub;el.querySelector('.pbName').classList.add('show');
+  }
+  pbBuildMapBox();const mapBox=document.getElementById('pbMapBox');mapBox.classList.remove('spin');mapBox.classList.add('lock');
+  document.getElementById('pbMapName').textContent=(MAPS[mid]&&MAPS[mid].name)||mid;
+  pbSub.textContent='PARTIDA CONFIRMADA · ITENS E MAPA OFICIAIS';
+  prebattle.classList.remove('hidden');prebattle.classList.remove('go');pbCount.classList.remove('show');void prebattle.offsetWidth;prebattle.classList.add('go');
+  for(let n=3;n>=1;n--){if(!AUTH.on)return;pbCountLbl.style.display='';pbNum.className='pbNum';pbNum.textContent=String(n);pbCount.classList.add('show');sndPlay('cd_bip',{rate:1+(3-n)*.06});await sleep(850);}
+  if(!AUTH.on)return;pbCountLbl.style.display='none';pbNum.className='pbNum ja';pbNum.textContent='JÁ!';sndPlay('cd_ja',{});await sleep(500);
+  pbCount.classList.remove('show');prebattle.classList.add('hidden');prebattle.classList.remove('go');prebattle.classList.remove('counting');
+ }
  async function begin(s){
   const me=pl(s,s.my_slot),P1=pl(s,1),P2=pl(s,2);
   if(!me||!P1||!P2)throw Error('Partida sem dois participantes');
@@ -5707,6 +5730,8 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   ITEM_DEFS.kit.sub='Cura 120 de vida';ITEM_DEFS.kit.desc='Kit de Primeiros Socorros: cura 120 de vida (at\u00e9 o m\u00e1ximo)';
   ITEM_DEFS.bomb.sub='2 impactos de 50';ITEM_DEFS.bomb.desc='Bomba: depois do seu ataque ca\u00edem 2 bombas (50 de dano cada)';
   const mid=mapIdOf(s);mapFinalId=mid;mapReadyP=applyMap(mid);await mapReadyP;
+  if(!AUTH.on)return;
+  await officialPreBattle(s);
   if(!AUTH.on)return;
   keepItemsOnce=true;
   game.classList.remove('hidden');document.body.classList.add('playing');

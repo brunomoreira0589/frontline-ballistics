@@ -3556,7 +3556,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V112'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V113'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3661,7 +3661,7 @@ function netMaybeStart(){
   const seed=(Math.floor(Math.random()*2147483646)+1);NET.started=true;
   netSendRaw({t:'go',seed,hh:NET.myHero,gh:NET.peerHero});netStart(seed,NET.myHero,NET.peerHero);
 }
-function netStart(seed,hh,gh){
+function netStart(seed,hh,gh){try{lagReset()}catch(_){}
   netLog('partida: '+hh+' x '+gh+' semente '+seed);
   online=true;mySide=NET.host?'player':'enemy';hero=hh;enemyHero=gh;PIL[mySide]=myPilot();PIL[mySide==='player'?'enemy':'player']=NET.peerPilot==='f'?'f':'m';gameRng=mulberry32(seed);wind=.8;
   NET.battleOn=false;NET.q=[];NET.exp=1;NET.seq=0;NET.sent=[];NET.resBuf={};NET.gapSince=0;NET.desync=0;
@@ -3694,7 +3694,7 @@ function netRecv(p){
   if(p.t==='emo'){const nw=performance.now();if(online&&!game.classList.contains('hidden')&&!gameOver&&nw-emoLastRecv>400){emoLastRecv=nw;showEmoji(mySide==='player'?'enemy':'player',p.k)}return}   // V36: emoji do oponente (fora da fila de ações: vale em qualquer turno)
   if(p.s===undefined)return;
   if(p.s<NET.exp||NET.q.some(x=>x.s===p.s))return;   // repetida
-  NET.q.push(p);NET.q.sort((a,b)=>a.s-b.s);
+  p._rt=performance.now();NET.q.push(p);NET.q.sort((a,b)=>a.s-b.s);
 }
 function netReadyFor(m){
   if(gameOver||m.t==='res')return true;
@@ -3708,8 +3708,8 @@ function netPump(){   // roda a cada quadro: aplica as ações do oponente na or
       const m=NET.q[0],now=performance.now();
       if(m.s>NET.exp){if(!NET.gapSince)NET.gapSince=now;if(now-NET.gapSince>5000){netLog('mensagem perdida: esperava '+NET.exp+', veio '+m.s);NET.exp=m.s;NET.gapSince=0;showToast('Conexão instável: uma ação do oponente se perdeu',3500)}else return}
       NET.gapSince=0;
-      if(!netReadyFor(m))return;
-      NET.q.shift();NET.exp=m.s+1;netApply(m);
+      if(!netReadyFor(m)){try{lagSeg(m,now,lagWhy(m))}catch(_){}return}
+      NET.q.shift();NET.exp=m.s+1;try{lagSync(m,now)}catch(_){}netApply(m);
     }
   }catch(e){netLog('erro no pump: '+(e&&e.message))}
 }
@@ -4617,14 +4617,29 @@ setTimeout(v46Audit,2500);
 hardenAll();
 try{new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.tagName==='IMG')hardenImg(n);else if(n.querySelectorAll)n.querySelectorAll('img').forEach(hardenImg)}}).observe(document.body,{childList:true,subtree:true})}catch(_){}
 for(const im of [battleBg,skyImg,bombImg,DEF_TOMB].concat(Object.values(PROJ_IMG),Object.values(itemImg),Object.values(MOUNTS).flatMap(M=>[M.sheet.m,M.sheet.f])))hardenImg(im);
-// V112: MEDIDOR DE LENTIDÃO (só mede, não muda o jogo). Abra o jogo com ?diag para ver no painel; ou digite fbLag() no console (F12).
-const LAG={t:{},slow:0,worst:'',log:[]};
+// V113: MEDIDOR DE LENTIDÃO (só mede, não muda o jogo). ?diag mostra o painel | fbLag() no console (F12) | fbLagReset() zera | zera sozinho a cada partida.
+const LAG={};
+function lagReset(){LAG.t={};LAG.slow=0;LAG.log=[];LAG.fn=0;LAG.f0=0;LAG.fl=0;LAG.gaps=0;LAG.gmax=0;LAG.gh=0;LAG.lo={n:0,dur:0,max:0,pre:0,raf:0,lay:0,blk:0};LAG.sy={n:0,sum:0,max:0,slow:0,why:{}}}
+lagReset();
+function lagLog(m){if(LAG.log.length<40)LAG.log.push(new Date().toISOString().slice(11,19)+' '+m)}
 function lagWrap(name,fn){return function(){const t0=performance.now();try{return fn.apply(this,arguments)}finally{const d=performance.now()-t0,r=LAG.t[name]||(LAG.t[name]={n:0,sum:0,max:0});r.n++;r.sum+=d;if(d>r.max)r.max=d;
-  if(d>40){LAG.slow++;LAG.worst=name+' '+d.toFixed(0)+'ms';if(LAG.log.length<40)LAG.log.push(new Date().toISOString().slice(11,19)+' '+name+' '+d.toFixed(0)+'ms (turno '+turnNo+')');console.log('[lag]',name,d.toFixed(0)+'ms')}}}}
-try{draw0=lagWrap('quadro',draw0);animateShot0=lagWrap('voo do tiro',animateShot0);islandCheck=lagWrap('islandCheck',islandCheck);buildTerrainLayer=lagWrap('terreno(rebuild)',buildTerrainLayer);netApply=lagWrap('netApply',netApply);finishShot=lagWrap('finishShot',finishShot)}catch(e){logErr('lag',e)}
-function lagText(){return Object.keys(LAG.t).map(k=>{const r=LAG.t[k];return k+': média '+(r.sum/r.n).toFixed(1)+' · máx '+r.max.toFixed(0)+' ms · '+r.n+'x'}).join(' | ')+' | lentos(>40ms): '+LAG.slow}
-window.fbLag=()=>{const o=lagText()+'\n'+LAG.log.join('\n');console.log(o);return o};
-if(/[?&]diag(=|&|$)/.test(location.search)){setTimeout(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:3000;max-width:92vw;max-height:40vh;overflow:auto;padding:8px 10px;border-radius:10px;background:rgba(4,10,20,.92);border:1px solid #67e8f9;color:#cfe;font:12px/1.4 Arial';
+  if(d>40){LAG.slow++;lagLog(name+' '+d.toFixed(0)+'ms (turno '+turnNo+')');console.log('[lag]',name,d.toFixed(0)+'ms')}}}}
+function lagFrame(fn){return function(){const n=performance.now();if(!LAG.f0)LAG.f0=n;LAG.fn++;if(LAG.fl){const g=n-LAG.fl;if(g>100){LAG.gaps++;if(g>LAG.gmax)LAG.gmax=g;if(document.hidden)LAG.gh++;else lagLog('intervalo entre quadros '+g.toFixed(0)+'ms (turno '+turnNo+')')}}LAG.fl=n;return fn.apply(this,arguments)}}
+// espera das ações do oponente: por que a ação recebida ainda não foi aplicada (netPump) e por quanto tempo
+function lagR(k){const S=LAG.sy;return S.why[k]||(S.why[k]={n:0,ms:0})}
+function lagWhy(m){return gameOver?'fim':m.tn!==turnNo?'turno diferente':turn!==m.sd?'vez diferente':turnIntro?'intro do turno':shot?'tiro em voo':turnFired?'pós-tiro':'?'}
+function lagSeg(m,now,why){if(m._why===why)return;if(m._why)lagR(m._why).ms+=now-m._ws;m._why=why;m._ws=now;lagR(why).n++}
+function lagSync(m,now){const S=LAG.sy;if(m._why){lagR(m._why).ms+=now-m._ws;m._why=''}S.n++;const w=m._rt?now-m._rt:0;S.sum+=w;if(w>S.max)S.max=w;if(w>1500){S.slow++;lagLog('ação '+m.t+' esperou '+w.toFixed(0)+'ms para ser aplicada')}}
+try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const o=LAG.lo;o.n++;o.dur+=e.duration;if(e.duration>o.max)o.max=e.duration;const rs=e.renderStart||0,sl=e.styleAndLayoutStart||0,end=e.startTime+e.duration;if(rs){o.pre+=rs-e.startTime;if(sl){o.raf+=sl-rs;o.lay+=end-sl}}o.blk+=e.blockingDuration||0}}).observe({type:'long-animation-frame'})}catch(_){LAG.noLoaf=true}
+try{draw0=lagFrame(lagWrap('quadro',draw0));animateShot0=lagWrap('voo do tiro',animateShot0);islandCheck=lagWrap('islandCheck',islandCheck);buildTerrainLayer=lagWrap('terreno(rebuild)',buildTerrainLayer);netApply=lagWrap('netApply',netApply);finishShot=lagWrap('finishShot',finishShot)}catch(e){logErr('lag',e)}
+function lagText(){const n=LAG.fn,sec=(LAG.fl-LAG.f0)/1000,o=LAG.lo,S=LAG.sy,L=[];
+  L.push('FPS médio '+(sec>1?(n/sec).toFixed(1):'-')+' ('+n+' quadros em '+sec.toFixed(0)+' s) · intervalos >100 ms: '+LAG.gaps+' (máx '+LAG.gmax.toFixed(0)+' ms; aba oculta: '+LAG.gh+')');
+  L.push(LAG.noLoaf?'Quadros longos do navegador: não suportado aqui':('Quadros longos do navegador (>50 ms): '+o.n+(o.n?' · média '+(o.dur/o.n).toFixed(0)+' ms (máx '+o.max.toFixed(0)+') = antes do render '+(o.pre/o.n).toFixed(0)+' + código do quadro '+(o.raf/o.n).toFixed(0)+' + estilo/layout '+(o.lay/o.n).toFixed(0)+' ms':'')));
+  L.push('Sync: '+S.n+' ações aplicadas · espera até aplicar: média '+(S.n?(S.sum/S.n).toFixed(0):0)+' ms, máx '+S.max.toFixed(0)+' ms, >1,5 s: '+S.slow+' · motivos: '+(Object.keys(S.why).map(k=>k+' '+S.why[k].n+'x/'+S.why[k].ms.toFixed(0)+'ms').join(', ')||'nenhum'));
+  L.push(Object.keys(LAG.t).map(k=>{const r=LAG.t[k];return k+': média '+(r.sum/r.n).toFixed(1)+' · máx '+r.max.toFixed(0)+' ms · '+r.n+'x'}).join(' | ')+' | lentos(>40ms): '+LAG.slow);
+  return L.join('\n')}
+window.fbLag=()=>{const o=lagText()+'\n'+LAG.log.join('\n');console.log(o);return o};window.fbLagReset=lagReset;
+if(/[?&]diag(=|&|$)/.test(location.search)){setTimeout(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:3000;max-width:92vw;max-height:40vh;overflow:auto;padding:8px 10px;border-radius:10px;background:rgba(4,10,20,.92);border:1px solid #67e8f9;color:#cfe;font:12px/1.4 Arial;white-space:pre-line';
   const upd=()=>{d.textContent='V46 diag · arquivos ausentes: '+([...DIAG.missing].join(', ')||'nenhum')+' · erros: '+(DIAG.errs.join(' | ')||'nenhum')+' · PERF '+PERF.k+' ('+PERF.ema.toFixed(0)+' ms)'+' · '+lagText()};upd();setInterval(upd,1000);document.body.appendChild(d)},3000)}
 
 

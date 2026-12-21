@@ -1,4 +1,4 @@
-<!-- V118: Treino local alinhado às regras P09F: atributos/maestria, HP, dano, defesa, altura, movimentação. PvP preservado. V117: transporte de comandos pendentes e recuperação de disparo corrigidos. Base visual/jogabilidade preservada. V114: matchmaking com cancelamento não bloqueante, espera cancelável e proteção contra início duplicado. Base visual/jogabilidade preservada. V110: ZEPHYRON no sistema PILOTO + MONTARIA em camadas (igual a Ignarok e Venaurum): imagens/montarias/zephyron_tras.png e zephyron_frente.png (8x5: repouso, mira, ataque, dano, movimento; a vitoria usa a linha do repouso). Pilotos universais masculino e feminino entre as camadas, mesma escala do Ignarok. Raio no lugar da engrenagem, manches baixos; turbina gira e canhao sobe/recua por codigo. A piscada antiga (blink) saiu: vem da linha de repouso do piloto. Atributos, especial e area de acerto iguais. Se algum arquivo faltar, o jogo continua com imagens/zephyron_m.png e zephyron_f.png. Versao online V110. -->
+<!-- V110: ZEPHYRON no sistema PILOTO + MONTARIA em camadas (igual a Ignarok e Venaurum): imagens/montarias/zephyron_tras.png e zephyron_frente.png (8x5: repouso, mira, ataque, dano, movimento; a vitoria usa a linha do repouso). Pilotos universais masculino e feminino entre as camadas, mesma escala do Ignarok. Raio no lugar da engrenagem, manches baixos; turbina gira e canhao sobe/recua por codigo. A piscada antiga (blink) saiu: vem da linha de repouso do piloto. Atributos, especial e area de acerto iguais. Se algum arquivo faltar, o jogo continua com imagens/zephyron_m.png e zephyron_f.png. Versao online V110. -->
 <!-- V109: folhas da Ignarok com 5 linhas (a vitoria usa a linha do repouso). V108: folhas do Venaurum com 5 linhas (repouso, mira, ataque, dano, movimento); a vitoria usa a linha do repouso. Quadros das folhas inalterados. Versao online V108. -->
 <!-- V107: (1) Venaurum: caminhada com o corpo do mesmo tamanho do repouso; (2) Ignarok: montaria 10% maior (piloto igual); (3) vento ate 3 m/s; (4) cratera do ataque padrao +15%; (5) especial da Ignarok: projetil 50% menor e area de impacto -10 px; (6) Zephyron ataque padrao: raio do ceu no ponto de queda; (7) ESCOLHER MONTARIA: so a montaria (Ignarok e Venaurum); (8) pos-batalha: vencedor com a animacao de vitoria. Versao online V107. -->
 <!-- V105: (1) piloto universal MASCULINO v3 (linha da mira nova: o piloto se inclina para a frente e se abaixa) e piloto FEMININO universal v1 (imagens/pilotos/piloto_f_universal_v1.png) na Ignarok; (2) as linhas de DANO e VITORIA do piloto universal agora sao usadas na batalha (dano = ao levar um golpe, vitoria = ao vencer); (3) piloto+montaria 10% maiores na batalha (BATTLE_VIS, so visual); (4) voo do tiro recupera passos atrasados e as particulas do rastro ficaram mais leves. Versao online V105. Visual in this file was generated with Microsoft Copilot. -->
@@ -892,21 +892,6 @@ const HERO_ROLE={Kaelen:'Ataque',Dolmen:'Defesa',Vespera:'Controle',Zephyron:'Mo
 // V57: MOVIMENTO. Passo (px por passo) = base * CHAR_SCALE/0.8. Pontos = passo / 1,5  ->  Lithorn 6 | Ignarok 7 | Venaurum 7
 const HERO_STEP_BASE={Kaelen:14,Dolmen:12,Vespera:14,Zephyron:16};   // V99: Zephyron 16 -> passo de 12 px = 8 pontos (a mais veloz)
 const heroStepPx=h=>(HERO_STEP_BASE[h]||14)*CHAR_SCALE/0.8;
-// V118: Treino local alinhado às regras ativas do P09F (regras lidas da fb_battle_rules v1).
-const TRAIN_P09F={baseDamage:150,attackPerPoint:.005,defenseThreshold:70,defenseLow:.004,defenseHigh:.003,moveBase:6,movePerPoint:.12,steps:10,height:[[0,1],[150,1.05],[250,1.10],[350,1.15]],energy:{normal:25,damage:10,special:100,max:100},hit:{direct:1.1,plainDirect:1,excellent:.8,good:.5,partial:.25}};
-const TRAIN_MOUNTS={Kaelen:[800,90,60,50],Dolmen:[800,60,90,50],Vespera:[800,65,65,70],Zephyron:[800,80,40,80]};
-const TRAIN_MASTERY=[[0,0,0,0],[20,0,0,300],[20,2,0,700],[20,2,2,1200],[40,2,2,1850],[40,4,2,2650],[40,4,4,3650],[60,4,4,4850],[60,6,4,6350],[60,6,6,8150]];
-function trainMp(h){try{return Math.max(0,Number(lbHeroStats(h).mp)||0)}catch(_){return 0}}
-function trainStats(h,side){const b=TRAIN_MOUNTS[h]||TRAIN_MOUNTS.Kaelen,mp=side==='player'?trainMp(h):0;let g=TRAIN_MASTERY[0];for(const row of TRAIN_MASTERY)if(mp>=row[3])g=row;return {hp:b[0]+g[0],atk:b[1]+g[1],def:b[2]+g[2],mov:b[3]};}
-function trainDefense(def){return Math.min(def,70)*.004+Math.max(0,def-70)*.003}
-function trainHeight(h){let m=1;for(const row of TRAIN_P09F.height)if(h>=row[0])m=row[1];return m}
-const TRAIN_SKILLS={Kaelen:{normal:{mult:1,r:24.84,fall:true},special:{mult:1.2,r:80,fall:true}},Dolmen:{normal:{mult:1,r:31.05,fall:true},special:{mult:1.25,r:50,fall:true}},Vespera:{normal:{mult:1,r:24.84,fall:true},special:{mult:.8,r:60,fall:false}},Zephyron:{normal:{mult:1,r:24.84,fall:true},special:{mult:.6,r:25,fall:true}}};
-function trainP09FDamage(attacker,target,kind,direct,distance,height,attackerSide,targetSide){const a=trainStats(attacker,attackerSide),d=trainStats(target,targetSide),sk=(TRAIN_SKILLS[attacker]||TRAIN_SKILLS.Kaelen)[kind]||TRAIN_SKILLS.Kaelen.normal;let hit=0;if(direct)hit=TRAIN_P09F.hit.direct;else if(distance<=sk.r){if(!sk.fall)hit=1;else if(distance<=sk.r*.25)hit=TRAIN_P09F.hit.excellent;else if(distance<=sk.r*.6)hit=TRAIN_P09F.hit.good;else hit=TRAIN_P09F.hit.partial;}if(!hit)return 0;const h=kind==='special'&&attacker==='Vespera'?1:trainHeight(height);const raw=150*sk.mult*(1+a.atk*.005)*(1-trainDefense(d.def))*hit*h;return Math.max(0,Math.floor(raw+.5));}
-function trainMaxHp(side){return trainStats(side==='player'?hero:enemyHero,side).hp}
-function trainPctDamage(side,dmg){const max=trainMaxHp(side);return max>0?dmg/max*100:0;}
-let trainEnergy={player:0,enemy:0};
-function trainEnergyLevel(side){return Math.min(3,Math.floor((trainEnergy[side]||0)/34));}
-function trainEnergyAdd(side,n){trainEnergy[side]=Math.max(0,Math.min(100,(trainEnergy[side]||0)+n));if(side==='player')special=trainEnergyLevel(side);else aiSpecial=trainEnergyLevel(side);update();}
 // ===== V23: medidas dos novos desenhos de batalha (unidades do jogo, antes de multiplicar por CHAR_SCALE) =====
 // w/h = tamanho da imagem | pb = margem transparente embaixo | art = lado para onde o DESENHO original olha (1 = direita, -1 = esquerda)
 // muz = [para a FRENTE, altura] da boca do canhão / ferrão: é de onde o tiro sai
@@ -1185,7 +1170,7 @@ function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot
 function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve()).then(()=>{if(t===pbToken)enterBattleNow()})}   // V35: espera o mapa sorteado terminar de carregar
 function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
 function backSelect(){if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
-function reset(){try{v46Reset()}catch(_){}turnNo=0;debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=135;ex=745;php=ehp=100;turn='player';shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;trainEnergy={player:0,enemy:0};attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
+function reset(){try{v46Reset()}catch(_){}turnNo=0;debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=135;ex=745;php=ehp=100;turn='player';shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
 function windUI(){   // V77: atualiza o indicador de vento (direção, força, cor, velocidade das rajadas e medidor)
   const w=+wind||0,m=Math.abs(w),box=document.getElementById('hudWind');if(!box)return;
   const lv=m<.1?0:m<1?1:m<1.8?2:m<2.4?3:4,words=['CALMO','BRISA','MODERADO','FORTE','TEMPESTADE'];
@@ -1197,7 +1182,7 @@ function windUI(){   // V77: atualiza o indicador de vento (direção, força, c
   document.getElementById('wgFill').style.width=(Math.min(m,3)/3*50)+'%';
   box.setAttribute('aria-label','Vento '+(w<0?'para a esquerda':w>0?'para a direita':'calmo')+', '+m.toFixed(1)+' metros por segundo');
 }
-function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special,trainReady=!online&&(trainEnergy[uiSide()]||0)>=100;specialBtn.disabled=online?activeSpecial<3:!trainReady;if(typeof mSpecial!=='undefined')mSpecial.disabled=online?activeSpecial<3:!trainReady;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=online?php+'%':Math.max(0,Math.round(trainMaxHp('player')*php/100))+'/'+trainMaxHp('player');hudEhp.textContent=online?ehp+'%':Math.max(0,Math.round(trainMaxHp('enemy')*ehp/100))+'/'+trainMaxHp('enemy');hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';windUI();if(typeof renderItemUI==='function')renderItemUI()}
+function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=php+'%';hudEhp.textContent=ehp+'%';hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';windUI();if(typeof renderItemUI==='function')renderItemUI()}
 // V61: removidas tank(), skinTank() e drawOpponent() (desenho antigo dos heróis no canvas principal; sem nenhuma chamada desde a V54.1).
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
 function carveCrater(tc,c){
@@ -1447,7 +1432,6 @@ function drawHpBars(){const now=performance.now();for(const side of ['player','e
 // ===== V24: o ESPECIAL enche +1 a CADA TURNO do jogador (acertando ou errando). Máximo 3. (O turno em que o especial é usado também conta.) =====
 const SPECIAL_PER_TURN=1;
 function gainSpecialTurn(side){
-  if(!online){return;}
   const add=SPECIAL_PER_TURN;let now=0;
   if(side==='player'){special=Math.min(3,Number(special||0)+add);now=special}
   else if(online){enemySpecial=Math.min(3,Number(enemySpecial||0)+add);now=enemySpecial}
@@ -1686,15 +1670,14 @@ function addPoisonCloud(x,ownerSide,ownerHero,iy){
   showToast('\u2620 NÉVOA VERDE! Quem está dentro leva dano agora e no fim de cada turno',2400);
 }
 // V67: dano da névoa NA HORA do impacto (1º dano). Mesma conta do fim de turno; depois a névoa continua os FOG.turns turnos normais.
-function fogDmgOn(atkMult,side,ownerSide){const tHero=side==='player'?hero:enemyHero,dS=CHARACTER_STATS[tHero]||{attack:5,defense:5},chipD=itemFx[side].def>0?ITEM_CFG.def:1,blocked=itemFx[side].shield>0;
-  const raw=!online?trainP09FDamage('Vespera',tHero,'special',false,0,0,ownerSide,side):0;
-  return{blocked,dmg:blocked?0:(!online?Math.max(0,Math.round(trainPctDamage(side,raw)*100)/100):Math.max(1,Math.round(SPECIAL_DMG*atkMult*(1-(dS.defense-5)*.05)*chipD)))}}
+function fogDmgOn(atkMult,side){const tHero=side==='player'?hero:enemyHero,dS=CHARACTER_STATS[tHero]||{attack:5,defense:5},chipD=itemFx[side].def>0?ITEM_CFG.def:1,blocked=itemFx[side].shield>0;
+  return{blocked,dmg:blocked?0:Math.max(1,Math.round(SPECIAL_DMG*atkMult*(1-(dS.defense-5)*.05)*chipD))}}
 function fogInside(cx,cy,r,side){const tx=side==='player'?px:ex,ty=ground(tx)-43*CHAR_SCALE;return Math.hypot(tx-cx,ty-cy)<=r}
 function fogImpactHit(c){   // c = névoa recém-criada; afeta todos menos a dona
   const res={hit:false,killed:false};if(!c)return res;
   for(const side of ['player','enemy']){
     if(side===c.owner||!fogInside(c.x,c.cy,c.r,side))continue;
-    const now=performance.now(),R=Math.random,tx=side==='player'?px:ex,ty=ground(tx)-43*CHAR_SCALE,{dmg,blocked}=fogDmgOn(c.atkMult,side,c.owner);
+    const now=performance.now(),R=Math.random,tx=side==='player'?px:ex,ty=ground(tx)-43*CHAR_SCALE,{dmg,blocked}=fogDmgOn(c.atkMult,side);
     c.pulseAt=now+250;c.pulseTo={x:tx,y:ty};c.drops=[];for(let i=0;i<12;i++)c.drops.push({sx:c.x+(R()*2-1)*c.r*.6,sy:c.gy-10-R()*50,delay:R()*260,sz:6+R()*5});
     if(blocked){addBlockFx(side,tx);continue}
     if(side==='player')php=Math.max(0,php-dmg);else ehp=Math.max(0,ehp-dmg);
@@ -1716,7 +1699,7 @@ function fogTurnEnd(side){
     if(c.dying||c.owner===side)continue;
     if(Math.hypot(tx-c.x,ty-c.cy)>c.r)continue;
     const tHero=side==='player'?hero:enemyHero,dS=CHARACTER_STATS[tHero]||{attack:5,defense:5},chipD=itemFx[side].def>0?ITEM_CFG.def:1,blocked=itemFx[side].shield>0;
-    const rawFog=!online?trainP09FDamage('Vespera',tHero,'special',false,0,0,c.owner,side):0,dmg=blocked?0:(!online?Math.max(0,Math.round(trainPctDamage(side,rawFog)*100)/100):Math.max(1,Math.round(SPECIAL_DMG*c.atkMult*(1-(dS.defense-5)*.05)*chipD)));
+    const dmg=blocked?0:Math.max(1,Math.round(SPECIAL_DMG*c.atkMult*(1-(dS.defense-5)*.05)*chipD));
     c.pulseAt=now;c.pulseTo={x:tx,y:ty};c.drops=[];for(let i=0;i<12;i++)c.drops.push({sx:c.x+(R()*2-1)*c.r*.6,sy:c.gy-10-R()*50,delay:R()*260,sz:6+R()*5});
     if(blocked){addBlockFx(side,tx)}
     else{
@@ -1898,7 +1881,7 @@ function aiPlanShot(){return aiMistake(aiBestShot())}
 function finishAiAim(){
   // Complete the AI turn after its optional repositioning.
   if(online || turn!=='enemy' || shot) return;
-  const aiUsesSpecial=(online?aiSpecial>=3:(trainEnergy.enemy||0)>=100) && Math.random()<0.35;
+  const aiUsesSpecial=aiSpecial>=3 && Math.random()<0.35;
   const best=aiPlanShot();
   aiAngle=best.angle;
   aiStrength=1.8+best.power*.078;
@@ -2309,7 +2292,7 @@ function draw0(){{const tn=performance.now();perfTick(tn);killVisTick(tn);try{de
 // ===== Walking: wider stride, max steps per turn, and the pit rule =====
 const CHAR_K=CHAR_SCALE/0.8;   // fator em relação ao tamanho da V16: a passada e a altura máxima de subida acompanham o tamanho do personagem
 const MAX_STEPS=10;   // V57: passos vêm da tabela HERO_STEP_BASE (início do script). 10 passos por turno
-function stepPx(side){if(!online)return TRAIN_P09F.moveBase+trainStats(side==='player'?hero:enemyHero,side).mov*TRAIN_P09F.movePerPoint;return heroStepPx(side==='player'?hero:enemyHero)}
+function stepPx(side){return heroStepPx(side==='player'?hero:enemyHero)}
 const CLIMB_MAX=30*CHAR_K,CLIMB_LOOK=Math.round(16*CHAR_K);   // altura máxima de subida e alcance da "olhada à frente" acompanham o tamanho do personagem        // a wall taller than CLIMB_MAX within CLIMB_LOOK px ahead cannot be climbed
 let walkVis={player:null,enemy:null},toastTimer=0;const WALL_MSG='Preso! Destrua a borda do buraco para abrir uma rampa';
 function showToast(msg,ms){arenaToast.textContent=msg;arenaToast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>arenaToast.classList.remove('show'),ms||2400)}
@@ -2682,7 +2665,7 @@ function projectileSpec(p){
 function launch(player,p){if(gameOver||turnFired)return;const enemyTurn=online&&turn==='enemy';if(enemyTurn)player=false;
     // V12: jogador humano atira na direção escolhida (aimDir); a IA continua atirando para a esquerda. Online: o oponente humano é o lado 'enemy'.
 const human=player||enemyTurn,humanSide=enemyTurn?'enemy':'player';
-  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:-1,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=human?tiltOf(sd0):0,aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,!human),str=human?speedForRange(p*PWR_MAX_DIST/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y):aiStrength,currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special',energySide=player?'player':'enemy';if(usingSpecial&&(online?currentSpecial<3:(trainEnergy[energySide]||0)<100)){status.textContent='Especial ainda não está carregado';return}if(!online){if(usingSpecial)trainEnergy[energySide]=Math.max(0,(trainEnergy[energySide]||0)-100);else trainEnergyAdd(energySide,25)}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*PWR_MAX_DIST/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;{const bs=sd0;shot.bombs=(itemFx[bs]&&itemFx[bs].bomb>0)?BOMB_COUNT:0;if(shot.bombs){itemFx[bs].bomb=0;shot.bombPath={x:shot.x,y:shot.y,vx:shot.vx,vy:shot.vy};renderItemUI()}}if(usingSpecial){if(player)special=0;else if(online)enemySpecial=0;else aiSpecial=0;if(!online){if(player)special=0;else aiSpecial=0;update()}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
+  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:-1,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=human?tiltOf(sd0):0,aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,!human),str=human?speedForRange(p*PWR_MAX_DIST/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y):aiStrength,currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*PWR_MAX_DIST/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;{const bs=sd0;shot.bombs=(itemFx[bs]&&itemFx[bs].bomb>0)?BOMB_COUNT:0;if(shot.bombs){itemFx[bs].bomb=0;shot.bombPath={x:shot.x,y:shot.y,vx:shot.vx,vy:shot.vy};renderItemUI()}}if(usingSpecial){if(player)special=0;else if(online)enemySpecial=0;else aiSpecial=0;attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
 // ===================================================================================================================
 // V67: fogo realista do ícone do especial (partículas com brilho aditivo; nada de arquivo de imagem)
 const SPFIRE=(function(){
@@ -2784,7 +2767,7 @@ function applyAttackUI(){
   {const sm=specialBtn&&specialBtn.querySelector('small');if(sm){const t=h==='Zephyron'?'5\u00d7'+STORM.bolt:String(SPECIAL_DMG);if(sm.textContent!==t)sm.textContent=t}}   // V40: mostra o dano do especial
 }
 function selectNormal(){if(gameOver)return;attackMode='normal';applyAttackUI()}
-function selectSpecial(){if(gameOver)return;const side=uiSide(),available=online?(side==='enemy'?enemySpecial:special):(trainEnergy[side]||0);if(online?available<3:available<100)return;attackMode='special';applyAttackUI()}
+function selectSpecial(){if(gameOver)return;const available=uiSide()==='enemy'?enemySpecial:special;if(available<3)return;attackMode='special';applyAttackUI()}
 // ----- V36: ATIRAR só dispara (ângulo e potência já foram ajustados puxando o estilingue, V82) -----
 function fireNow(e){
   if(e&&e.preventDefault)e.preventDefault();
@@ -2846,13 +2829,13 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   {try{islandCheck()}catch(e){logErr('ilha',e)}const pf=slippingOffLedge(px,facing||1),ef=slippingOffLedge(ex,enemyFacing||-1);if(pf||ef)startFall(pf&&ef?(wasPlayer?'player':'enemy'):(pf?'player':'enemy'))}
   if(vSpecial&&impactType!=='outside'){const n0=poisonClouds.length;addPoisonCloud(impactX,wasPlayer?'player':'enemy',shotHero,impactY);if(poisonClouds.length>n0)fogImpactHit(poisonClouds[poisonClouds.length-1])}   // V67: névoa + 1º dano na hora para quem estiver dentro   // V57: névoa verde no ponto do impacto (chão ou alvo)
   if(hit&&!vSpecial&&!zSpecial){
-    const targetHero=wasPlayer?enemyHero:hero,atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',blocked=itemFx[defSide].shield>0,dist=directHit?0:Math.hypot(impactX-(wasPlayer?ex:px),impactY-(wasPlayer?ground(ex)-48*CHAR_SCALE:ground(px)-48*CHAR_SCALE)),heightPx=Math.max(0,(shot.y0||shot.y)-(shot.minY||shot.y)),rawP09F=trainP09FDamage(shotHero,targetHero,shotAttack,directHit,dist,heightPx,atkSide,defSide),baseDmg=baseDmgOf(shotHero,shotAttack),attackerStats=CHARACTER_STATS[shotHero]||{attack:5,defense:5},defenderStats=CHARACTER_STATS[targetHero]||{attack:5,defense:5},attackMultiplier=1+(attackerStats.attack-5)*.075,defenseMultiplier=1-(defenderStats.defense-5)*.05,chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,dmg=blocked?0:(online?Math.max(1,Math.round(baseDmg*attackMultiplier*defenseMultiplier*hMult*chipA*chipD)):Math.max(0,Math.round(trainPctDamage(defSide,rawP09F)*100)/100)),dirS0=shot.dir||(wasPlayer?1:-1),boomDone=!!(impactType==='terrain'||impactType==='platform')&&shotAttack==='special'&&(shotHero==='Kaelen'||shotHero==='Dolmen');
+    const baseDmg=baseDmgOf(shotHero,shotAttack),attackerStats=CHARACTER_STATS[shotHero]||{attack:5,defense:5},targetHero=wasPlayer?enemyHero:hero,defenderStats=CHARACTER_STATS[targetHero]||{attack:5,defense:5},attackMultiplier=1+(attackerStats.attack-5)*.075,defenseMultiplier=1-(defenderStats.defense-5)*.05,atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0,dmg=blocked?0:Math.max(1,Math.round(baseDmg*attackMultiplier*defenseMultiplier*hMult*chipA*chipD)),dirS0=shot.dir||(wasPlayer?1:-1),boomDone=!!(impactType==='terrain'||impactType==='platform')&&shotAttack==='special'&&(shotHero==='Kaelen'||shotHero==='Dolmen');
     const ix=directHit?(impactX+tx)/2:tx,iy=directHit?(impactY+ty)/2:ty;
     if(shotAttack==='special'){addSpecialImpactFx(ix,iy,shotHero,defSide,dirS0,blocked,boomDone)}
     else if(!blocked){addHitReact(defSide,dirS0,shotHero);addHitBurst(directHit?impactX:tx,directHit?impactY:ty,shotHero);shakeDur=170;shakeAmp=4;shakeUntil=performance.now()+170}
     {const tX2=wasPlayer?ex:px;
       if(blocked){addBlockFx(defSide,tX2)}
-      else{if(wasPlayer)ehp=Math.max(0,ehp-dmg);else php=Math.max(0,php-dmg);if(!online&&shotAttack==='normal'&&rawP09F>0)trainEnergyAdd(atkSide,10);try{progDmg(wasPlayer?'player':'enemy',dmg)}catch(_){}hpBarUntil[defSide]=performance.now()+3000;addHitFx(tX2,ground(tX2),dmg,shotAttack==='special',fxK,hMult);if((wasPlayer?ehp:php)<=0)triggerDefeatFx()}}
+      else{if(wasPlayer)ehp=Math.max(0,ehp-dmg);else php=Math.max(0,php-dmg);try{progDmg(wasPlayer?'player':'enemy',dmg)}catch(_){}hpBarUntil[defSide]=performance.now()+3000;addHitFx(tX2,ground(tX2),dmg,shotAttack==='special',fxK,hMult);if((wasPlayer?ehp:php)<=0)triggerDefeatFx()}}
     update();
   }
   // V12: Curto/Longo usa a direção real do tiro (shot.dir). Se o tiro foi para o lado oposto ao oponente, mostra o alcance a partir do atirador.
@@ -3573,7 +3556,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V118'                                               // matchmaking autenticado + P09F oficial
+  ver:'V110'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3771,7 +3754,7 @@ window.addEventListener('pagehide',()=>{if(Q.ch)try{Q.ch.untrack()}catch(_){}if(
 // (escolha de personagem, pré-batalha, jogo). Se alguém cancelar/sumir no meio, o aperto de mão expira e os dois voltam a procurar.
 // Heartbeat a cada 4 s: quem some da fila sem avisar (aba fechada, celular em segundo plano) deixa de ser candidato depois de ~11 s.
 // ===================================================================================================================
-const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0,cancelled:false,inflight:null,active:false,delayResolve:null,startingSession:'',startedSession:''};   // st: off | connecting | seeking | offered | accepted
+const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0};   // st: off | connecting | seeking | offered | accepted
 const Q_HB_MS=4000,Q_LIVE_MS=11000,Q_OFFER_MS=2000,Q_ACCEPT_MS=4500;
 function qBefore(t1,i1,t2,i2){return t1<t2||(t1===t2&&i1<i2)}
 function qQuiet(fn){try{const p=fn();if(p&&p.catch)p.catch(()=>{})}catch(_){}}
@@ -3781,47 +3764,35 @@ function olShowAuto(msg,err){
   $o('olBack').textContent=err?'\u2190 VOLTAR':'\u2190 CANCELAR BUSCA';olStatus(msg,err);
 }
 function qStop(keepMs){
-  Q.cancelled=true;
-  if(Q.delayResolve){const wake=Q.delayResolve;Q.delayResolve=null;wake()}
-  clearTimeout(Q.timer);Q.timer=0;clearInterval(Q.tick);clearInterval(Q.hb);Q.tick=0;Q.hb=0;
+  clearTimeout(Q.timer);clearInterval(Q.tick);clearInterval(Q.hb);Q.tick=0;Q.hb=0;
   const ch=Q.ch,sb=Q.sb;Q.ch=null;Q.sb=null;Q.st='off';Q.seen={};Q.partner='';Q.offerTo='';
   if(ch){qQuiet(()=>ch.untrack());setTimeout(()=>{qQuiet(()=>ch.unsubscribe());qQuiet(()=>sb&&sb.removeChannel(ch))},keepMs||60)}
 }
-function qWait(ms){return new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(Q.timer);Q.timer=0;if(Q.delayResolve===finish)Q.delayResolve=null;resolve()};Q.delayResolve=finish;Q.timer=setTimeout(finish,ms)})}
-async function qLaunchSession(sessionId){
-  if(!sessionId||Q.startedSession===sessionId||Q.startingSession===sessionId)return;
-  Q.startingSession=sessionId;Q.cancelled=false;Q.active=false;Q.st='matched';
-  try{await window.fbAuth.start(sessionId);Q.startedSession=sessionId;netLog('P09F oficial iniciado: '+sessionId)}
-  finally{if(Q.startingSession===sessionId)Q.startingSession=''}
-}
 function qFail(msg){qStop();olShowAuto(msg,true)}
-async function qStart(msg){
-  qStop();NET.auto=false;Q.cancelled=false;Q.st='connecting';Q.active=true;
-  online=true;mySide='player';gameRng=Math.random;olShowAuto(msg||'Conectando à fila oficial...');
-  try{
-    for(let i=0;i<40&&(!ACC.ready||!ACC.user||!ACC.sb);i++){if(Q.cancelled)return;await qWait(500)}
-    if(Q.cancelled)return;
-    if(!ACC.ready||!ACC.user||!ACC.sb||!ACC.server)throw Error('Entre na sua conta e aguarde o perfil carregar para jogar Multiplayer.');
-    if(!window.fbAuth||!window.fbAuth.enabled)throw Error('Motor P09F indisponível nesta versão.');
-    const selectedHero=LB.play||PROG.mount||'Kaelen',selectedPilot=myPilot();
-    Q.st='seeking';olStatus('Procurando oponente...');
-    while(!Q.cancelled){
-      const request=ACC.sb.rpc('fb_battle_matchmake',{p_hero:selectedHero,p_pilot:selectedPilot,p_map:'miramo',p_client_version:NET_CFG.ver});
-      Q.inflight=request;
-      const {data,error}=await request;
-      if(Q.inflight===request)Q.inflight=null;
-      if(Q.cancelled)return;
-      if(error)throw Error(error.message||'Falha no matchmaking.');
-      if(data&&data.status==='matched'&&data.session_id){
-        Q.active=false;Q.st='matched';olStatus('Oponente encontrado! Iniciando P09F...');qStop();
-        await qLaunchSession(data.session_id);return;
-      }
-      if(data&&data.status==='pending_invite')throw Error('Você possui um convite de batalha pendente.');
-      olStatus('Procurando oponente...');await qWait(2400);
-    }
-  }catch(e){const cancelled=Q.cancelled;Q.active=false;qStop();if(!cancelled)qFail(e.message||'Não foi possível iniciar o Multiplayer.');}
+function qStart(msg){
+  qStop();NET.auto=false;
+  Q.id=Math.random().toString(36).slice(2,10);Q.t=Date.now();Q.st='connecting';Q.seen={};
+  online=true;mySide='player';gameRng=Math.random;
+  Q.note=msg||'';Q.noteUntil=performance.now()+6000;   // aviso (ex.: "O oponente saiu") fica visível por 6 s
+  olShowAuto(msg||'Conectando ao servidor...');
+  const me=Q.id;
+  netLoadLib().then(()=>{
+    if(Q.st!=='connecting'||Q.id!==me)return;
+    const sb=window.supabase.createClient(NET_CFG.url,NET_CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+    const ch=sb.channel('fq-'+NET_CFG.ver,{config:{broadcast:{ack:true,self:false},presence:{key:Q.id}}});
+    Q.sb=sb;Q.ch=ch;
+    ch.on('broadcast',{event:'q'},m=>qRecv(m&&m.payload));
+    ch.on('presence',{event:'sync'},qEval);
+    ch.subscribe(st=>{
+      if(Q.ch!==ch)return;
+      if(st==='SUBSCRIBED'){
+        Q.st='seeking';qQuiet(()=>ch.track({id:Q.id,t:Q.t,ver:NET_CFG.ver}));
+        olStatus(Q.note&&performance.now()<Q.noteUntil?Q.note:'Procurando oponente...');
+        Q.tick=setInterval(qEval,1000);Q.hb=setInterval(()=>qSend({t:'hb'}),Q_HB_MS);qEval();
+      }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){qFail('N\u00e3o foi poss\u00edvel conectar ao servidor online ('+st+').')}
+    });
+  }).catch(()=>{if(Q.id===me&&Q.st==='connecting')qFail('N\u00e3o foi poss\u00edvel carregar o servi\u00e7o online. Verifique a internet.')});
 }
-
 function qSend(o){
   const ch=Q.ch;if(!ch)return;const p=Object.assign({id:Q.id},o),retry=o.t!=='hb';let n=0;
   const go=()=>{let pr;try{pr=ch.send({type:'broadcast',event:'q',payload:p})}catch(e){pr=Promise.reject(e)}
@@ -3891,24 +3862,7 @@ $o('olCopy').addEventListener('click',()=>{
   const ok=()=>olStatus('Link copiado! Mande para o seu amigo.');
   try{navigator.clipboard.writeText(link).then(ok,()=>window.prompt('Copie o link:',link))}catch(_){window.prompt('Copie o link:',link)}
 });
-$o('olBack').addEventListener('click',async()=>{
-  Q.cancelled=true;if(Q.delayResolve){const wake=Q.delayResolve;Q.delayResolve=null;wake()}Q.active=false;
-  const pending=Q.inflight;let cancelResult=null;
-  const cancelRpc=async()=>{if(!ACC.sb)return null;try{const r=await ACC.sb.rpc('fb_battle_cancel_search');return r.error?null:r.data}catch(_){return null}};
-  // Primeiro cancela em paralelo: não deixa a interface presa esperando o RPC de busca.
-  cancelResult=await cancelRpc();
-  if(pending)try{await pending}catch(_){}
-  // Se o cancelamento chegou antes de a inscrição ser gravada, repete após o RPC pendente.
-  if(!cancelResult||cancelResult.status!=='matched'){
-    const reconciled=await cancelRpc();if(reconciled)cancelResult=reconciled;
-  }
-  qStop();Q.cancelled=true;NET.auto=false;netTeardown(false);online=false;mySide='player';gameRng=Math.random;
-  $o('onlineLobby').classList.add('hidden');modeScreen.classList.remove('hidden');
-  if(cancelResult&&cancelResult.status==='matched'&&cancelResult.session_id){
-    olShowAuto('O pareamento foi concluído antes do cancelamento. Conectando à partida...');
-    online=true;Q.cancelled=false;try{await qLaunchSession(cancelResult.session_id)}catch(e){olShowAuto('A partida foi criada, mas não foi possível conectar: '+(e.message||e),true)}
-  }
-});
+$o('olBack').addEventListener('click',()=>{qStop();NET.auto=false;netTeardown(false);online=false;mySide='player';gameRng=Math.random;$o('onlineLobby').classList.add('hidden');modeScreen.classList.remove('hidden')});
 $o('selLeave').addEventListener('click',e=>{e.preventDefault();backSelect()});
 $o('olToFriend').addEventListener('click',()=>{qStop();olShowMenu('')});          // V34: jogar com amigo (c\u00f3digo)
 $o('olToAuto').addEventListener('click',()=>{qStart()});                           // volta para a busca autom\u00e1tica
@@ -5228,7 +5182,7 @@ if(new URLSearchParams(location.search).get('fb_lab')==='1'){
 function fbCreateSyncMonitor(client,render,report,clock=globalThis){
  let id=null,channel=null,timer=null,epoch=0,busy=false,dirty=false,state=null;
  function stop(){epoch++;if(timer!==null)clock.clearInterval(timer);timer=null;if(channel)client.removeChannel(channel);channel=null;id=null;state=null;busy=false;dirty=false;}
- async function refresh(){if(!id)return;if(busy){dirty=true;return;}busy=true;const e=epoch,match=id;try{do{dirty=false;const old=state;let response=null,lastError=null;for(let attempt=0;attempt<5;attempt++){try{response=await client.rpc('fb_battle_sync',{p_session:match,p_terrain_revision:old?.terrain_revision??-1});lastError=response&&response.error?Error(response.error.message):null;if(!lastError)break;}catch(err){lastError=err;}if(e!==epoch)return;const msg=String(lastError&&lastError.message||lastError||'');const transient=/fetch|network|timeout|abort|offline|conex|520|521|522|502|503|504|gateway|temporar|database/i.test(msg);if(!transient||attempt===4)throw lastError||Error('Falha de sincronizacao');await new Promise(resolve=>clock.setTimeout(resolve,Math.min(8000,1000*Math.pow(2,attempt))));}if(e!==epoch)return;const data=response&&response.data;if(!data||data.session_id!==match||!Number.isSafeInteger(data.revision)||!Array.isArray(data.players)||data.players.length!==2||![1,2].includes(data.my_slot))throw Error('Partida indisponivel');if(old&&data.revision<old.revision)continue;if(data.terrain===null){if(!old?.terrain||old.terrain_revision!==data.terrain_revision)throw Error('Terreno incompleto');data.terrain=old.terrain;}state=data;render(data);report('Estado oficial recebido');if(data.status==='finished'||data.status==='cancelled'){dirty=false;if(timer!==null)clock.clearInterval(timer);timer=null;if(channel)client.removeChannel(channel);channel=null;break;}}while(dirty&&e===epoch);}catch(err){if(e===epoch)report(err.message);}finally{if(e===epoch)busy=false;}}
+ async function refresh(){if(!id)return;if(busy){dirty=true;return;}busy=true;const e=epoch,match=id;try{do{dirty=false;const old=state;const {data,error}=await client.rpc('fb_battle_sync',{p_session:match,p_terrain_revision:old?.terrain_revision??-1});if(e!==epoch)return;if(error)throw Error(error.message);if(!data||data.session_id!==match||!Number.isSafeInteger(data.revision)||!Array.isArray(data.players)||data.players.length!==2||![1,2].includes(data.my_slot))throw Error('Partida indisponivel');if(old&&data.revision<old.revision)continue;if(data.terrain===null){if(!old?.terrain||old.terrain_revision!==data.terrain_revision)throw Error('Terreno incompleto');data.terrain=old.terrain;}state=data;render(data);report('Estado oficial recebido');if(data.status==='finished'||data.status==='cancelled'){dirty=false;if(timer!==null)clock.clearInterval(timer);timer=null;if(channel)client.removeChannel(channel);channel=null;break;}}while(dirty&&e===epoch);}catch(err){if(e===epoch)report(err.message);}finally{if(e===epoch)busy=false;}}
  function start(match){if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(match))throw Error('ID invalido');stop();id=match;const e=epoch;channel=client.channel('fb09d:'+match+':'+e).on('postgres_changes',{event:'UPDATE',schema:'public',table:'fb_battle_sessions',filter:'id=eq.'+match},()=>{if(e===epoch)refresh();}).subscribe(status=>{if(e!==epoch)return;if(status==='SUBSCRIBED')refresh();else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))report('Realtime indisponivel; consulta periodica ativa');});timer=clock.setInterval(refresh,4000);return refresh();}
  return {start,stop,refresh,state:()=>state};
 }
@@ -5278,7 +5232,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
 // Ativação: ?fb_auth=1  (botão "PARTIDA OFICIAL" no lobby)   |   ?fb_auth=1&fb_test=1 usa as funções de teste (sem recompensas).
 // ===================================================================================================================
 (()=>{
- const QS=new URLSearchParams(location.search),ENABLED=QS.get('fb_auth')!=='0',TEST_URL=QS.get('fb_test')==='1';
+ const QS=new URLSearchParams(location.search),ENABLED=QS.get('fb_auth')==='1',TEST_URL=QS.get('fb_test')==='1';
  const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  const sideOf=slot=>slot===1?'player':'enemy';
  const pl=(s,slot)=>s&&s.players.find(p=>p.slot===slot)||null;
@@ -5294,7 +5248,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
  function serverNow(){return Date.now()+off}
 
  // ---------- transporte de comandos (idempotente) ----------
- const transient=e=>{const m=String((e&&e.message)||e||'');const status=Number(e&&(e.status||e.statusCode||(e.context&&e.context.status))||0);return !(e&&e.code)&&([408,425,429,500,502,503,504,520,521,522,523,524].includes(status)||/fetch|network|timeout|abort|offline|conex|gateway|temporar|upstream|reset before headers|connection reset/i.test(m))};
+ const transient=e=>{const m=String((e&&e.message)||e||'');return !(e&&e.code)&&/fetch|network|timeout|abort|offline|conex/i.test(m)};
  function build(s,kind,args){
   if(kind==='timeout')return {p_session:s.session_id,p_request:crypto.randomUUID(),p_revision:s.revision,p_kind:'timeout',p_command:{}};
   if(kind==='surrender')return {p_session:s.session_id,p_request:crypto.randomUUID(),p_revision:s.revision,p_kind:'surrender',p_command:{}};
@@ -5315,23 +5269,15 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   const s=AUTH.state;
   if(s.status!=='active'&&kind!=='timeout')throw Error('Partida encerrada');
   let p=AUTH.pending;
-  const intent=JSON.stringify(args||{});
-  if(p){
-   if(!opts.retryPending&&(kind!==p.kind||intent!==p.intent)){
-    note('Existe um comando anterior pendente. Reenvie-o antes de executar outra ação.',2600);
-    setBanner('Comando pendente: confirme o reenvio antes de continuar.');
-    return false;
-   }
-   if(opts.retryPending)kind=p.kind;
-  }
-  else{p={kind,intent,payload:build(s,kind,args||{}),tries:0};AUTH.pending=p;
+  if(p){if(kind!==p.kind&&!opts.force){note('Reenviando comando anterior...',1400);}}
+  else{p={kind,payload:build(s,kind,args||{}),tries:0};AUTH.pending=p;
    if(kind==='normal'||kind==='special'){const c=p.payload.p_command;AUTH.lastCmd={kind,rev:p.payload.p_revision,angle:c.angle,power:c.power,bomb:c.bomb_slot!==undefined,slot:s.my_slot,at:performance.now()}}}
   AUTH.sending=true;
   try{
    for(;;){
     try{
      const data=await rpcSend(p.payload);
-     AUTH.pending=null;AUTH.pendingRetryAt=0;AUTH.lastResult=data;AUTH.ackRevision=Number.isSafeInteger(data&&data.revision)?Math.max(AUTH.ackRevision||0,data.revision):(AUTH.ackRevision||0);
+     AUTH.pending=null;AUTH.lastResult=data;
      AUTH.sending=false;
      try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}
      return true;
@@ -5339,14 +5285,14 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
      p.tries++;
      if(transient(e)&&p.tries<4){setBanner('Reconectando... comando mantido');await sleep(500*p.tries);continue}
      if(transient(e)){setBanner('Sem conexão: comando pendente. Toque na ação de novo para reenviar.');AUTH.sending=false;return false}
-     AUTH.pending=null;AUTH.pendingRetryAt=0;AUTH.sending=false;AUTH.lastCmd=null;
+     AUTH.pending=null;AUTH.sending=false;AUTH.lastCmd=null;
      throw e;
     }
    }
   }finally{AUTH.sending=false;clearBannerSoon()}
  }
  async function act(kind,args,onFail){
-  try{const ok=await send(kind,args);if(!ok&&onFail)try{onFail()}catch(_){}return ok}
+  try{return await send(kind,args)}
   catch(e){
    const m=(e&&e.message)||String(e);
    if(onFail)try{onFail()}catch(_){}
@@ -5357,13 +5303,8 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   }
  }
  let bannerEl=null,bannerT=0;
- function setBanner(t){try{
-  if(!bannerEl){bannerEl=document.createElement('div');bannerEl.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;background:rgba(20,35,56,.96);color:#ffe9a8;border:1px solid #b48c49;border-radius:10px;padding:7px 10px;font:700 12px Arial;pointer-events:auto;max-width:92%;text-align:center';(document.querySelector('#game .arena')||game).appendChild(bannerEl)}
-  bannerEl.textContent=t;
-  if(AUTH.pending){const b=document.createElement('button');b.type='button';b.textContent=' REENVIAR COMANDO PENDENTE';b.style.cssText='display:block;margin:6px auto 0;padding:7px 10px;border:1px solid #ffe9a8;border-radius:7px;background:#b48c49;color:#142338;font-weight:900;cursor:pointer';b.onclick=()=>{const p=AUTH.pending;if(!p||AUTH.sending)return;send(p.kind,JSON.parse(p.intent||'{}'),{retryPending:true}).then(ok=>{if(ok){if(bannerEl)bannerEl.style.display='none';try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}}}).catch(e=>note((e&&e.message)||String(e),3000))};bannerEl.appendChild(b)}
-  bannerEl.style.display='block';clearTimeout(bannerT)
- }catch(_){}}
- function clearBannerSoon(){clearTimeout(bannerT);bannerT=setTimeout(()=>{if(bannerEl&&!AUTH.pending)bannerEl.style.display='none'},1800)}
+ function setBanner(t){try{if(!bannerEl){bannerEl=document.createElement('div');bannerEl.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;background:rgba(20,35,56,.92);color:#ffe9a8;border:1px solid #b48c49;border-radius:10px;padding:6px 12px;font:700 12px Arial;pointer-events:none';(document.querySelector('#game .arena')||game).appendChild(bannerEl)}bannerEl.textContent=t;bannerEl.style.display='block';clearTimeout(bannerT)}catch(_){}}
+ function clearBannerSoon(){clearTimeout(bannerT);bannerT=setTimeout(()=>{if(bannerEl)bannerEl.style.display='none'},1800)}
 
  // ---------- terreno oficial -> máscara/camadas do renderizador original ----------
  // GM (piso) e platforms (ilhas/obstáculos) são reduzidos ao que o servidor ainda mantém. Só REMOVE pixels (nunca cria).
@@ -5555,7 +5496,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
 
  // ---------- aplicação do estado ----------
  function applyFinal(s,prev,shotPn){
-  AUTH.state=s;if(Number.isSafeInteger(s.revision)&&s.revision>=(AUTH.ackRevision||0))AUTH.ackRevision=0;
+  AUTH.state=s;
   const st=Date.parse(s.server_time);if(Number.isFinite(st))off=st-Date.now();
   try{terrain(s)}catch(e){logErr('p09f-terreno',e);note('Terreno oficial indisponível: '+e.message,3000)}
   const P1=pl(s,1),P2=pl(s,2);
@@ -5655,13 +5596,9 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
    const s=AUTH.state;if(!s||s.status!=='active'||!s.deadline){arenaTimer.textContent='--';return}
    const dl=Date.parse(s.deadline),left=Math.max(0,Math.ceil((dl-serverNow())/1000));
    arenaTimer.textContent=left;arenaTimer.style.color=left<=3?'#ff7676':'#fff3c4';
-   if(AUTH.pending&&!AUTH.sending&&serverNow()-(AUTH.pendingRetryAt||0)>=5000){
-    const pending=AUTH.pending;AUTH.pendingRetryAt=serverNow();
-    send(pending.kind,JSON.parse(pending.intent||'{}'),{retryPending:true,quiet:true}).then(ok=>{if(ok){AUTH.pendingRetryAt=0;try{AUTH.mon&&AUTH.mon.refresh()}catch(_){}}}).catch(()=>{});
-   }
-   if(left<=0&&AUTH.timeoutRev!==s.revision&&!AUTH.sending&&!AUTH.busy&&!AUTH.pending){
+   if(left<=0&&AUTH.timeoutRev!==s.revision&&!AUTH.sending&&!AUTH.busy){
     AUTH.timeoutRev=s.revision;
-    setTimeout(()=>{const c=AUTH.state;if(c&&c.revision===s.revision&&c.status==='active'&&AUTH.on&&!AUTH.pending&&!AUTH.sending)send('timeout',{},{quiet:true,force:true}).catch(()=>{})},900+(s.turn_slot===s.my_slot?0:1500));
+    setTimeout(()=>{const c=AUTH.state;if(c&&c.revision===s.revision&&c.status==='active'&&AUTH.on)send('timeout',{},{quiet:true,force:true}).catch(()=>{})},900+(s.turn_slot===s.my_slot?0:1500));
    }
   };
   tick();turnTimerHandle=setInterval(tick,200);
@@ -5694,7 +5631,6 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   closeSurrender();
   act('surrender',{});
  };
- window.authRetryPending=function(){const p=AUTH.pending;if(!p||AUTH.sending)return Promise.resolve(false);return send(p.kind,JSON.parse(p.intent||'{}'),{retryPending:true});};
  const _useItem=useItem;
  useItem=function(side,slot,byAI){
   if(!AUTH.on)return _useItem.apply(this,arguments);
@@ -5711,7 +5647,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
  window.authHoldTick=function(){ // andar segurando a seta: 1 comando por vez, no ritmo do servidor
   const d=holdState.dir;if(!d)return;
   if(!canAct()||currentSide()!==holdState.side){holdState.dir=0;return}
-  const now=performance.now();if(now-holdState.t0<HOLD_MS||AUTH.sending||AUTH.pending||(AUTH.state&&AUTH.state.revision<(AUTH.ackRevision||0)))return;
+  const now=performance.now();if(now-holdState.t0<HOLD_MS||now<walkEnd[holdState.side]||AUTH.sending)return;
   if(aimDir[holdState.side]!==d||stepsThisTurn>=MAX_STEPS)return;
   authMove(d);
  };
@@ -5723,7 +5659,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   for(const k in DEF_BAK){ITEM_DEFS[k].sub=DEF_BAK[k].sub;ITEM_DEFS[k].desc=DEF_BAK[k].desc;delete DEF_BAK[k]}
   document.querySelectorAll('.fbEn').forEach(e=>e.remove());
   craters=craters.filter(c=>!c.authMask);
-  Object.assign(AUTH,{on:false,id:null,state:null,queue:[],busy:false,ready:false,sending:false,pending:null,pendingRetryAt:0,ackRevision:0,lastCmd:null,bomb:false,items0:null,cut:null,prevU:null,tracked:null,terrainKey:'',ended:false,endInfo:null,evSeq:0,evFail:0,poison:{player:0,enemy:0},begun:false,timeoutRev:0});
+  Object.assign(AUTH,{on:false,id:null,state:null,queue:[],busy:false,ready:false,sending:false,pending:null,lastCmd:null,bomb:false,items0:null,cut:null,prevU:null,tracked:null,terrainKey:'',ended:false,endInfo:null,evSeq:0,evFail:0,poison:{player:0,enemy:0},begun:false,timeoutRev:0});
   online=false;mySide='player';
   try{endAgain.textContent='JOGAR NOVAMENTE'}catch(_){}
   if(bannerEl)bannerEl.style.display='none';
@@ -5731,26 +5667,6 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
  function leave(){
   const was=AUTH.on;leaveSilent();
   if(was){try{hideEndScreen()}catch(_){}surrenderSide='';fellSide='';gameOver=false;terrainLayer=null;try{backSelect()}catch(_){}}
- }
- async function officialPreBattle(s){
-  const P1=pl(s,1),P2=pl(s,2),mid=mapIdOf(s);if(!P1||!P2)throw Error('Partida sem participantes para a pré-batalha');
-  pbClear();hero=P1.hero;enemyHero=P2.hero;mapFinalId=mid;
-  pbFillSide('L',P1.hero, s.my_slot===1?'VOCÊ':'OPONENTE');pbFillSide('R',P2.hero, s.my_slot===2?'VOCÊ':'OPONENTE');
-  pbBuildItemSlots();
-  const keys=(P1.items||[]).map(k=>k==='heal'?'kit':k);
-  const slotEls=document.getElementById('pbSlotsC');
-  for(let i=0;i<ITEM_CFG.slots;i++){
-   const el=slotEls.children[i],key=keys[i],d=key&&ITEM_DEFS[key];if(!el||!d)continue;
-   const box=el.querySelector('.pbBox'),img=el.querySelector('img'),name=el.querySelector('.pbN'),sub=el.querySelector('.pbS');
-   img.src=d.img;box.classList.remove('spin');box.classList.add('lock');box.style.setProperty('--ic','rgb('+d.col+')');box.style.setProperty('--icg','rgba('+d.col+',.7)');name.textContent=d.name;sub.textContent=d.sub;el.querySelector('.pbName').classList.add('show');
-  }
-  pbBuildMapBox();const mapBox=document.getElementById('pbMapBox');mapBox.classList.remove('spin');mapBox.classList.add('lock');
-  document.getElementById('pbMapName').textContent=(MAPS[mid]&&MAPS[mid].name)||mid;
-  pbSub.textContent='PARTIDA CONFIRMADA · ITENS E MAPA OFICIAIS';
-  prebattle.classList.remove('hidden');prebattle.classList.remove('go');pbCount.classList.remove('show');void prebattle.offsetWidth;prebattle.classList.add('go');
-  for(let n=3;n>=1;n--){if(!AUTH.on)return;pbCountLbl.style.display='';pbNum.className='pbNum';pbNum.textContent=String(n);pbCount.classList.add('show');sndPlay('cd_bip',{rate:1+(3-n)*.06});await sleep(850);}
-  if(!AUTH.on)return;pbCountLbl.style.display='none';pbNum.className='pbNum ja';pbNum.textContent='JÁ!';sndPlay('cd_ja',{});await sleep(500);
-  pbCount.classList.remove('show');prebattle.classList.add('hidden');prebattle.classList.remove('go');prebattle.classList.remove('counting');
  }
  async function begin(s){
   const me=pl(s,s.my_slot),P1=pl(s,1),P2=pl(s,2);
@@ -5765,8 +5681,6 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   ITEM_DEFS.kit.sub='Cura 120 de vida';ITEM_DEFS.kit.desc='Kit de Primeiros Socorros: cura 120 de vida (at\u00e9 o m\u00e1ximo)';
   ITEM_DEFS.bomb.sub='2 impactos de 50';ITEM_DEFS.bomb.desc='Bomba: depois do seu ataque ca\u00edem 2 bombas (50 de dano cada)';
   const mid=mapIdOf(s);mapFinalId=mid;mapReadyP=applyMap(mid);await mapReadyP;
-  if(!AUTH.on)return;
-  await officialPreBattle(s);
   if(!AUTH.on)return;
   keepItemsOnce=true;
   game.classList.remove('hidden');document.body.classList.add('playing');

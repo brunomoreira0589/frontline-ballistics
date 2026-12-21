@@ -3556,7 +3556,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V111'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V112'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3594,7 +3594,7 @@ function netConnect(code,host,auto){
   online=true;mySide=host?'player':'enemy';
   olStatus('Conectando ao servidor...');$o('olCreate').disabled=true;$o('olJoin').disabled=true;
   return netLoadLib().then(()=>{
-    const sb=window.supabase.createClient(NET_CFG.url,NET_CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+    const sb=window.supabase.createClient(NET_CFG.url,NET_CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'fb-room'}});
     const cfg={broadcast:{ack:true,self:false},presence:{key:NET.id}};
     const ch=sb.channel('fb-'+code,{config:cfg,broadcast:cfg.broadcast,presence:cfg.presence});
     NET.sb=sb;NET.ch=ch;
@@ -3778,7 +3778,7 @@ function qStart(msg){
   const me=Q.id;
   netLoadLib().then(()=>{
     if(Q.st!=='connecting'||Q.id!==me)return;
-    const sb=window.supabase.createClient(NET_CFG.url,NET_CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+    const sb=window.supabase.createClient(NET_CFG.url,NET_CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'fb-queue'}});
     const ch=sb.channel('fq-'+NET_CFG.ver,{config:{broadcast:{ack:true,self:false},presence:{key:Q.id}}});
     Q.sb=sb;Q.ch=ch;
     ch.on('broadcast',{event:'q'},m=>qRecv(m&&m.payload));
@@ -4617,8 +4617,15 @@ setTimeout(v46Audit,2500);
 hardenAll();
 try{new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.tagName==='IMG')hardenImg(n);else if(n.querySelectorAll)n.querySelectorAll('img').forEach(hardenImg)}}).observe(document.body,{childList:true,subtree:true})}catch(_){}
 for(const im of [battleBg,skyImg,bombImg,DEF_TOMB].concat(Object.values(PROJ_IMG),Object.values(itemImg),Object.values(MOUNTS).flatMap(M=>[M.sheet.m,M.sheet.f])))hardenImg(im);
+// V112: MEDIDOR DE LENTIDÃO (só mede, não muda o jogo). Abra o jogo com ?diag para ver no painel; ou digite fbLag() no console (F12).
+const LAG={t:{},slow:0,worst:'',log:[]};
+function lagWrap(name,fn){return function(){const t0=performance.now();try{return fn.apply(this,arguments)}finally{const d=performance.now()-t0,r=LAG.t[name]||(LAG.t[name]={n:0,sum:0,max:0});r.n++;r.sum+=d;if(d>r.max)r.max=d;
+  if(d>40){LAG.slow++;LAG.worst=name+' '+d.toFixed(0)+'ms';if(LAG.log.length<40)LAG.log.push(new Date().toISOString().slice(11,19)+' '+name+' '+d.toFixed(0)+'ms (turno '+turnNo+')');console.log('[lag]',name,d.toFixed(0)+'ms')}}}}
+try{draw0=lagWrap('quadro',draw0);animateShot0=lagWrap('voo do tiro',animateShot0);islandCheck=lagWrap('islandCheck',islandCheck);buildTerrainLayer=lagWrap('terreno(rebuild)',buildTerrainLayer);netApply=lagWrap('netApply',netApply);finishShot=lagWrap('finishShot',finishShot)}catch(e){logErr('lag',e)}
+function lagText(){return Object.keys(LAG.t).map(k=>{const r=LAG.t[k];return k+': média '+(r.sum/r.n).toFixed(1)+' · máx '+r.max.toFixed(0)+' ms · '+r.n+'x'}).join(' | ')+' | lentos(>40ms): '+LAG.slow}
+window.fbLag=()=>{const o=lagText()+'\n'+LAG.log.join('\n');console.log(o);return o};
 if(/[?&]diag(=|&|$)/.test(location.search)){setTimeout(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:3000;max-width:92vw;max-height:40vh;overflow:auto;padding:8px 10px;border-radius:10px;background:rgba(4,10,20,.92);border:1px solid #67e8f9;color:#cfe;font:12px/1.4 Arial';
-  const upd=()=>{d.textContent='V46 diag · arquivos ausentes: '+([...DIAG.missing].join(', ')||'nenhum')+' · erros: '+(DIAG.errs.join(' | ')||'nenhum')+' · PERF '+PERF.k+' ('+PERF.ema.toFixed(0)+' ms)'};upd();setInterval(upd,1000);document.body.appendChild(d)},3000)}
+  const upd=()=>{d.textContent='V46 diag · arquivos ausentes: '+([...DIAG.missing].join(', ')||'nenhum')+' · erros: '+(DIAG.errs.join(' | ')||'nenhum')+' · PERF '+PERF.k+' ('+PERF.ema.toFixed(0)+' ms)'+' · '+lagText()};upd();setInterval(upd,1000);document.body.appendChild(d)},3000)}
 
 
 

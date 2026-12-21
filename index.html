@@ -3556,7 +3556,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V113'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V114'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -4639,8 +4639,14 @@ function lagText(){const n=LAG.fn,sec=(LAG.fl-LAG.f0)/1000,o=LAG.lo,S=LAG.sy,L=[
   L.push(Object.keys(LAG.t).map(k=>{const r=LAG.t[k];return k+': média '+(r.sum/r.n).toFixed(1)+' · máx '+r.max.toFixed(0)+' ms · '+r.n+'x'}).join(' | ')+' | lentos(>40ms): '+LAG.slow);
   return L.join('\n')}
 window.fbLag=()=>{const o=lagText()+'\n'+LAG.log.join('\n');console.log(o);return o};window.fbLagReset=lagReset;
-if(/[?&]diag(=|&|$)/.test(location.search)){setTimeout(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:3000;max-width:92vw;max-height:40vh;overflow:auto;padding:8px 10px;border-radius:10px;background:rgba(4,10,20,.92);border:1px solid #67e8f9;color:#cfe;font:12px/1.4 Arial;white-space:pre-line';
-  const upd=()=>{d.textContent='V46 diag · arquivos ausentes: '+([...DIAG.missing].join(', ')||'nenhum')+' · erros: '+(DIAG.errs.join(' | ')||'nenhum')+' · PERF '+PERF.k+' ('+PERF.ema.toFixed(0)+' ms)'+' · '+lagText()};upd();setInterval(upd,1000);document.body.appendChild(d)},3000)}
+if(/[?&]diag(=|&|$)/.test(location.search)){setTimeout(()=>{   // V114: painel NÃO cobre mais os controles: começa FECHADO; botão "D" na borda esquerda abre/fecha; texto aberto ignora toques (pointer-events:none)
+  let gpu='?';try{const c=document.createElement('canvas'),gl=c.getContext('webgl')||c.getContext('experimental-webgl'),e=gl&&gl.getExtension('WEBGL_debug_renderer_info');gpu=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):(gl?'webgl sem nome':'SEM WEBGL (sem aceleração?)')}catch(_){gpu='erro ao consultar'}
+  const btn=document.createElement('button');btn.type='button';btn.textContent='D';btn.setAttribute('aria-label','Diagnóstico');
+  btn.style.cssText='position:fixed;left:0;top:45%;z-index:3001;width:26px;height:34px;padding:0;border:1px solid #67e8f9;border-left:0;border-radius:0 8px 8px 0;background:rgba(4,10,20,.55);color:#67e8f9;font:700 13px Arial;opacity:.6;touch-action:manipulation';
+  const d=document.createElement('div');d.style.cssText='position:fixed;left:30px;top:6px;z-index:3000;max-width:66vw;max-height:60vh;overflow:hidden;padding:5px 8px;border-radius:8px;background:rgba(4,10,20,.82);border:1px solid #67e8f9;color:#cfe;font:10px/1.35 Arial;white-space:pre-line;pointer-events:none;display:none';
+  let open=false;const upd=()=>{if(!open)return;d.textContent='V114 · GPU: '+gpu+'\nAusentes: '+([...DIAG.missing].join(', ')||'nenhum')+' · erros: '+(DIAG.errs.join(' | ')||'nenhum')+' · PERF '+PERF.k+' ('+PERF.ema.toFixed(0)+' ms)\n'+lagText()};
+  btn.addEventListener('click',()=>{open=!open;d.style.display=open?'block':'none';btn.style.opacity=open?'1':'.6';upd()});
+  setInterval(upd,1000);document.body.appendChild(d);document.body.appendChild(btn)},3000)}
 
 
 

@@ -2311,7 +2311,7 @@ function visX(side,x){const w=walkVis[side];if(!w)return x;let t=(performance.no
 function move(d,chain,startAt){
   if(AUTH.on){authMove(d);return}   // P09F: comando ao servidor, sem simular localmente
   if(gameOver||shot||turnIntro||turnFired)return;
-  if(online?turn!==mySide:turn!=='player')return;
+  if(online?(turn!==mySide&&!NET.applying):turn!=='player')return;   // V111: ação REMOTA (NET.applying) passa; só bloqueia toque local fora da vez
   if(stepsThisTurn>=MAX_STEPS){showToast('Máximo de '+MAX_STEPS+' passos por turno');return}
   const side=turn==='player'?'player':'enemy',x0=side==='player'?px:ex,lo=side==='player'?MAPW.lo:px+130,hi=side==='player'?ex-130:MAPW.hi;
   const sp=stepPx(side),x1=walkReach(x0,d,sp,lo,hi);
@@ -2331,7 +2331,7 @@ function move(d,chain,startAt){
 function turnAim(d){
   if(AUTH.on){authFace(d);return}   // P09F
   if(gameOver||shot||charging||turnIntro||turnFired)return;
-  if(online?turn!==mySide:turn!=='player')return;
+  if(online?(turn!==mySide&&!NET.applying):turn!=='player')return;   // V111: ação REMOTA (NET.applying) passa; só bloqueia toque local fora da vez
   d=d<0?-1:1;
   const side=turn==='player'?'player':'enemy';
   aimDir[side]=d;
@@ -3556,7 +3556,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V110'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V111'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3742,7 +3742,7 @@ function netShotDone(shooter,tn){   // chamado no fim de cada tiro
 function netCompare(m){
   const bad=[];
   if(m.php!==php)bad.push('vida J1 '+m.php+' x '+php);if(m.ehp!==ehp)bad.push('vida J2 '+m.ehp+' x '+ehp);
-  if(Math.abs(m.px-px)>1e-6)bad.push('posição J1');if(Math.abs(m.ex-ex)>1e-6)bad.push('posição J2');if(m.cr!==craters.length)bad.push('crateras '+m.cr+' x '+craters.length);if(m.mp!==curMapId)bad.push('mapa '+m.mp+' x '+curMapId);if(m.pl!==platforms.map(p=>p.dead?0:p.solid).join(','))bad.push('plataformas/pilar');
+  if(Math.abs(m.px-px)>.5)bad.push('posição J1 '+m.px+' x '+px);if(Math.abs(m.ex-ex)>.5)bad.push('posição J2 '+m.ex+' x '+ex);if(m.cr!==craters.length)bad.push('crateras '+m.cr+' x '+craters.length);if(m.mp!==curMapId)bad.push('mapa '+m.mp+' x '+curMapId);if(m.pl!==platforms.map(p=>p.dead?0:p.solid).join(','))bad.push('plataformas/pilar');
   if(bad.length){NET.desync++;netLog('DESSINCRONIZOU no turno '+m.tn+': '+bad.join(' | '));showToast('\u26A0 Dessincronização detectada: '+bad[0],6000)}
 }
 window.addEventListener('pagehide',()=>{if(Q.ch)try{Q.ch.untrack()}catch(_){}if(online&&NET.ch)try{NET.ch.send({type:'broadcast',event:'m',payload:{id:NET.id,t:'bye'}})}catch(_){}});

@@ -1017,8 +1017,10 @@ let debrisFx=[],dustFx=[],debrisLast=0;   // V29: fragmentos e poeira da destrui
     max_steps: 10
   };
   const ITEMS = {
-    bomb: { damage: 50, occurrences: 2, atk: false, def: false, height_bonus: false, perfect_bonus: false, distance_falloff: true },
-    heal: { heal: 120 }
+    bomb: { damage: 75, occurrences: 2, atk: false, def: false, height_bonus: false, perfect_bonus: false, distance_falloff: true },
+    heal: { heal: 120 },
+    // Eco (tiro extra): repete o ATAQUE PADRÃO do herói pelo mesmo trajeto; causa 75% do dano; NÃO gera energia; vale ATQ/DEF, altura, tiro perfeito e os chips
+    extra: { damage_mult: 0.75, energy_gain: false, atk: true, def: true, height_bonus: true, perfect_bonus: true }
   };
   // Montarias (HP 800 + 200 pontos). MOV não recebe bônus de maestria.
   const MOUNTS = {
@@ -1129,7 +1131,7 @@ let debrisFx=[],dustFx=[],debrisLast=0;   // V29: fragmentos e poeira da destrui
 
 // ===== V115 (ETAPA 2): HP REAL 800 + DANO DO ATAQUE PADRÃO PELAS REGRAS APROVADAS =====
 // php/ehp continuam sendo a PORCENTAGEM (0-100, inteira) para barras, IA e telas; o HP real fica em hpR/hpMax (800 por montaria).
-// Fontes de dano que ainda NÃO foram portadas (especiais, névoa, tempestade, bomba, cura) mantêm o efeito de antes em % do HP: pontos antigos x HP_K (=800/100).
+// HP_K (=800/100) só converte o que ainda usa pontos antigos (heróis sem regra própria). Bomba e cura já usam HP real (V119).
 const HP_K=8;
 let hpR={player:800,enemy:800},hpMax={player:800,enemy:800};
 function hpHeroOf(side){return side==='player'?hero:enemyHero}
@@ -1160,13 +1162,21 @@ function distToCol(defSide,bx,rMax){
 }
 // ataque PADRÃO e especiais de IMPACTO (Ignarok e Lithorn): acerto direto/indireto + altura + ATQ/DEF (regras aprovadas). Devolve dano em HP REAL.
 // null = sem regra aqui (Venex e Zephy têm cálculo próprio: névoa e raios) ou herói desconhecido.
-function attackResult(wasPlayer,shHero,kind,ix,iy,direct,reachH){
+function attackResult(wasPlayer,shHero,kind,ix,iy,direct,reachH,kMult){
   if(kind==='special'&&(shHero==='Venex'||shHero==='Zephy'))return null;
   const sk=FBRegras.SKILLS[kind]&&FBRegras.SKILLS[kind][shHero];if(!sk)return null;
   const atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',dist=direct?0:distToChar(defSide,ix,iy,sk.damage_radius_px),hit=direct||dist<=sk.damage_radius_px,blocked=itemFx[defSide].shield>0;
   if(!hit)return{hit:false,dmg:0,blocked,hm:1,dist};
-  const aS=hpStatsOf(atkSide),dS=hpStatsOf(defSide),raw=FBRegras.damage(aS.atk,dS.def,direct,direct?0:dist,reachH,sk),chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1;
+  const aS=hpStatsOf(atkSide),dS=hpStatsOf(defSide),raw=FBRegras.damage(aS.atk,dS.def,direct,direct?0:dist,reachH,(kMult&&kMult!==1)?Object.assign({},sk,{mult:sk.mult*kMult}):sk),chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1;
   return{hit:true,dmg:blocked?0:Math.max(1,Math.round(raw*chipA*chipD)),blocked,hm:sk.height_bonus?FBRegras.height(reachH,true):1,dist};
+}
+// Bomba (item): dano fixo por proximidade; o raio é o do ataque padrão de quem atira. Sem ATQ/DEF/altura/tiro perfeito. Escudo bloqueia; Chip de Defesa continua valendo.
+function bombResult(wasP,ix,iy,direct){
+  const sh=wasP?hero:enemyHero,sk=FBRegras.SKILLS.normal[sh],rad=sk?sk.damage_radius_px:24.84,defSide=wasP?'enemy':'player',blocked=itemFx[defSide].shield>0;
+  const dist=direct?0:distToChar(defSide,ix,iy,rad),hit=direct||dist<=rad;
+  if(!hit)return{hit:false,dmg:0,blocked,dist};
+  const raw=FBRegras.bomb(direct,dist,rad),chipD=itemFx[defSide].def>0?ITEM_CFG.def:1;
+  return{hit:true,dmg:blocked?0:Math.max(1,Math.round(raw*chipD)),blocked,dist};
 }
 // ===== V116 (ETAPA 3): ENERGIA 0-100 e VENENO =====
 // Energia por lado: +25 a cada disparo PADRÃO e +10 (uma vez) se ele causar dano; o especial gasta 100 e não gera energia. Os 3 cristais da tela = 34 / 68 / 100.
@@ -2879,7 +2889,7 @@ function projectileSpec(p){
 function launch(player,p){if(gameOver||turnFired)return;const enemyTurn=online&&turn==='enemy';if(enemyTurn)player=false;
     // V12: jogador humano atira na direção escolhida (aimDir); a IA continua atirando para a esquerda. Online: o oponente humano é o lado 'enemy'.
 const human=player||enemyTurn,humanSide=enemyTurn?'enemy':'player';
-  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:-1,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=human?tiltOf(sd0):0,aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,!human),str=human?speedForRange(p*PWR_MAX_DIST/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y):aiStrength,currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*PWR_MAX_DIST/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;{const bs=sd0;shot.bombs=(itemFx[bs]&&itemFx[bs].bomb>0)?BOMB_COUNT:0;if(shot.bombs){itemFx[bs].bomb=0;shot.bombPath={x:shot.x,y:shot.y,vx:shot.vx,vy:shot.vy};renderItemUI()}}if(usingSpecial){try{enSpend(player?'player':'enemy')}catch(e){logErr('energia',e)}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
+  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:-1,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=human?tiltOf(sd0):0,aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,!human),str=human?speedForRange(p*PWR_MAX_DIST/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y):aiStrength,currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*PWR_MAX_DIST/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;takeItemShots(sd0,shot);if(usingSpecial){try{enSpend(player?'player':'enemy')}catch(e){logErr('energia',e)}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
 // ===================================================================================================================
 // V67: fogo realista do ícone do especial (partículas com brilho aditivo; nada de arquivo de imagem)
 const SPFIRE=(function(){
@@ -3055,7 +3065,7 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
    lastImpact[sd]={x:cxp,y:(impactType==='outside'||!impact)?ground(cxp):impact.y,lab,kind,angle:info.angle,power:info.power,dist:info.dist};aimLock=true}
   if((wasPlayer?ehp:php)<=0)triggerDefeatFx();
   if(shotAttack==='normal'){try{enGain(wasPlayer?'player':'enemy',!!(nrm&&nrm.hit&&!nrm.blocked&&nrm.dmg>0))}catch(e){logErr('energia',e)}}   // V116: +25 por disparo padrão, +10 se causou dano
-  const bombPlan=(shot.bombs&&shot.bombPath)?{n:shot.bombs,path:shot.bombPath,player:wasPlayer,dir:shot.dir||(wasPlayer?1:-1)}:null;   // V36: item BOMBA armado
+  const itemPlansNow=itemPlans(shot,wasPlayer,shotHero);   // V36/V120: Bomba e/ou Eco armados saem depois do impacto, pela mesma trajetória
   const zPlan=(zSpecial&&impactType!=='outside')?{x:directHit?tx:impactX,player:wasPlayer,tn:shotTn,hero:shotHero}:((shotHero==='Zephy'&&shotAttack!=='special'&&impactType!=='outside')?{x:impactX,player:wasPlayer,tn:shotTn,hero:shotHero,single:true}:null);   // V106: ataque padrao = 1 raio do ceu no ponto de queda (so visual)   // V99: a tempestade cai sobre o alvo (se acertou) ou onde o projetil caiu
   shot=null;
   const _after=()=>{
@@ -3066,7 +3076,7 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
     else{turn='player';attackMode='normal';stepsThisTurn=0;wind=+((gameRng()*6)-3).toFixed(1);update();status.textContent='Seu turno';showTurnIntro('player')}
   },1200);
   };
-  const _go=()=>{if(bombPlan&&ehp>0&&php>0&&!fellSide)runBombs(bombPlan,shotTn,_after);else if(bombs.length){bombRun={tn:shotTn,left:0,done:_after};if(!bombLoop){bombLoop=1;requestAnimationFrame(bombTick)}}else _after()};
+  const _go=()=>runItemPlans(itemPlansNow,shotTn,_after);
   if(zPlan&&ehp>0&&php>0&&!fellSide)runStorm(zPlan,_go);else _go();   // V99: o turno so passa depois da tempestade   // V37: com a bomba armada, 2 bombas saem 0,75 s depois do ataque; o turno só passa quando elas acabam
 }
 // V36: ATIRAR é um toque simples (não carrega mais). A potência é ajustada puxando a alça de baixo (veja a MIRA INTERATIVA)
@@ -3187,27 +3197,29 @@ function sndApply(){   // aplica a configuração (efeitos ligados/volume) e atu
 if(sndBtn)sndBtn.addEventListener('click',e=>{e.preventDefault();openSndPanel()});
 sndRefreshBtn();sndLoadAll();
 // ===== V24: ITENS (2 slots por jogador, sorteados sem repetir a cada partida) =====
-// ITEM_CFG.atk = multiplicador do dano causado (Chip de Ataque) | ITEM_CFG.def = multiplicador do dano recebido (Chip de Defesa) | ITEM_CFG.heal = vida curada pelo Kit
+// ITEM_CFG.atk = multiplicador do dano causado (Chip de Ataque) | ITEM_CFG.def = multiplicador do dano recebido (Chip de Defesa) | (a cura do Kit e o dano da Bomba vêm de FBRegras.ITEMS)
 // "rounds" = duração: conta rodadas (seu turno + o turno do oponente). Chips: 2 rodadas (2 tiros seus / 2 tiros do oponente). Escudo: 1 rodada (1 tiro do oponente).
 const ITEM_DEFS={
  atk:{name:'Chip de Ataque',sub:'+20% de dano · 2 turnos',desc:'+20% de dano nos seus ataques por 2 turnos',img:'imagens/item_chip_ataque.png',rounds:2,col:'255,150,40'},
  def:{name:'Chip de Defesa',sub:'+20% de defesa · 2 turnos',desc:'+20% de defesa (recebe 20% menos dano) por 2 turnos',img:'imagens/item_chip_defesa.png',rounds:2,col:'90,170,255'},
- kit:{name:'Kit de Socorro',sub:'Cura 20% da vida',desc:'Kit de Primeiros Socorros: cura 20% da vida na hora',img:'imagens/item_kit_socorro.png',rounds:0,col:'90,240,140'},
+ kit:{name:'Kit de Socorro',sub:'Cura 120 de vida',desc:'Kit de Primeiros Socorros: cura 120 de vida na hora',img:'imagens/item_kit_socorro.png',rounds:0,col:'90,240,140'},
  shield:{name:'Escudo',sub:'Imune · 1 turno',desc:'Escudo: não recebe dano por 1 turno',img:'imagens/item_escudo.png',rounds:1,col:'110,235,255'},
- bomb:{name:'Bomba',sub:'2 bombas após o ataque',desc:'Bomba: depois do seu ataque saem 2 bombas (8% da vida cada, destroem o chão)',img:'imagens/item_bomba.png',rounds:1,col:'255,130,50'}};
-const ITEM_KEYS=['atk','def','kit','shield','bomb'];
-const ITEM_CFG={atk:1.2,def:.8,heal:20,slots:2};   // V36: o Kit de Socorro cura 20 (antes 30)
+ bomb:{name:'Bomba',sub:'2 bombas após o ataque',desc:'Bomba: depois do seu ataque saem 2 bombas (75 de dano cada, destroem o chão)',img:'imagens/item_bomba.png',rounds:1,col:'255,130,50'},
+ extra:{name:'Eco',sub:'Repete o tiro · 75%',desc:'Eco: repete seu ataque padrão pelo mesmo trajeto (75% do dano)',img:'imagens/item_tiro_extra.png',rounds:1,col:'190,100,255'}};
+const ITEM_KEYS=['atk','def','kit','shield','bomb','extra'];
+const ITEM_CFG={atk:1.2,def:.8,slots:2};   // V36: o Kit de Socorro cura 20 (antes 30)
 const itemImg={};for(const k of ITEM_KEYS){const im=new Image();im.src=ITEM_DEFS[k].img;itemImg[k]=im}
-let items={player:[],enemy:[]},itemFx={player:{atk:0,def:0,shield:0,bomb:0},enemy:{atk:0,def:0,shield:0,bomb:0}},itemArm=null,itemVfx=[],shieldHits=[],visPos={player:135,enemy:745},lastItemUI=0;
+let items={player:[],enemy:[]},itemFx={player:{atk:0,def:0,shield:0,bomb:0,extra:0},enemy:{atk:0,def:0,shield:0,bomb:0,extra:0}},itemArm=null,itemVfx=[],shieldHits=[],visPos={player:135,enemy:745},lastItemUI=0;
 let keepItemsOnce=false;   // V25: a pré-batalha já sorteou os itens; o reset() da partida não pode sortear de novo
-function resetItemFx(){itemFx={player:{atk:0,def:0,shield:0,bomb:0},enemy:{atk:0,def:0,shield:0,bomb:0}};itemArm=null;itemVfx=[];shieldHits=[]}
+let itemTurn={player:-1,enemy:-1};   // V119: turno (turnNo) em que cada lado usou um item: só 1 por turno
+function resetItemFx(){itemTurn={player:-1,enemy:-1};itemFx={player:{atk:0,def:0,shield:0,bomb:0,extra:0},enemy:{atk:0,def:0,shield:0,bomb:0,extra:0}};itemArm=null;itemVfx=[];shieldHits=[]}
 function drawItems(){   // V36: UM sorteio só (2 itens diferentes) que vale para os DOIS jogadores; cada um usa os seus (o "usado" é separado)
   const pool=ITEM_KEYS.slice(),pick=[];for(let i=0;i<ITEM_CFG.slots;i++)pick.push(pool.splice(Math.floor(gameRng()*pool.length),1)[0]);
   for(const side of ['player','enemy'])items[side]=pick.map(k=>({key:k,used:false}));
-  itemFx={player:{atk:0,def:0,shield:0,bomb:0},enemy:{atk:0,def:0,shield:0,bomb:0}};itemArm=null;itemVfx=[];shieldHits=[];
+  itemTurn={player:-1,enemy:-1};itemFx={player:{atk:0,def:0,shield:0,bomb:0,extra:0},enemy:{atk:0,def:0,shield:0,bomb:0,extra:0}};itemArm=null;itemVfx=[];shieldHits=[];
 }
 function itemSide(){return uiSide()}
-function canUseItems(side){return !(gameOver||shot||turnIntro||turnFired||charging)&&turn===side&&(online?side===mySide:side==='player')}
+function canUseItems(side){return !(gameOver||shot||turnIntro||turnFired||charging)&&turn===side&&(online?side===mySide:side==='player')&&itemTurn[side]!==turnNo}
 function itemRoundsLeft(side,key){return(key==='kit')?0:(itemFx[side][key]||0)}
 function renderItemUI(){
   const side=itemSide(),can=canUseItems(side);
@@ -3221,29 +3233,31 @@ function renderItemUI(){
     el.classList.toggle('armed',!!itemArm&&itemArm.side===side&&itemArm.slot===i&&performance.now()<itemArm.until);
     const b=el.querySelector('b'),sm=el.querySelector('small'),bd=el.querySelector('.itemBadge');
     if(b&&b.textContent!==d.name)b.textContent=d.name;
-    const st=left>0?(it.key==='bomb'?'armada · sai após o tiro':'ativo · resta '+left):(it.used?'usado':d.sub);if(sm&&sm.textContent!==st)sm.textContent=st;
-    if(bd){const v=(left>0&&it.key!=='bomb')?String(left):'';if(bd.textContent!==v)bd.textContent=v}
+    const st=left>0?((it.key==='bomb'||it.key==='extra')?(it.key==='bomb'?'armada':'armado')+' · sai após o tiro':'ativo · resta '+left):(it.used?'usado':d.sub);if(sm&&sm.textContent!==st)sm.textContent=st;
+    if(bd){const v=(left>0&&it.key!=='bomb'&&it.key!=='extra')?String(left):'';if(bd.textContent!==v)bd.textContent=v}
     el.title=d.name+' — '+d.desc;el.setAttribute('aria-label',d.name+'. '+d.desc);
   });
 }
 function onItemTap(slot){
   const side=itemSide(),it=items[side]&&items[side][slot];if(!it)return;const d=ITEM_DEFS[it.key],now=performance.now();
   if(it.used){showToast(d.name+' já foi usado',1600);return}
+  if(itemTurn[side]===turnNo&&turn===side){showToast('Só 1 item por turno',1800);return}
   if(!canUseItems(side)){showToast(d.desc+' · use no seu turno, antes de atirar',2600);return}
   if(itemArm&&itemArm.side===side&&itemArm.slot===slot&&now<itemArm.until){itemArm=null;if(useItem(side,slot)&&online)netAct({t:'item',i:slot});return}
   itemArm={side,slot,until:now+3500};showToast(d.desc+' · toque de novo para usar',3400);renderItemUI();
 }
 function useItem(side,slot,byAI){
-  const it=items[side][slot];if(!it||it.used)return false;const d=ITEM_DEFS[it.key],x=visPos[side],now=performance.now();
+  const it=items[side][slot];if(!it||it.used)return false;if(itemTurn[side]===turnNo)return false;   // V119: só 1 item por turno
+  const d=ITEM_DEFS[it.key],x=visPos[side],now=performance.now();
   const who=online?(side===mySide?'Você':'O oponente'):(side==='player'?'Você':'A IA');
   if(it.key==='kit'){
-    const hp0=hpR[side],gain=Math.min(ITEM_CFG.heal*HP_K,hpMax[side]-hp0);
+    const hp0=hpR[side],gain=FBRegras.heal(hp0,hpMax[side])-hp0;
     if(gain<=0){if(!byAI)showToast('A vida já está cheia',1800);return false}
-    it.used=true;hpHeal(side,gain);hpBarUntil[side]=now+3000;
+    it.used=true;itemTurn[side]=turnNo;hpHeal(side,gain);hpBarUntil[side]=now+3000;
     damageFx.push({x,y:ground(x)-(132*CHAR_SCALE+26),dmg:0,label:'+'+gain,kind:'heal',heavy:false,mult:1,start:now});
-  }else{it.used=true;itemFx[side][it.key]=d.rounds}
+  }else{it.used=true;itemTurn[side]=turnNo;itemFx[side][it.key]=d.rounds}
   itemVfx.push({side,key:it.key,start:now,seed:Math.random()*100});
-  itemArm=null;showToast(who+' usou '+d.name+' · '+d.desc.replace(/^Kit de Primeiros Socorros: |^Escudo: /,''),2600);
+  itemArm=null;showToast(who+' usou '+d.name+' · '+d.desc.replace(/^Kit de Primeiros Socorros: |^Escudo: |^Eco: /,''),2600);
   update();return true;
 }
 function tickItemFx(owner){const f=itemFx[owner];for(const k of ['atk','def','shield'])if(f[k]>0)f[k]--;renderItemUI()}
@@ -3255,6 +3269,7 @@ function aiUseItems(){   // IA: no máximo 1 item por turno
   if((i=find('def'))>=0&&((ehp<=85&&Math.random()<.5)||pSpec))return void useItem('enemy',i,true);
   if((i=find('atk'))>=0&&Math.random()<.55)return void useItem('enemy',i,true);
   if((i=find('bomb'))>=0&&Math.random()<.6)return void useItem('enemy',i,true);   // V36
+  if((i=find('extra'))>=0&&Math.random()<.6)return void useItem('enemy',i,true);   // V120: Eco
 }
 function addBlockFx(side,x){   // golpe barrado pelo escudo
   const now=performance.now();shieldHits.push({side,start:now});
@@ -3269,7 +3284,7 @@ function drawItemFx(){
   const eo=u=>1-Math.pow(1-Math.min(1,Math.max(0,u)),3);
   const arrow=(x,y,s)=>{g.beginPath();g.moveTo(x,y-s);g.lineTo(x+s*.8,y+s*.15);g.lineTo(x+s*.3,y+s*.15);g.lineTo(x+s*.3,y+s);g.lineTo(x-s*.3,y+s);g.lineTo(x-s*.3,y+s*.15);g.lineTo(x-s*.8,y+s*.15);g.closePath();g.fill()};
   for(const side of ['player','enemy']){
-    const fx=itemFx[side];if(!(fx.atk>0||fx.def>0||fx.shield>0||fx.bomb>0))continue;
+    const fx=itemFx[side];if(!(fx.atk>0||fx.def>0||fx.shield>0||fx.bomb>0||fx.extra>0))continue;
     if(fellSide===side)continue;
     const b=charBox(side),c0x=b.x,c0y=b.yb-b.h*.5;
     g.save();g.globalCompositeOperation='lighter';
@@ -3289,7 +3304,7 @@ function drawItemFx(){
       if(hit){g.strokeStyle='rgba(220,255,255,'+(1-hu)+')';g.lineWidth=3;g.beginPath();g.ellipse(c0x,c0y,rx*(1+.45*hu),ry*(1+.45*hu),0,0,TAU);g.stroke()}
       g.restore()}
     // medalhões dos efeitos ativos (com os turnos que faltam)
-    const act=[];for(const k of ['atk','def','shield','bomb'])if(fx[k]>0)act.push([k,fx[k]]);
+    const act=[];for(const k of ['atk','def','shield','bomb','extra'])if(fx[k]>0)act.push([k,fx[k]]);
     const bw=22*K,gap=4*K,tot=act.length*bw+(act.length-1)*gap;let bx=c0x-tot/2;const by=b.yb-b.h-bw-6*K;
     for(const [k,r] of act){
       g.save();g.fillStyle='rgba(5,14,28,.86)';g.strokeStyle='rgba('+ITEM_DEFS[k].col+',.98)';g.lineWidth=1.6;g.beginPath();g.arc(bx+bw/2,by+bw/2,bw/2,0,TAU);g.fill();g.stroke();
@@ -3312,7 +3327,7 @@ document.querySelectorAll('.itemSlot').forEach(el=>el.addEventListener('click',e
 // ===================================================================================================================
 // V36: ITEM BOMBA. Ao usar o item, a bomba fica ARMADA; quando o dono atira, o ataque sai normalmente e, BOMB_DELAY_MS depois que ele termina,
 // saem BOMB_COUNT bombas, uma atrás da outra (BOMB_GAP_MS entre elas), pela MESMA trajetória do ataque (mesmo ângulo, potência e vento).
-// Cada bomba causa BOMB_DAMAGE de dano (o ATAQUE do personagem NÃO entra; a ALTURA do tiro e a DEFESA do alvo entram) e abre cratera quando cai direto no chão.
+// V119: cada bomba causa 75 de dano por PROXIMIDADE (direto 100%, até 25% do raio 80%, até 60% 50%, resto 25%; raio = o do ataque padrão de quem atira). ATQ, DEF, altura e tiro perfeito NÃO entram. Abre cratera quando cai direto no chão.
 // ===================================================================================================================
 // ===================================================================================================================
 // V99: ZEPHYRON — ESPECIAL TEMPESTADE DE RAIOS
@@ -3443,20 +3458,40 @@ function drawStorms(){
   }
 }
 const SPECIAL_DMG=20;   // V40: dano base do ESPECIAL das montarias
-const BOMB_COUNT=2,BOMB_DELAY_MS=750,BOMB_GAP_MS=450,BOMB_DAMAGE=8,BOMB_VIS=30,BOMB_AREA=50*CHAR_SCALE;   // BOMB_VIS = tamanho do desenho | BOMB_AREA = raio de dano da explosão
+const BOMB_COUNT=2,BOMB_DELAY_MS=100,EXTRA_DELAY_MS=100,BOMB_GAP_MS=450,BOMB_VIS=30;   // V120: 1ª bomba e o Eco saem 0,10 s depois do impacto; BOMB_GAP_MS = intervalo entre as 2 bombas   // BOMB_VIS = tamanho do desenho (V119: dano e raio vêm de FBRegras / bombResult)
 const bombImg=new Image();bombImg.src='imagens/item_bomba.png';
 function sndAny(a,b,o){return sndPlay(a,o)||sndPlay(b,o)}
+// V120: o disparo leva consigo os itens "pós-tiro" armados: Bomba (2 projéteis) e/ou Eco (1 ataque padrão extra), ambos pela MESMA trajetória do disparo
+function takeItemShots(bs,sh){
+  sh.bombs=(itemFx[bs]&&itemFx[bs].bomb>0)?BOMB_COUNT:0;sh.extra=(itemFx[bs]&&itemFx[bs].extra>0)?1:0;
+  if(sh.bombs||sh.extra){if(sh.bombs)itemFx[bs].bomb=0;if(sh.extra)itemFx[bs].extra=0;sh.bombPath={x:sh.x,y:sh.y,vx:sh.vx,vy:sh.vy};renderItemUI()}
+}
+function itemPlans(sh,wasPlayer,shHero){
+  const dir=sh.dir||(wasPlayer?1:-1),L=[];
+  if(sh.bombs&&sh.bombPath)L.push({kind:'bomb',n:sh.bombs,path:sh.bombPath,player:wasPlayer,dir});
+  if(sh.extra&&sh.bombPath)L.push({kind:'extra',n:1,path:sh.bombPath,player:wasPlayer,dir,hero:shHero});
+  return L;
+}
+function runItemPlans(plans,tn,after){   // roda um item de cada vez; se alguém caiu ou morreu, pula os que faltam
+  const nx=(i)=>{const pl=plans[i];
+    if(pl&&ehp>0&&php>0&&!fellSide)runBombs(pl,tn,()=>nx(i+1));
+    else if(bombs.length){bombRun={tn,left:0,done:after};if(!bombLoop){bombLoop=1;requestAnimationFrame(bombTick)}}
+    else after()};
+  nx(0);
+}
 function runBombs(plan,tn,done){
-  const run={tn,left:plan.n,done};bombRun=run;
-  status.textContent='Bombas a caminho...';showToast('BOMBAS A CAMINHO!',1300);
+  const isEx=plan.kind==='extra',run={tn,left:plan.n,done};bombRun=run;
+  if(isEx){status.textContent='Eco a caminho...';showToast('ECO!',1100)}else{status.textContent='Bombas a caminho...';showToast('BOMBAS A CAMINHO!',1300)}
   for(let k=0;k<plan.n;k++)setTimeout(()=>{
     if(bombRun!==run)return;
     if(gameOver||fellSide||ehp<=0||php<=0){run.left=0;bombCheckEnd();return}
     run.left--;
     const p=plan.path,b={x:p.x,y:p.y,vx:p.vx,vy:p.vy,player:plan.player,dir:plan.dir,y0:p.y,minY:p.y,rot:0,trail:[]};
-    bombs.push(b);killPrepBomb(b);sndAny('bomba_lanca','k_tiro',{pan:sfxPan(p.x),rate:rr(.03)});
+    if(isEx){b.kind='extra';b.hero=plan.hero;b.attack='normal';b.sx=p.x}   // Eco: projétil do ATAQUE PADRÃO do herói
+    bombs.push(b);killPrepBomb(b);
+    if(isEx){try{sfxLaunch(b)}catch(e){logErr('eco-som',e)}}else sndAny('bomba_lanca','k_tiro',{pan:sfxPan(p.x),rate:rr(.03)});
     if(!bombLoop){bombLoop=1;requestAnimationFrame(bombTick)}
-  },BOMB_DELAY_MS+k*BOMB_GAP_MS);
+  },(isEx?EXTRA_DELAY_MS:BOMB_DELAY_MS)+k*BOMB_GAP_MS);
 }
 function bombCheckEnd(){
   const run=bombRun;if(!run||run.left>0||bombs.length)return;
@@ -3482,8 +3517,9 @@ function bombTick(){
   requestAnimationFrame(bombTick);
 }
 function bombImpact(b,impact,type){
+  if(b.kind==='extra'){extraImpact(b,impact,type);return}
   const now=performance.now(),wasP=b.player,tx=wasP?ex:px,ty=ground(tx)-48*CHAR_SCALE,ix=impact.x,iy=impact.y;
-  const underB=(type==='terrain'&&!!impact.under),directHit=type==='character',floorAt=(ix>=0&&ix<=900)?ground(ix):9999,hit=directHit||Math.hypot(ix-tx,iy-ty)<BOMB_AREA;
+  const underB=(type==='terrain'&&!!impact.under),directHit=type==='character',floorAt=(ix>=0&&ix<=900)?ground(ix):9999,br=bombResult(wasP,ix,iy,directHit),hit=br.hit;
   sndAny('bomba_impacto','k_imp',{pan:sfxPan(ix),rate:rr(.03)});
   hitFx.push({x:ix,y:(underB?iy:Math.min(iy,floorAt))-4,start:now,heavy:false,k:1.25});addHitBurst(ix,(underB?iy:Math.min(iy,floorAt))-4,'Ignarok');
   shakeDur=210;shakeAmp=5;shakeUntil=now+shakeDur;
@@ -3492,21 +3528,44 @@ function bombImpact(b,impact,type){
   else if(directHit&&floorAt-iy<=50*CHAR_SCALE)addCrater(ix,floorAt,1,0);      // acertou o alvo rente ao chão: cratera, como o ataque comum
   {try{islandCheck()}catch(e){logErr('ilha',e)}const pf=slippingOffLedge(px,facing||1),ef=slippingOffLedge(ex,enemyFacing||-1);if(pf||ef)startFall(pf&&ef?(wasP?'player':'enemy'):(pf?'player':'enemy'))}
   if(hit){
-    const targetHero=wasP?enemyHero:hero,ds=CHARACTER_STATS[targetHero]||{attack:5,defense:5},defSide=wasP?'enemy':'player';
-    const defMult=1-(ds.defense-5)*.05,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0,hMult=heightMult(Math.max(0,b.y0-b.minY));
-    // bomba: sem o multiplicador de ATAQUE (é item); a altura e a defesa do alvo entram
-    const dmg=blocked?0:Math.max(1,Math.round(BOMB_DAMAGE*defMult*hMult*chipD));
-    if(blocked)addBlockFx(defSide,tx);
+    const defSide=wasP?'enemy':'player',dmg=br.dmg;
+    if(br.blocked)addBlockFx(defSide,tx);
     else{
-      hpApply(defSide,dmg*HP_K);try{progDmg(wasP?'player':'enemy',dmg)}catch(_){}
-      hpBarUntil[defSide]=now+3000;addHitReact(defSide,b.dir,'Ignarok');addHitFx(tx,ground(tx),dmg*HP_K,false,1,hMult);
-      if((wasP?ehp:php)<=0)triggerDefeatFx();
+      hpApply(defSide,dmg);try{progDmg(wasP?'player':'enemy',Math.round(dmg/HP_K))}catch(_){}
+      hpBarUntil[defSide]=now+3000;addHitReact(defSide,b.dir,'Ignarok');addHitFx(tx,ground(tx),dmg,false,1,1);
+      if(hpR[defSide]<=0)triggerDefeatFx();
     }
   }
   update();
 }
+// Impacto do Eco: igual ao do ataque padrão (cratera, efeitos, acerto direto/indireto, altura, ATQ/DEF, chips, veneno da Venex), com 75% do dano. NÃO gera energia.
+function extraImpact(b,impact,type){
+  const now=performance.now(),wasP=b.player,hh=b.hero,defSide=wasP?'enemy':'player',tx=wasP?ex:px,ix=impact.x,iy=impact.y,directHit=type==='character';
+  const floorAt=(ix>=0&&ix<=900)?ground(ix):9999,underHit=(type==='terrain'&&!!impact.under),craterY=underHit?iy:floorAt,fxY=underHit?iy:Math.min(iy,floorAt),fxK=hh==='Ignarok'?KAELEN_FX:1;
+  const nr=attackResult(wasP,hh,'normal',ix,iy,directHit,Math.max(0,b.y0-b.minY),FBRegras.ITEMS.extra.damage_mult);
+  try{sfxImpact(b,impact,type);nfxOnImpact(b,impact,type)}catch(e){logErr('eco-fx',e)}
+  const craterR0=(hh==='Lithorn')?DOLMEN_NORMAL_CRATER:0,craterR=(craterR0>0?craterR0:36*CHAR_SCALE)*NORMAL_CRATER_K,craterReach=50*CHAR_SCALE;
+  if(type==='terrain'){hitFx.push({x:ix,y:fxY-4,start:now,heavy:false,k:fxK});addCrater(ix,craterY,1,craterR)}
+  else if(type==='platform'){hitFx.push({x:ix,y:iy,start:now,heavy:false,k:fxK});damagePlatform(impact.plat,ix,iy,false)}
+  else if(directHit&&floorAt-iy<=craterReach){addCrater(ix,floorAt,1,craterR)}
+  {try{islandCheck()}catch(e){logErr('ilha',e)}const pf=slippingOffLedge(px,facing||1),ef=slippingOffLedge(ex,enemyFacing||-1);if(pf||ef)startFall(pf&&ef?(wasP?'player':'enemy'):(pf?'player':'enemy'))}
+  if(nr&&nr.hit){
+    const dmg=nr.dmg,dirE=b.dir||(wasP?1:-1);
+    if(nr.blocked)addBlockFx(defSide,tx);
+    else{
+      addHitReact(defSide,dirE,hh);addHitBurst(directHit?ix:tx,directHit?iy:ground(tx)-48*CHAR_SCALE,hh);shakeDur=170;shakeAmp=4;shakeUntil=now+170;
+      hpApply(defSide,dmg);if(hh==='Venex'&&dmg>0)poisonApply(defSide);
+      try{progDmg(wasP?'player':'enemy',Math.round(dmg/HP_K))}catch(_){}
+      hpBarUntil[defSide]=now+3000;addHitFx(tx,ground(tx),dmg,false,fxK,nr.hm);
+      if(hpR[defSide]<=0)triggerDefeatFx();
+    }
+  }
+  if(hh==='Zephy'){try{runStorm({x:ix,player:wasP,tn:turnNo,hero:hh,single:true},()=>{})}catch(e){logErr('eco-raio',e)}}   // o ataque padrão da Zephy também tem o raio visual
+  update();
+}
 function drawBombs(){
   for(const b0 of bombs){
+    if(b0.kind==='extra'){try{nfxTrailEmit(b0);drawProjectile(b0)}catch(e){logErr('eco-desenho',e)}continue}   // V120: o Eco usa o desenho e o rastro do ataque padrão do herói
     const b=b0.rx!==undefined?Object.assign({},b0,{x:b0.rx,y:b0.ry}):b0;   // V56: posição suavizada durante a câmera lenta
     for(let i=0;i<b.trail.length;i++){const q=b.trail[i],u=(i+1)/b.trail.length;cx.beginPath();cx.arc(q.x,q.y,(1.2+2.6*u)*CHAR_SCALE*1.5,0,Math.PI*2);cx.fillStyle='rgba(255,'+Math.round(110+100*u)+',50,'+(.1+.4*u).toFixed(2)+')';cx.fill()}
     cx.save();cx.translate(b.x,b.y);cx.rotate(b.rot);
@@ -3768,7 +3827,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V118'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V120'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -4580,11 +4639,6 @@ function shotDamage(shotHero,shotAttack,wasPlayer,impactX,shx,hMult){   // mesma
 // V56: previsão do GOLPE FATAL para qualquer projétil: tiro principal e bombas do item.
 // Cada projétil que acerta é simulado (voo + dano, com a mesma conta do impacto real); somam-se os danos na ordem de chegada e
 // quem leva a vida a 0 recebe .kill (é ele que ganha câmera lenta + escurecimento).
-function projDmgPred(wasPlayer,hMult){   // mesma conta do bombImpact
-  const targetHero=wasPlayer?enemyHero:hero,ds=CHARACTER_STATS[targetHero]||{attack:5,defense:5},defSide=wasPlayer?'enemy':'player',
-    defMult=1-(ds.defense-5)*.05,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0;
-  return{dmg:blocked?0:Math.max(1,Math.round(BOMB_DAMAGE*defMult*hMult*chipD)),blocked};
-}
 function killEntry(o,isMain){
   if(isMain&&o.attack==='special'&&(o.hero==='Zephy'||o.hero==='Venex'))return null;   // V116: raios e névoa não têm dano de impacto: sem previsão de golpe final   // V99: o especial da Zephy nao tem dano de impacto (os raios caem depois): sem previsao de golpe final
   const sim=simShot(o);if(!sim||!sim.impact)return null;
@@ -4597,8 +4651,8 @@ function killEntry(o,isMain){
     if(nr){hit=nr.hit;r={dmg:nr.dmg,blocked:nr.blocked}}
     else{r=shotDamage(o.hero,o.attack,wasPlayer,impact.x,o.sx!==undefined?o.sx:(wasPlayer?px:ex),heightMult(reachH));r={dmg:r.dmg*HP_K,blocked:r.blocked}}
   }else{
-    hit=sim.type==='character'||Math.hypot(impact.x-tx,impact.y-ty)<BOMB_AREA;
-    r=projDmgPred(wasPlayer,heightMult(Math.max(0,(o.y0!==undefined?o.y0:o.y)-sim.minY)));r={dmg:r.dmg*HP_K,blocked:r.blocked};
+    if(o.kind==='extra'){const nr=attackResult(wasPlayer,o.hero,'normal',impact.x,impact.y,sim.type==='character',Math.max(0,(o.y0!==undefined?o.y0:o.y)-sim.minY),FBRegras.ITEMS.extra.damage_mult);hit=nr?nr.hit:false;r={dmg:nr?nr.dmg:0,blocked:nr?nr.blocked:false}}   // V120: Eco
+    else{const br=bombResult(wasPlayer,impact.x,impact.y,sim.type==='character');hit=br.hit;r={dmg:br.dmg,blocked:br.blocked}}   // V119
   }
   return{o,hit:!!hit&&!r.blocked,dmg:r.dmg,T:sim.n,tx,ty,side:wasPlayer?'enemy':'player'};
 }
@@ -5874,6 +5928,7 @@ const sp=(SPR_P[p.hero+'/'+p.pilot]||SPR[p.hero]);ctx.save();ctx.translate(p.x,p
   const me=pl(AUTH.state,AUTH.state.my_slot);
   if(it.key==='kit'){if(me.hp>=me.max_hp){showToast('A vida j\u00e1 est\u00e1 cheia',1800);return false}itemArm=null;act('heal',{});return false}
   if(it.key==='bomb'){AUTH.bomb=true;itemFx[side].bomb=1;itemArm=null;itemVfx.push({side,key:'bomb',start:performance.now(),seed:Math.random()*100});showToast('Bomba armada \u00b7 sai com o pr\u00f3ximo ataque',2200);renderItemUI();return false}
+  if(it.key==='extra'){showToast('Item indisponível no modo oficial',1800);return false}
   return false;
  };
  const _canAct=canAct;

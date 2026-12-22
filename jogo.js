@@ -3057,7 +3057,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V140'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V142'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -4520,8 +4520,8 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
   const cfgBox=document.querySelector('#lbCfg .lbCfgBox'),sb=document.getElementById('lbSndBtn');
   if(cfgBox&&sb){const r=document.createElement('div');r.className='lbRow';sb.parentNode.insertBefore(r,sb);r.appendChild(sb);const a=document.createElement('button');a.type='button';a.className='lbOk lbSnd';a.id='lbAccBtn';a.textContent='CONTA E LOGIN';r.appendChild(a);
     a.addEventListener('click',()=>{lbClose('lbCfg');accOpen()})}
-  if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');rkOpen('frames')});cfgBox.insertBefore(fb,cfgBox.querySelector('.lbVer'))}   // V139
-  document.getElementById('lbShopGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-fr]');if(b){shopAct(b.dataset.fr,b.dataset.act);return}const go=e.target.closest('button[data-go]');if(go){lbClose('lbShop');rkOpen('rewards');return}const g=e.target.closest('button[data-gp]');if(g){shopGoldPack(g.dataset.gp,g);return}const t=e.target.closest('button[data-tk]');if(t)shopTicket(t.dataset.tk,t)});
+  if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');lbFramesOpen()});cfgBox.insertBefore(fb,cfgBox.querySelector('.lbVer'))}   // V139
+  document.getElementById('lbShopGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-fr]');if(b){shopAct(b.dataset.fr,b.dataset.act);return}const g=e.target.closest('button[data-gp]');if(g){shopGoldPack(g.dataset.gp,g);return}const t=e.target.closest('button[data-tk]');if(t)shopTicket(t.dataset.tk,t)});
   document.getElementById('lbShopCats').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(b)shopCat(b.dataset.cat)});
   document.getElementById('lbShopGemGrid').addEventListener('click',e=>{if(e.target.closest('button[data-pack]'))document.getElementById('lbShopMsg').textContent='Compra de cristais com dinheiro real: em breve.'});
   document.getElementById('lbRnOk').addEventListener('click',()=>renameDo());document.getElementById('lbRnIn').addEventListener('keydown',e=>{if(e.key==='Enter')renameDo()});
@@ -4570,7 +4570,6 @@ function shopRender(){
   if(SHOP_CAT!=='misc'){grid.innerHTML='<div class="shSoon"><b>EM BREVE</b><span>'+(SHOP_CAT_SOON[SHOP_CAT]||'')+'</span></div>';return}
   // V139: as molduras NAO sao mais vendidas: viraram recompensa do Ranqueado (quem ja comprou continua com a sua, permanente)
   let h=shopTicketCard()+goldPacks().map(shopGoldCard).join('');
-  h+='<div class="shCard info"><div class="shPrev"><svg viewBox="0 0 40 40" width="44" height="44" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#ffd166" stroke-width="5"/><circle cx="20" cy="20" r="8" fill="#10253a"/></svg></div><b>Molduras</b><small>Prêmio do Ranqueado</small><button type="button" class="shBtn" data-go="rewards">PRÊMIOS</button></div>';
   grid.innerHTML=h;
 }
 // V137: compra do Ticket de Codinome (cristais) e troca de nome. Tudo calculado no servidor (fb_buy_rename_ticket / fb_rename).
@@ -5445,17 +5444,25 @@ async function rkLoad(){
   RK.loading=false}
 function rkFit(){const k=Math.max(.3,Math.min(window.innerWidth/844,window.innerHeight/390)).toFixed(4);for(const id of ['rhStage','rsStage']){const st=document.getElementById(id);if(st){st.style.setProperty('--rhk',k);st.style.setProperty('--chk',k)}}}
 let rkToastT=0;function rkToast(t){const e=document.getElementById('rsToast');if(!e)return;e.textContent=t;e.classList.add('show');clearTimeout(rkToastT);rkToastT=setTimeout(()=>e.classList.remove('show'),2600)}
-function rkHide(){for(const id of ['rankSel','rankHub']){const h=document.getElementById(id);if(h)h.classList.add('hidden')}document.body.classList.remove('rhOn')}
-// ---- tela de SELECAO (1 contra 1 / 2 contra 2) ----
-function rkSelShow(){document.getElementById('rankHub').classList.add('hidden');document.getElementById('rankSel').classList.remove('hidden');document.body.classList.add('rhOn');rkFit();rkSelRender()}
-function rkSelOpen(){RK.from=false;RK.back='sel';modeScreen.classList.add('hidden');rkSelShow();rkLoad().then(()=>rkSelRender())}
+function rkHide(){for(const id of ['rankSel','rankBoard']){const h=document.getElementById(id);if(h)h.classList.add('hidden')}document.body.classList.remove('rhOn');rkPrizeClose()}
+// ---- contador: quantos dias faltam para encerrar a temporada ----
+function rkLeftTxt(sec){sec=sec|0;if(sec<=0)return 'ENCERRANDO...';if(sec>=86400){const d=Math.ceil(sec/86400);return d===1?'FALTA 1 DIA':'FALTAM '+d+' DIAS'}const h=Math.floor(sec/3600);return h>=1?'FALTAM '+h+' H':'FALTAM '+Math.max(1,Math.floor(sec/60))+' MIN'}
+function rkDaysFill(id){
+  const el=document.getElementById(id);if(!el)return;const d=RK.data;
+  if(!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season)){el.classList.add('hidden');return}
+  const sec=d.season.seconds_left|0,dt=new Date(d.season.ends_at),ds=isNaN(dt.getTime())?'':dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+  el.classList.remove('hidden');el.querySelector('b').textContent=rkLeftTxt(sec);el.querySelector('small').textContent=ds?('ENCERRA EM '+ds):'FIM DA TEMPORADA';el.classList.toggle('low',sec<7*86400)}
+// ---- tela RANQUEADO (selecao 1 contra 1 / 2 contra 2) ----
+function rkSelShow(){document.getElementById('rankBoard').classList.add('hidden');document.getElementById('rankSel').classList.remove('hidden');document.body.classList.add('rhOn');rkFit();rkSelRender()}
+function rkSelOpen(){RK.from=false;modeScreen.classList.add('hidden');rkSelShow();rkLoad().then(()=>{rkSelRender();rkPrizeRender()})}
 function rkSelBack(){rkSelShow();rkLoad().then(()=>rkSelRender())}   // volta da busca (os pontos podem ter mudado)
 function rkSelClose(){RK.from=false;rkHide();modeScreen.classList.remove('hidden')}
 function rkSelRender(){
   const h=document.getElementById('rankSel');if(!h||h.classList.contains('hidden'))return;
   const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes),$h=id=>document.getElementById(id);
   const m1=ok?d.modes['1v1']:null,m2=ok?d.modes['2v2']:null;
-  $h('rsSeason').textContent=ok?(String(d.season.name||'').toUpperCase()+' · TERMINA EM '+rkDays(d.season.seconds_left).toUpperCase()):(RK.loading?'CARREGANDO...':'ESCOLHA O MODO');
+  $h('rsSeason').textContent=ok?String(d.season.name||'').toUpperCase():(RK.loading?'CARREGANDO...':'ESCOLHA O MODO');
+  rkDaysFill('rsDays');
   $h('rsW1').textContent='VITÓRIA +'+(m1?m1.pts_win:10);$h('rsL1').textContent='DERROTA \u2212'+(m1?m1.pts_loss:8);
   $h('rsW2').textContent='VITÓRIA +'+(m2?m2.pts_win:14);$h('rsL2').textContent='DERROTA \u2212'+(m2?m2.pts_loss:10);
   if(m1){const L=lgInfo(m1.pts);$h('rsB1').innerHTML=lgBadge(L,38)+'<div><b style="color:'+L.c+'">'+L.name.toUpperCase()+'</b><span>'+lbFmt(m1.pts)+' PTS</span></div>'}else $h('rsB1').innerHTML='';
@@ -5465,39 +5472,47 @@ function rkSelRender(){
   else if(m1.position)hint='SUA POSIÇÃO NO RANKING GERAL: #'+m1.position+' · '+(m1.wins|0)+'V '+(m1.losses|0)+'D';
   else hint=m1.qualified?'':Math.max(0,(m1.min_matches|0)-(m1.matches|0))+' PARTIDAS PARA ENTRAR NO RANKING E CONCORRER AOS PRÊMIOS ('+(m1.matches|0)+'/'+(m1.min_matches|0)+')';
   $h('rsHint').textContent=hint}
-// ---- painel: ranking, premios e molduras ----
-function rkOpen(tab,back){if(tab)RK.tab=tab;RK.from=false;RK.back=back||'lobby';modeScreen.classList.add('hidden');document.getElementById('rankSel').classList.add('hidden');
-  document.getElementById('rankHub').classList.remove('hidden');document.body.classList.add('rhOn');rkFit();rkRender();rkLoad().then(()=>rkRender())}
-function rkPanelClose(){RK.from=false;document.getElementById('rankHub').classList.add('hidden');if(RK.back==='sel'){rkSelShow();rkSelRender()}else{document.body.classList.remove('rhOn');modeScreen.classList.remove('hidden')}}
+// ---- PREMIOS: so dentro da tela Ranqueado (janela sobre a selecao) ----
+function rkPrizeOpen(){const o=document.getElementById('rsPrizeOv');if(!o)return;o.classList.remove('hidden');rkPrizeRender();try{document.getElementById('rsPrizeX').focus()}catch(_){}}
+function rkPrizeClose(){const o=document.getElementById('rsPrizeOv');if(o)o.classList.add('hidden')}
+function rkPrizeRender(){
+  const o=document.getElementById('rsPrizeOv'),b=document.getElementById('rsPrizeBody');if(!o||!b||o.classList.contains('hidden'))return;
+  const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season);let left='';
+  if(ok){const dt=new Date(d.season.ends_at),ds=isNaN(dt.getTime())?'':dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});left='<div class="rsPrDays">'+rkLeftTxt(d.season.seconds_left|0)+(ds?' · ENCERRA EM '+ds:'')+'</div>'}
+  b.innerHTML=left+rkPaneRewards()}
+// ---- tela RANKING (so o ranking; aberta pelo icone do lobby) ----
+function rkBoardOpen(){RK.from=false;modeScreen.classList.add('hidden');document.getElementById('rankSel').classList.add('hidden');
+  document.getElementById('rankBoard').classList.remove('hidden');document.body.classList.add('rhOn');rkFit();rkRender();rkLoad().then(()=>rkRender())}
+function rkBoardClose(){document.getElementById('rankBoard').classList.add('hidden');document.body.classList.remove('rhOn');modeScreen.classList.remove('hidden')}
 function rkRender(){
-  const h=document.getElementById('rankHub');if(!h||h.classList.contains('hidden'))return;
+  const h=document.getElementById('rankBoard');if(!h||h.classList.contains('hidden'))return;
   const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes),$h=id=>document.getElementById(id),M=ok?d.modes['1v1']:null;
   $h('rhNm').textContent=PROG.name||'Jogador';
   try{$h('rhRk').textContent=progRank(PROG.xp|0).name.toUpperCase()}catch(_){}
   $h('rhAvImg').src='imagens/avatar_piloto_'+myPilot()+'.png';avFrameSet($h('rhAv'),PROG.frame);
+  rkDaysFill('rhDays');
   if(ok){
     const L=lgInfo(M.pts),min=M.min_matches|0||10,mt=M.matches|0;
-    $h('rhSeason').textContent=String(d.season.name||'').toUpperCase()+' · TERMINA EM '+rkDays(d.season.seconds_left).toUpperCase();
+    $h('rhSeason').textContent=String(d.season.name||'').toUpperCase();
     $h('rhLg').innerHTML=lgBadge(L,60)+'<div><b style="color:'+L.c+'">'+L.name.toUpperCase()+'</b><span>'+lbFmt(M.pts)+' PONTOS</span></div>';
     $h('rhProgFill').style.width=(L.max?100:Math.min(100,L.into/L.need*100))+'%';
     $h('rhProgTx').textContent=L.max?'Liga máxima · os pontos continuam subindo':(L.need-L.into)+' pontos para '+L.next.toUpperCase()+(M.protect>0?' · protegido':'');
     $h('rhPos').textContent=(M.position?'#'+M.position+' GERAL':'FORA DO RANKING GERAL')+(M.league_position?' · #'+M.league_position+' NA LIGA':'');
     $h('rhWL').textContent=(M.wins|0)+'V · '+(M.losses|0)+'D';
-    $h('rhQual').textContent=M.qualified?'Classificado para os prêmios':(Math.max(0,min-mt)+' partida'+(min-mt===1?'':'s')+' para concorrer aos prêmios ('+mt+'/'+min+')');
+    $h('rhQual').textContent=M.qualified?'Você está no ranking geral':(Math.max(0,min-mt)+' partida'+(min-mt===1?'':'s')+' para entrar no ranking geral ('+mt+'/'+min+')');
     $h('rhViewLg').textContent='MINHA LIGA · '+L.base.toUpperCase();
+    $h('rhMsg').textContent='';
   }else{
     $h('rhSeason').textContent=RK.loading?'CARREGANDO...':'INDISPONÍVEL';
     $h('rhLg').innerHTML='';$h('rhProgFill').style.width='0%';$h('rhProgTx').textContent='';$h('rhPos').textContent='';$h('rhWL').textContent='';$h('rhQual').textContent='';$h('rhViewLg').textContent='MINHA LIGA';
+    $h('rhMsg').textContent=RK.loading?'Carregando o ranking...':(RK.msg||'Ranqueado indisponível.');
   }
-  const pl=$h('rhPlay');pl.disabled=!ok;
-  $h('rhMsg').textContent=RK.msg&&!ok?RK.msg:(ok?'VITÓRIA +'+M.pts_win+' · DERROTA \u2212'+M.pts_loss+' · pareamento por pontos próximos':(RK.loading?'Carregando o Ranqueado...':'Ranqueado indisponível.'));
-  document.querySelectorAll('#rhTabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===RK.tab));
   document.querySelectorAll('#rhSub button').forEach(b=>b.classList.toggle('on',b.dataset.view===RK.view));
-  $h('rhSub').style.display=RK.tab==='rank'?'':'none';
-  $h('rhPane').innerHTML=RK.tab==='rewards'?rkPaneRewards():(RK.tab==='frames'?rkPaneFrames():rkPaneRank());
+  $h('rhPane').innerHTML=rkPaneRank();
 }
 function rkPaneRank(){
   const t=RK.top,rows=(t&&t.rows)||[],M=rkMode(),min=(M&&M.min_matches)||10,lg=RK.view==='league';
+  if(!(ACC.server&&ACC.p3&&ACC.rk))return '<div class="rhEmpty"><b>RANKING INDISPONÍVEL</b><span>'+rkEsc(RK.loading?'Carregando...':(RK.msg||'Ranqueado indisponível.'))+'</span></div>';
   if(RK.topLoading&&!rows.length)return '<div class="rhEmpty"><span>Carregando o ranking...</span></div>';
   if(!rows.length)return '<div class="rhEmpty"><b>'+(lg?'LIGA VAZIA':'RANKING VAZIO')+'</b><span>'+(lg?'Ninguém da sua liga jogou partidas ranqueadas nesta temporada ainda.':'Faça '+min+' partidas ranqueadas na temporada para aparecer aqui.')+'</span></div>';
   let h='<div class="rhHead">'+(lg?'LIGA '+rkEsc(String(t.league||'').toUpperCase())+' · DIVISÕES I, II E III JUNTAS':'TODAS AS LIGAS · TOP 100')+' · '+(t.total|0)+' JOGADOR'+((t.total|0)===1?'':'ES')+'</div><div class="rhList">'+rows.map(r=>{
@@ -5506,29 +5521,34 @@ function rkPaneRank(){
   if(t.my_place&&!rows.some(r=>r.me))h+='<div class="rhYou">VOCÊ: #'+t.my_place+(lg?' NA LIGA':' NO RANKING')+'</div>';
   if(lg&&rows.some(r=>!r.qualified))h+='<div class="rhNote">Jogadores apagados ainda não fizeram '+min+' partidas e não concorrem aos prêmios.</div>';
   return h}
+// V141: premios em TABELA (Posicao no ranking geral | Moldura). As faixas vem do servidor (fb_season_rewards); sem servidor usa a reserva.
 function rkPaneRewards(){
   const rw=(RK.data&&Array.isArray(RK.data.rewards)&&RK.data.rewards.length)?RK.data.rewards:RK_REWARDS_FALLBACK,M=rkMode(),min=(M&&M.min_matches)||10,fd=(RK.data&&RK.data.frame_days)||60;
-  return '<div class="rhRews">'+rw.map(x=>{const f=frameOf(x.frame),lbl=x.min_rank===x.max_rank?'TOP '+x.min_rank:'TOP '+x.min_rank+' AO '+x.max_rank;
-    return '<div class="rhRew" style="--fc:'+(f?f.c:'#e2e8f0')+'">'+rkFrameHtml(x.frame,34)+'<div><b>'+lbl+'</b><small>Moldura '+rkEsc(f?f.nm:x.frame)+'</small></div></div>'}).join('')+'</div>'
-    +'<div class="rhNote">O prêmio sai da sua melhor posição no ranking GERAL (entre os modos). Vale para quem fizer pelo menos '+min+' partidas ranqueadas na temporada. A moldura dura '+fd+' dias a partir do fim da temporada e não é mais vendida na loja.</div>'}
+  return '<table class="rhTb"><thead><tr><th scope="col">Posição no ranking geral</th><th scope="col">Moldura</th></tr></thead><tbody>'
+    +rw.map(x=>{const f=frameOf(x.frame),lbl=x.min_rank===x.max_rank?'Top '+x.min_rank:'Top '+x.min_rank+' ao '+x.max_rank;
+      return '<tr><td>'+lbl+'</td><td style="--fc:'+(f?f.c:'#e2e8f0')+'"><span class="rhTbF">'+rkFrameHtml(x.frame,20)+'<b>'+rkEsc(f?f.nm:x.frame)+'</b></span></td></tr>'}).join('')
+    +'</tbody></table>'
+    +'<div class="rhNote">Vale para quem fizer pelo menos '+min+' partidas ranqueadas na temporada. A moldura dura '+fd+' dias a partir do fim da temporada e não é mais vendida na loja.</div>'}
 function rkFrameCard(id,x){const f=id?frameOf(id):null,eq=(PROG.frame||'')===id;
   return '<div class="rhFc'+(eq?' eq':'')+'" style="--fc:'+(f?f.c:'#e2e8f0')+'">'+rkFrameHtml(id,42)+'<b>'+(f?rkEsc(f.nm):'Sem moldura')+'</b><small>'+(!f?'Padrão':(x.temp?'Expira em '+rkDays(x.left):'Permanente'))+'</small>'
     +(eq?'<button type="button" class="rhBtn eq" disabled>EM USO</button>':'<button type="button" class="rhBtn" data-eq="'+id+'">USAR</button>')+'</div>'}
-function rkPaneFrames(){
-  const list=rkFrameList();let h='<div class="rhFrames">'+rkFrameCard('',null)+list.map(x=>rkFrameCard(x.id,x)).join('')+'</div>';
-  if(!list.length)h+='<div class="rhNote">Você ainda não tem molduras. Termine a temporada entre os melhores do Ranqueado para ganhar uma. Elas não são mais vendidas na loja.</div>';
-  return h}
-async function rkEquip(id){
-  const el=document.getElementById('rhMsg');
+// ---- trocar de moldura (usado por MINHAS MOLDURAS) ----
+async function rkEquipFrame(id,say){
   try{
     if(ACC.server&&ACC.rk)await accRpc('fb_equip_frame_v2',{p_frame:id});
     else if(ACC.server)await accRpc('fb_equip_frame',{p_frame:id});
-    PROG.frame=id;progSave();try{lbEconRefresh()}catch(_){}rkRender();el.textContent=id?'Moldura equipada.':'Moldura removida.'}
-  catch(e){const m=String((e&&e.message)||e);el.textContent=/frame_not_owned/.test(m)?'Você não tem essa moldura (ou ela expirou).':'Não foi possível equipar agora. Tente de novo.';if(/frame_not_owned/.test(m))rkMeQuiet().then(rkRender)}}
+    PROG.frame=id;progSave();try{lbEconRefresh()}catch(_){}say(id?'Moldura equipada.':'Moldura removida.');return true}
+  catch(e){const m=String((e&&e.message)||e);say(/frame_not_owned/.test(m)?'Você não tem essa moldura (ou ela expirou).':'Não foi possível equipar agora. Tente de novo.');if(/frame_not_owned/.test(m))await rkMeQuiet();return false}}
+// ---- MINHAS MOLDURAS (Configuracoes): so as molduras, sem ranking e sem premios ----
+function lbFramesRender(){
+  const g=document.getElementById('lbFrGrid');if(!g)return;const list=rkFrameList();
+  g.innerHTML='<div class="rhFrames">'+rkFrameCard('',null)+list.map(x=>rkFrameCard(x.id,x)).join('')+'</div>'
+    +(list.length?'':'<div class="rhNote">Você ainda não tem molduras. Elas são prêmios das temporadas do Ranqueado.</div>')}
+function lbFramesOpen(){const m=document.getElementById('lbFrMsg');if(m)m.textContent='';lbOpen('lbFrames');lbFramesRender();rkMeQuiet().then(()=>{if(document.getElementById('lbFrames').classList.contains('show'))lbFramesRender()})}
+async function lbFramesEquip(id){await rkEquipFrame(id,t=>{const m=document.getElementById('lbFrMsg');if(m)m.textContent=t});lbFramesRender()}
 // ---- iniciar a busca (1 contra 1) ----
 function rkStart(){
-  const d=RK.data,onPanel=!document.getElementById('rankHub').classList.contains('hidden');
-  const warn=t=>{if(onPanel)document.getElementById('rhMsg').textContent=t;else rkToast(t)};
+  const d=RK.data,warn=t=>rkToast(t);
   if(!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes)){warn(RK.msg||'Ranqueado indisponível.');return}
   if(!PROG.name||!PROG.pilot){warn('Escolha seu piloto e nome antes de jogar o Ranqueado.');return}
   const m1=d.modes['1v1'],L=lgInfo(m1.pts);
@@ -5583,17 +5603,27 @@ async function rkReport(result,silent){
 async function rkPoll(c,silent){   // espera o servidor fechar (o adversario relata, ou passam 90 s e o servidor fecha sozinho)
   for(let i=0;i<48;i++){await rkSleep(i===0?1200:(i<3?1800:3000));if(RK.cur!==c)return;
     try{const d=await accRpc('fb_ranked_result',{p_room:c.room});if(d&&(d.status==='settled'||d.status==='void')){rkShowResult(d,silent||game.classList.contains('hidden'));return}}catch(_){}}}
+const RK_ICONS={a:'icone_ranking_a_trofeu.png',b:'icone_ranking_b_podio.png',c:'icone_ranking_c_brasao.png'};
+const RK_ICON='b';   // V142: icone do RANKING no lobby: 'a' troféu | 'b' pódio (padrao) | 'c' brasão (arquivos em imagens/ui)
 (function rkInit(){
-  const sel=document.getElementById('rankSel'),hub=document.getElementById('rankHub');if(!sel||!hub)return;
+  const sel=document.getElementById('rankSel'),brd=document.getElementById('rankBoard');if(!sel||!brd)return;
   const bind=(el,fn)=>{el.addEventListener('click',fn);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})};
+  // tela RANQUEADO
   document.getElementById('rsBack').addEventListener('click',rkSelClose);
-  document.getElementById('rsRank').addEventListener('click',()=>rkOpen('rank','sel'));
+  document.getElementById('rsPrize').addEventListener('click',rkPrizeOpen);
+  document.getElementById('rsPrizeX').addEventListener('click',rkPrizeClose);
+  document.getElementById('rsPrizeOv').addEventListener('click',e=>{if(e.target===e.currentTarget)rkPrizeClose()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')rkPrizeClose()});
   bind(document.getElementById('rsC1'),rkStart);
   bind(document.getElementById('rsC2'),()=>rkToast('Ranqueado 2 contra 2 chega em breve. Os pontos já estão definidos: vitória +14 e derrota −10.'));
-  document.getElementById('rhBack').addEventListener('click',rkPanelClose);
-  document.getElementById('rhPlay').addEventListener('click',rkStart);
-  document.getElementById('rhTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b){RK.tab=b.dataset.tab;rkRender()}});
+  // tela RANKING (icone do lobby)
+  const ico=document.getElementById('lbRankIco');if(ico)ico.src='imagens/ui/'+(RK_ICONS[RK_ICON]||RK_ICONS.b);
+  const rb=document.getElementById('lbRankBtn');if(rb)rb.addEventListener('click',rkBoardOpen);
+  document.getElementById('rhBack').addEventListener('click',rkBoardClose);
   document.getElementById('rhSub').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b&&b.dataset.view!==RK.view){RK.view=b.dataset.view;RK.top=null;rkLoadTop(false)}});
-  document.getElementById('rhPane').addEventListener('click',e=>{const b=e.target.closest('button[data-eq]');if(b)rkEquip(b.dataset.eq)});
+  // MINHAS MOLDURAS (Configuracoes)
+  const fo=document.getElementById('lbFrames');
+  if(fo){fo.addEventListener('click',e=>{if(e.target===fo)lbClose('lbFrames')});
+    document.getElementById('lbFrGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-eq]');if(b)lbFramesEquip(b.dataset.eq)})}
   window.addEventListener('resize',rkFit);window.addEventListener('orientationchange',()=>setTimeout(rkFit,200));rkFit();
 })();

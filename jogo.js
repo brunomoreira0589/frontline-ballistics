@@ -436,7 +436,7 @@ function carveMask(c){
   if(!GM)return;
   if(c.bowl){
     const B=bowlDims(c),x0=Math.max(0,Math.floor(c.x-B.hw)),x1=Math.min(GM_W-1,Math.ceil(c.x+B.hw));
-    for(let x=x0;x<=x1;x++){const p=bowlProf(Math.abs(x+.5-c.x)/B.hw);if(p<=0)continue;const y0=Math.max(0,Math.floor(c.y-B.up*p)),y1=Math.min(GM_H-1,Math.ceil(c.y+B.d*p)-1);for(let y=y0;y<=y1;y++)GM[y*GM_W+x]=0}
+    for(let x=x0;x<=x1;x++){const u=Math.abs(x+.5-c.x)/B.hw;if(u>=1)continue;const p=Math.sqrt(1-u*u);const y0=Math.max(0,Math.floor(c.y-B.up*p)),y1=Math.min(GM_H-1,Math.ceil(c.y+B.d*p)-1);for(let y=y0;y<=y1;y++)GM[y*GM_W+x]=0}
     for(let x=x0;x<=x1;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];return;
   }
   const r=c.r,x0=Math.max(0,Math.floor(c.x-r)),x1=Math.min(GM_W-1,Math.ceil(c.x+r)),y0=Math.max(0,Math.floor(c.y-r)),y1=Math.min(GM_H-1,Math.ceil(c.y+r));
@@ -515,7 +515,12 @@ const PROG_M={shots:0,turns:0,done:false,best:0};   // contadores da partida atu
 function progSave(){try{localStorage.setItem('fb_progresso',JSON.stringify(PROG))}catch(_){}}
 function progRank(xp){let i=0,base=0;while(i<PROG_XP_NEXT.length&&xp>=base+PROG_XP_NEXT[i]){base+=PROG_XP_NEXT[i];i++}
   const tier=Math.floor(i/3),max=i>=PROG_XP_NEXT.length;return{i,tier,name:PROG_TIERS[tier][0]+' '+PROG_ROM[i%3],into:xp-base,need:max?0:PROG_XP_NEXT[i],max}}
-function progBadge(el,r,big){el.className='rkBadge t'+r.tier+(big?' big':'');el.style.setProperty('--c1',PROG_TIERS[r.tier][1]);el.style.setProperty('--c2',PROG_TIERS[r.tier][2]);el.textContent=PROG_ROM[r.i%3]}
+const CLASS_PAT=['novato','aprendiz','combatente','guerreiro','elite','veterano','mestre','lendario'];
+const CLASS_ELO=['bronze','prata','ouro','platina','diamante','mestre','lendario'];
+function classArt(kind,key,count,label){
+  return '<img class="classArt" src="imagens/classificacoes/'+kind+'_'+key+'.png" alt="" draggable="false"><span class="classPips" aria-hidden="true">'+ '<i></i>'.repeat(Math.max(0,Math.min(3,count)))+'</span>';
+}
+function progBadge(el,r,big){el.className='rkBadge classBadge t'+r.tier+(big?' big':'');el.style.setProperty('--c1',PROG_TIERS[r.tier][1]);el.style.setProperty('--c2',PROG_TIERS[r.tier][2]);el.setAttribute('aria-label',r.name);el.title=r.name;el.innerHTML=classArt('patente',CLASS_PAT[r.tier],r.i%3+1,r.name)}
 function progSub(r){return r.max?'Patente máxima \u00b7 '+PROG.xp.toLocaleString('pt-BR')+' XP':r.into.toLocaleString('pt-BR')+' / '+r.need.toLocaleString('pt-BR')+' XP'}
 function progMatchReset(){PROG_M.shots=0;PROG_M.turns=0;PROG_M.done=false;PROG_M.best=0;{const g2=document.querySelector('.rkGainM');if(g2)g2.textContent=''}const e=document.getElementById('rkEnd');if(e)e.classList.remove('show');if(endOverlay)endOverlay.classList.remove('hasRk')}
 function progMe(){return online?mySide:'player'}
@@ -528,6 +533,7 @@ function progAward(win){   // chamado UMA vez, ao mostrar o fim da partida (V84:
 const me=progMe(),quit=surrenderSide===me&&!NET.woSelf,oppQuit=surrenderSide&&surrenderSide!==me,minShots=oppQuit?1:PROG_MIN_SHOTS;
   const active=PROG_M.shots>=minShots&&PROG_M.shots>=Math.ceil(PROG_M.turns*PROG_MIN_RATIO);
   const mode=online?'pvp':'ai',res=NET.woSelf?'dc':(quit?'surrender':(win?'win':'loss'));
+  try{rkOnResult(res)}catch(_){}   // V139: relata o resultado ranqueado
   const G=((res==='win'||res==='loss')&&active)?PROG_GAIN[mode][res]:{xp:0,mp:0},gain=G.xp;
   let why='';if(res==='surrender')why='Rendição: sem XP';else if(res==='dc')why='Conexão perdida: sem XP';else if(!active)why='Sem XP: participação insuficiente';
   const counted=active||res==='surrender'||res==='dc';   // rendição e queda contam como derrota no histórico
@@ -596,21 +602,21 @@ function windUI(){   // V77: atualiza o indicador de vento (direção, força, c
 function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}try{hudRankSet()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
 // V61: removidas tank(), skinTank() e drawOpponent() (desenho antigo dos heróis no canvas principal; sem nenhuma chamada desde a V54.1).
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
-// V135: CRATERA EM TIGELA (fundo plano, bordas suaves). Largura e profundidade fixas POR TIRO, escolhidas por voce (tabela BOWL_SPEC, chave = raio nominal da cratera). Raio de DANO nao muda.
+// V135/V137: CRATERA OVAL. Largura e profundidade fixas POR TIRO (tabela BOWL_SPEC, chave = raio nominal da cratera); o raio de DANO nao muda.
+// V137: o contorno agora e uma ELIPSE (antes: fundo reto + laterais inclinadas = parecia trapezio/triangulo). Meia-elipse para baixo (profundidade d) e para cima (up).
 //   Padrao Ignarok (r 24,84): 80 x 15 | Padrao Lithorn (r 31,05): 80 x 15 | Especial Ignarok (r 45): 140 x 15 | Especial Lithorn (r 55): 170 x 25 | Raio do Zephy (r 10): 30 x 11
 // Qualquer outro raio (ex.: terremoto antigo do Dolmen) usa a formula: largura = 2 x r x 1,6 e profundidade = min(14, r).
 const BOWL_SPEC=[{r:24.84,w:80,d:15},{r:31.05,w:80,d:15},{r:45,w:140,d:15},{r:55,w:170,d:25},{r:10,w:30,d:11}];
-const CRATER_W=1.6,CRATER_DEPTH=14,CRATER_FLAT=.5;
-function bowlProf(u){return u<=CRATER_FLAT?1:(u>=1?0:.5*(1+Math.cos(Math.PI*(u-CRATER_FLAT)/(1-CRATER_FLAT))))}
+const CRATER_W=1.6,CRATER_DEPTH=14;
 function bowlDims(c){
   if(c.bw)return c.bw;
   let hw=c.r*CRATER_W,d=Math.min(CRATER_DEPTH,c.r);
   for(const e of BOWL_SPEC){if(Math.abs(c.r-e.r)<.05){hw=e.w/2;d=e.d;break}}
   return c.bw={hw,d,up:Math.max(d,c.r*.8)};
 }
-function bowlPath(g,c,grow){   // contorno da tigela (grow = px a mais em volta, para a borda escura)
-  const B=bowlDims(c),hw=B.hw+grow,N=40,top=[],bot=[];
-  for(let i=0;i<=N;i++){const dx=-hw+2*hw*i/N,u=Math.abs(dx)/hw,p=bowlProf(u);top.push([c.x+dx,c.y-(B.up+grow)*p]);bot.push([c.x+dx,c.y+(B.d+grow)*p])}
+function bowlPath(g,c,grow){   // contorno oval (grow = px a mais em volta, para a borda escura)
+  const B=bowlDims(c),hw=B.hw+grow,N=56,top=[],bot=[];
+  for(let i=0;i<=N;i++){const t=Math.PI*i/N,cx=Math.cos(t),sy=Math.sin(t);top.push([c.x+hw*cx,c.y-(B.up+grow)*sy]);bot.push([c.x+hw*cx,c.y+(B.d+grow)*sy])}
   g.beginPath();top.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));for(let i=N;i>=0;i--)g.lineTo(bot[i][0],bot[i][1]);g.closePath();
 }
 function carveCrater(tc,c){
@@ -3051,7 +3057,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V136'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V140'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3064,7 +3070,7 @@ function netLog(m){try{NET.log.push(m);if(NET.log.length>60)NET.log.shift();cons
 function olStatus(t,err){const e=$o('olStatus');if(!e)return;const auto=!$o('olAuto').classList.contains('hidden');e.textContent=t||'';e.classList.toggle('err',!!err);e.style.display=auto?'none':'';const m=$o('olAutoMsg');if(m){m.textContent=auto?(t||''):'';m.classList.toggle('err',!!err)}}   // V34: na busca, a mensagem aparece logo abaixo do indicador
 function olShowMenu(msg,err){$o('olAuto').classList.add('hidden');$o('olMenu').classList.remove('hidden');$o('olRoom').classList.add('hidden');$o('olCreate').disabled=false;$o('olJoin').disabled=false;$o('olBack').textContent='\u2190 VOLTAR';olStatus(msg,err)}
 function olShowRoom(msg){$o('olAuto').classList.add('hidden');$o('olMenu').classList.add('hidden');$o('olRoom').classList.remove('hidden');$o('olBack').textContent='\u2190 VOLTAR';$o('olCodeBig').textContent=NET.code;olStatus(msg)}
-function olOnlyLobby(){try{chClose()}catch(_){}modeScreen.classList.add('hidden');selection.classList.add('hidden');prebattle.classList.add('hidden');$o('selLeave').style.display='none';$o('onlineLobby').classList.remove('hidden')}
+function olOnlyLobby(){try{chClose();rkHide()}catch(_){}modeScreen.classList.add('hidden');selection.classList.add('hidden');prebattle.classList.add('hidden');$o('selLeave').style.display='none';$o('onlineLobby').classList.remove('hidden')}
 function openOnlineLobby(){online=true;NET.battleOn=false;gameRng=Math.random;olOnlyLobby();qStart()}   // V34: 'JOGAR ONLINE' procura uma partida sozinho
 function genRoomCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',b=new Uint8Array(6);try{crypto.getRandomValues(b)}catch(_){for(let i=0;i<6;i++)b[i]=Math.floor(Math.random()*256)}let c='';for(let i=0;i<6;i++)c+=A[b[i]%A.length];return c}
 
@@ -3085,7 +3091,7 @@ function netBackToLobby(){pbClear();hideEndScreen();document.body.classList.remo
 function netFail(msg){const auto=NET.auto;netLog('falha: '+msg);netTeardown(false);NET.state='failed';netBackToLobby();if(auto)qStart(msg+' Procurando outro oponente...');else olShowMenu(msg,true)}   // V34: na busca autom\u00e1tica, uma falha volta a procurar
 function netConnect(code,host,auto){
   netTeardown(false);NET.id=Math.random().toString(36).slice(2,10);   // identificador NOVO a cada conexão (evita que o "saiu" atrasado da sessão antiga apague a nova)
-  Object.assign(NET,{code,host,auto:!!auto,role:host?'host':'guest',state:'connecting',seq:0,exp:1,q:[],started:false,hadPeer:false,myHero:'',peerHero:'',resBuf:{},joinTs:Date.now(),desync:0});
+  Object.assign(NET,{ranked:false,rkSeq:0,peerUid:'',code,host,auto:!!auto,role:host?'host':'guest',state:'connecting',seq:0,exp:1,q:[],started:false,hadPeer:false,myHero:'',peerHero:'',resBuf:{},joinTs:Date.now(),desync:0});
   online=true;mySide=host?'player':'enemy';
   olStatus('Conectando ao servidor...');$o('olCreate').disabled=true;$o('olJoin').disabled=true;
   return netLoadLib().then(()=>{
@@ -3147,7 +3153,7 @@ function openOnlineSelection(){
 }
 function onlinePickHero(h){
   if(NET.myHero||!NET.hadPeer)return;
-  NET.myHero=h;NET.myMp=heroMp(h);netSendRaw({t:'hero',h,fr:PROG.frame||'',pl:myPilot(),mp:NET.myMp,rx:PROG.xp|0});
+  NET.myHero=h;NET.myMp=heroMp(h);netSendRaw({t:'hero',h,fr:PROG.frame||'',pl:myPilot(),mp:NET.myMp,rx:PROG.xp|0,uid:(ACC.user&&ACC.user.id)||''});
   selectTitle.textContent='AGUARDANDO O OPONENTE...';selectSub.textContent='Sua montaria: '+heroDisp(h)+'. Esperando o outro jogador.';
   netMaybeStart();
 }
@@ -3183,7 +3189,7 @@ function netAct(o){   // ação de jogo (numerada, com o turno)
 function netRecv(p){
   if(!p||p.id===NET.id)return;
   NET.lastHb=performance.now();if(p.t==='hb')return;if(p.t==='rm'){rmRecv();return}   // V83
-  if(p.t==='hero'){NET.peerHero=p.h;NET.peerPilot=p.pl==='f'?'f':'m';NET.peerFrame=p.fr||'';NET.peerMp=clampMp(p.mp);NET.peerXp=(typeof p.rx==='number'&&isFinite(p.rx))?Math.max(0,p.rx|0):null;netMaybeStart();return}
+  if(p.t==='hero'){NET.peerHero=p.h;NET.peerPilot=p.pl==='f'?'f':'m';NET.peerFrame=p.fr||'';NET.peerUid=(typeof p.uid==='string'&&/^[0-9a-fA-F-]{36}$/.test(p.uid))?p.uid.toLowerCase():'';NET.peerMp=clampMp(p.mp);NET.peerXp=(typeof p.rx==='number'&&isFinite(p.rx))?Math.max(0,p.rx|0):null;netMaybeStart();return}
   if(p.t==='go'){if(!NET.host&&(!NET.started||endShown)){NET.started=true;if(endShown)rmGo(p.seed,p.hh,p.gh);else netStart(p.seed,p.hh,p.gh)}return}
   if(p.t==='bye'){if(NET.hadPeer){NET.hadPeer=false;netPeerLeft()}return}
   if(p.t==='emo'){const nw=performance.now();if(online&&!game.classList.contains('hidden')&&!gameOver&&nw-emoLastRecv>400){emoLastRecv=nw;showEmoji(mySide==='player'?'enemy':'player',p.k)}return}   // V36: emoji do oponente (fora da fila de ações: vale em qualquer turno)
@@ -3250,8 +3256,9 @@ window.addEventListener('pagehide',()=>{if(Q.ch)try{Q.ch.untrack()}catch(_){}if(
 // Heartbeat a cada 4 s: quem some da fila sem avisar (aba fechada, celular em segundo plano) deixa de ser candidato depois de ~11 s.
 // ===================================================================================================================
 const Q_SEARCH_MS=60000;   // V129: tempo MÁXIMO da busca automática por adversário (a contagem começa no clique em JOGAR ONLINE e inclui a conexão)
-const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0,deadline:0,cd:0,retry:0,conn:false};   // st: off | connecting | seeking | offered | accepted
+const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0,deadline:0,cd:0,retry:0,conn:false,ranked:false,pts:0};   // st: off | connecting | seeking | offered | accepted | V139/V140: ranked = fila ranqueada (canal proprio) | pts = meus PONTOS enviados aos outros
 const Q_HB_MS=4000,Q_LIVE_MS=11000,Q_OFFER_MS=2000,Q_ACCEPT_MS=4500;
+const RK={data:null,top:null,tab:'rank',view:'general',mode:'1v1',from:false,back:'lobby',loading:false,topLoading:false,cur:null,msg:''};   // V140: estado do Ranqueado (view: general | league | back: sel | lobby)
 function qBefore(t1,i1,t2,i2){return t1<t2||(t1===t2&&i1<i2)}
 function qQuiet(fn){try{const p=fn();if(p&&p.catch)p.catch(()=>{})}catch(_){}}
 function olShowAuto(msg,err){
@@ -3279,14 +3286,14 @@ function qFail(msg){qStop();olShowAuto(msg,true)}
 function qOpen(me,n){   // V130: abre o canal da fila. Se o servidor demorar (TIMED_OUT) ou der erro AO CONECTAR, tenta de novo até o fim dos 60 s (antes: desistia na 1ª falha)
   if(Q.st!=='connecting'||Q.id!==me)return;
   const sb=window.supabase.createClient(NET_CFG.url,NET_CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'fb-queue'}});
-  const ch=sb.channel('fq-'+NET_CFG.ver,{config:{broadcast:{ack:true,self:false},presence:{key:Q.id}}});
+  const ch=sb.channel('fq'+(Q.ranked?'r':'')+'-'+NET_CFG.ver,{config:{broadcast:{ack:true,self:false},presence:{key:Q.id}}});
   Q.sb=sb;Q.ch=ch;
   ch.on('broadcast',{event:'q'},m=>qRecv(m&&m.payload));
   ch.on('presence',{event:'sync'},qEval);
   ch.subscribe(st=>{
     if(Q.ch!==ch)return;
     if(st==='SUBSCRIBED'){
-      Q.conn=true;Q.st='seeking';qQuiet(()=>ch.track({id:Q.id,t:Q.t,ver:NET_CFG.ver}));
+      Q.conn=true;Q.st='seeking';qQuiet(()=>ch.track({id:Q.id,t:Q.t,ver:NET_CFG.ver,pts:Q.pts|0}));
       olStatus(Q.note&&performance.now()<Q.noteUntil?Q.note:'Procurando oponente...');
       Q.tick=setInterval(qEval,1000);Q.hb=setInterval(()=>qSend({t:'hb'}),Q_HB_MS);qEval();
     }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){
@@ -3319,9 +3326,9 @@ function qList(){   // quem está na fila e "vivo", do mais antigo para o mais n
   const st=Q.ch.presenceState(),now=performance.now(),L=[];
   for(const k of Object.keys(st)){
     const m=st[k]&&st[k][0];if(!m)continue;const id=m.id||k;
-    if(id===Q.id){L.push({id,t:Q.t});continue}
+    if(id===Q.id){L.push({id,t:Q.t,pts:Q.pts|0});continue}
     if(Q.seen[id]===undefined)Q.seen[id]=now;
-    if(now-Q.seen[id]<Q_LIVE_MS)L.push({id,t:m.t||0});
+    if(now-Q.seen[id]<Q_LIVE_MS)L.push({id,t:m.t||0,pts:m.pts|0});
   }
   L.sort((a,b)=>(a.t-b.t)||(a.id<b.id?-1:a.id>b.id?1:0));return L;
 }
@@ -3330,8 +3337,17 @@ function qEval(){
   if(Q.note&&performance.now()>=Q.noteUntil){Q.note='';if(Q.st==='seeking'||Q.st==='offered')olStatus('Procurando oponente...')}
   const L=qList(),others=L.length-1,el=$o('olQN');
   if(el)el.textContent=others>0?('Outros jogadores na fila: '+others+' \u00b7 pareando...'):'Ningu\u00e9m na fila ainda. Quando outro jogador clicar em JOGAR ONLINE, voc\u00eas ser\u00e3o pareados.';
-  if(Q.st==='seeking'&&L.length>=2&&L[0].id===Q.id)qOffer(L[1]);
+  if(Q.ranked&&el)el.textContent=others>0?('Jogadores na fila ranqueada: '+others+' \u00b7 buscando pontos próximos (±'+rkWinPts(Q.t)+')...'):'Ninguém na fila ranqueada ainda. Quando outro jogador buscar partida ranqueada, vocês serão pareados.';
+  if(Q.st==='seeking'&&L.length>=2){if(Q.ranked){const c=rkPick(L);if(c)qOffer(c)}else if(L[0].id===Q.id)qOffer(L[1])}   // V139: ranqueada = convida o ELO mais proximo dentro da janela; casual = como antes
 }
+// V140: janela de PONTOS da busca ranqueada: 120 (uma divisao) + 20 por segundo de espera, maximo 1200 (a busca dura no maximo 60 s).
+// Quem esta ha mais tempo na fila convida, entre os que entraram depois, o de pontos mais proximos dentro da janela.
+function rkWinPts(t0){const s=Math.max(0,(Date.now()-(t0||Date.now()))/1000);return Math.min(1200,Math.round(120+20*s))}
+function rkPick(L){
+  const me=L.find(x=>x.id===Q.id);if(!me)return null;let best=null,bd=1e9;
+  for(const o of L){if(o.id===Q.id||!qBefore(me.t,me.id,o.t,o.id))continue;
+    const d=Math.abs((o.pts|0)-(me.pts|0));if(d<=rkWinPts(me.t)&&d<bd){bd=d;best=o}}
+  return best}
 function qOffer(p){
   netLog('fila: convite para '+p.id);Q.st='offered';Q.offerTo=p.id;Q.code=genRoomCode();qSend({t:'offer',to:p.id,code:Q.code,ot:Q.t});
   const oc=Q.code,ot=Q.t;for(const ms of [650,1300])setTimeout(()=>{if(Q.st==='offered'&&Q.offerTo===p.id&&Q.code===oc)qSend({t:'offer',to:p.id,code:oc,ot})},ms);   // reenvia o mesmo convite (um pode se perder)
@@ -3361,7 +3377,7 @@ function qRecv(p){
 function qAcceptExpire(){if(Q.st==='accepted'){netLog('fila: confirmação não chegou, voltando a procurar');Q.st='seeking';Q.partner='';qEval()}}
 function qMatched(host,code,keepMs){
   netLog((host?'anfitri\u00e3o':'convidado')+' pareado, sala '+code);
-  qStop(keepMs);olShowAuto('Oponente encontrado! Conectando...');netConnect(code,host,true);
+  qStop(keepMs);olShowAuto('Oponente encontrado! Conectando...');netConnect(code,host,true);NET.ranked=!!Q.ranked;NET.rkSeq=0;   // V139: esta partida e ranqueada?
 }
 
 // ---------- botões do lobby ----------
@@ -4125,8 +4141,8 @@ for(const im of [battleBg,skyImg,bombImg,DEF_TOMB].concat(Object.values(PROJ_IMG
 // COMUNICADOS: edite esta lista para mandar comunicados oficiais (id único; o mais novo primeiro).
 // ===================================================================================================================
 const COMUNICADOS=[
+  {id:'ranqueado-aberto',data:'22/12/2026',de:'Equipe Frontline',titulo:'Ranqueado aberto: Temporada 1',texto:['O Ranqueado já está disponível. Escolha 1 contra 1 e seja pareado com jogadores de pontos próximos. O 2 contra 2 chega em breve.','Cada vitória vale +10 pontos e cada derrota tira 8. São 7 ligas (Bronze, Prata, Ouro, Platina, Diamante, Mestre e Lendário) com 3 divisões cada, de 120 pontos. Quem perde pontos pode cair de divisão e de liga; ao subir de liga, a partida seguinte é protegida.','Há dois rankings: o geral (top 100) e o da sua liga (top 100 com as divisões I, II e III juntas).','Cada temporada dura 60 dias. Quem fizer 10 ou mais partidas ranqueadas concorre às molduras: Top 1 (Lendário), 2 a 10 (Diamante), 11 a 20 (Ouro), 21 a 30 (Prata) e 31 a 40 (Bronze). A moldura vale por 60 dias e deixou de ser vendida na loja.','Partidas ranqueadas válidas rendem +20% de XP e de ouro. Bom jogo!']},
   {id:'v73-lobby',data:'10/12/2026',de:'Equipe Frontline',titulo:'Bem-vindo ao novo Lobby!',texto:['Agora sua patente, seu XP e seu histórico de vitórias ficam sempre à vista.','No Quartel do Herói você acompanha a MAESTRIA de cada personagem: ela sobe jogando com ele (mesmo ganho do XP da conta).']},
-  {id:'ranqueado-t1',data:'10/12/2026',de:'Equipe Frontline',titulo:'Temporada 1 do Ranqueado',texto:['O modo Ranqueado, valendo ELO, está em preparação.','Enquanto isso, treine contra a IA e jogue o Online casual para subir de patente.']},
 ];
 const LB_HEROES=['Ignarok','Lithorn','Venex','Zephy'];   // V93: montarias disponíveis (Ignarok, Lithorn, Venex)
 // V75: nome e uma palavra de estilo por montaria (aparece como "ATAQUE · BLINDADO" sob o nome). A classe (Ataque/Defesa/Controle) vem de HERO_ROLE.
@@ -4229,7 +4245,7 @@ function lbRenderMode(){
   document.querySelectorAll('#lobby .lbMode').forEach(e=>{const sel=e.dataset.mode===LB.mode,t=e.querySelector('.tag');e.classList.toggle('sel',sel);
     if(t){if(sel){t.className='tag tSel';t.textContent='✓ SELECIONADO'}else if(e.dataset.ttxt){t.className='tag '+e.dataset.tcls;t.innerHTML=e.dataset.ttxt}else{t.className='tag';t.textContent=''}}});
 }
-function lbOpen(id){$lb(id).classList.add('show');if(id==='lbMail')lbRenderMail();if(id==='lbCfg'){$lb('lbNameIn').value=PROG.name||'';$lb('lbNameMsg').textContent='';$lb('lbVerTxt').textContent=NET_CFG.ver}}
+function lbOpen(id){$lb(id).classList.add('show');if(id==='lbMail')lbRenderMail();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.ver}}
 function lbClose(id){$lb(id).classList.remove('show')}
 function lbRenderMail(){
   if(!LB.mail&&COMUNICADOS.length)LB.mail=(COMUNICADOS.find(c=>PROG.read.indexOf(c.id)<0)||COMUNICADOS[0]).id;
@@ -4240,9 +4256,11 @@ function lbRenderMail(){
   const b=$lb('lbMailBadge');b.textContent=un;b.classList.toggle('zero',!un);
 }
 function lbEsc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function lbCfgName(){const i=$lb('lbNameIn'),b=$lb('lbNameOk'),n=PROG.tickets|0;i.value=PROG.name||'';i.readOnly=true;b.textContent=n>0?'TROCAR NOME':'COMPRAR TICKET';
+  $lb('lbNameMsg').textContent=n>0?('Você tem '+n+' Ticket'+(n>1?'s':'')+' de Codinome.'):'O nome só muda com um Ticket de Codinome (loja de ouro > Diversos).'}   // V137: nome travado
 function lbSaveName(inp,msg,after){const v=$lb(inp).value.replace(/\s+/g,' ').trim();if(v.length<2){$lb(msg).textContent='Use de 2 a 16 caracteres.';return}PROG.name=v.slice(0,16);progSave();after();lbRender()}
 function lbPlay(){
-  if(LB.mode==='ranked'){lbToast('Ranqueado chega em breve');return}
+  if(LB.mode==='ranked'){rkSelOpen();return}   // V140: RANQUEADO abre a tela de selecao (1 contra 1 / 2 contra 2)
   if(LB.mode==='boss'){lbToast('Grande Chefe chega em breve');return}
   if(LB.mode==='online'){chOpen();return}   // V136: CASUAL abre a tela com as opcoes (partida online / contra um amigo); a montaria e escolhida ao tocar numa delas
   const hPick=lbPickMount();LB.play=hPick;if(!lbMount())lbToast('Montaria sorteada: '+LB_INFO[hPick].nm);   // V89: montaria equipada ou sorteada
@@ -4255,7 +4273,7 @@ function lbPlay(){
   
   $lb('lbDetBtn').addEventListener('click',()=>mtOpen());
   $lb('lbStatsBtn').addEventListener('click',()=>lbOpen('lbStatsOv'));
-  document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='ranked'){lbToast('Ranqueado chega em breve');return}if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}LB.mode=e.dataset.mode;lbRenderMode()};
+  document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}LB.mode=e.dataset.mode;lbRenderMode()};
     e.addEventListener('click',pick);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pick()}})});
   $lb('lbPlay').addEventListener('click',lbPlay);
   $lb('lbMailBtn').addEventListener('click',()=>lbOpen('lbMail'));
@@ -4265,7 +4283,7 @@ function lbPlay(){
   document.querySelectorAll('#lobby [data-close]').forEach(b=>b.addEventListener('click',()=>lbClose(b.dataset.close)));
   document.querySelectorAll('#lobby .lbOv').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)lbClose(o.id)}));
   $lb('lbMList').addEventListener('click',e=>{const b=e.target.closest('.lbMi');if(b){LB.mail=b.dataset.id;lbRenderMail()}});
-  $lb('lbNameOk').addEventListener('click',()=>lbSaveName('lbNameIn','lbNameMsg',()=>{lbClose('lbCfg');lbToast('Nome salvo')}));
+  $lb('lbNameOk').addEventListener('click',()=>{lbClose('lbCfg');if((PROG.tickets|0)>0)renameOpen();else shopOpen('gold','misc')});   // V137: troca de nome so com Ticket
   $lb('lbNameIn').addEventListener('keydown',e=>{if(e.key==='Enter')$lb('lbNameOk').click()});
   $lb('lbSndBtn').addEventListener('click',()=>{lbClose('lbCfg');const m=document.getElementById('menuSnd');if(m)m.click()});
   new MutationObserver(()=>{const on=!modeScreen.classList.contains('hidden');document.body.classList.toggle('lbOn',on);if(on)lbRender()}).observe(modeScreen,{attributes:true,attributeFilter:['class']});
@@ -4299,7 +4317,7 @@ function curFmt(n){n=Math.max(0,+n||0);if(n<10000)return Math.floor(n).toLocaleS
 // CONTA: Supabase Auth. Ao abrir o jogo entra sozinho numa conta anônima; o jogador pode cadastrar e-mail (a conta vira permanente com o mesmo progresso).
 // Ouro e compras são calculados NO SERVIDOR (funções do banco, arquivo supabase_v83.sql). Se o servidor ainda não estiver configurado, o jogo usa o modo local.
 // ===================================================================================================================
-const ACC={sb:null,user:null,server:false,ready:false,err:'',recovery:false};
+const ACC={sb:null,user:null,server:false,ready:false,err:'',recovery:false,p3:false,tkPrice:0};   // p3 = servidor com cristais/identidade (01_estrutura.sql do Pacote 3)
 function accRedirect(){return location.origin+location.pathname}
 function accClient(){
   if(ACC.sb)return ACC.sb;
@@ -4330,7 +4348,27 @@ async function accPull(){
   PROG.coins=d.coins|0;PROG.frames=Array.isArray(d.frames)?d.frames:[];PROG.frame=d.frame||'';if(d.name&&!PROG.name)PROG.name=d.name;
   PROG.xp=d.xp|0;PROG.games=d.games|0;PROG.wins=d.wins|0;PROG.heroes=heroMapKeys((d.heroes&&typeof d.heroes==='object')?d.heroes:{});
   try{const md=ACC.user&&ACC.user.user_metadata;if(md&&(md.pilot==='m'||md.pilot==='f')){PROG.pilot=md.pilot;if(md.pilot_name&&!PROG.name)PROG.name=md.pilot_name}}catch(_){}
+  await accIdentity();   // V137: piloto/nome travados, cristais e tickets vem do servidor
     progSave();lbEconRefresh();try{if(document.getElementById('lobby'))lbRender()}catch(_){}
+}
+// ----- V137: identidade travada + cristais + Ticket de Codinome (fb_me / fb_identity_create / fb_buy_rename_ticket / fb_rename) -----
+function accIdApply(d){
+  if(!d||typeof d!=='object')return;
+  if(typeof d.coins==='number')PROG.coins=Math.max(0,d.coins|0);   // V138: a compra do pacote de ouro devolve o ouro novo
+  PROG.gems=Math.max(0,Number(d.gems)||0);PROG.tickets=Math.max(0,d.rename_tickets|0);if((d.ticket_price|0)>0)ACC.tkPrice=d.ticket_price|0;
+  if(d.exists){PROG.name=String(d.name||PROG.name||'');PROG.pilot=d.pilot==='f'?'f':'m'}
+  progSave();try{lbEconRefresh();if(document.getElementById('lobby'))lbRender()}catch(_){}
+}
+async function accGoldPacks(){   // V138: pacotes de ouro vindos do servidor (fb_gold_pack_list)
+  try{const r=await ACC.sb.rpc('fb_gold_pack_list');
+    if(!r.error&&Array.isArray(r.data)&&r.data.length)ACC.goldPacks=r.data.map(x=>({code:String(x.code),gems:x.gems_price|0,coins:x.coins|0})).filter(x=>x.code&&x.gems>0&&x.coins>0)}
+  catch(_){}
+}
+async function accIdentity(){
+  try{const r=await ACC.sb.rpc('fb_me',{p_name:PROG.name||'',p_pilot:PROG.pilot||''});
+    if(r.error){ACC.p3=false;netLog('cristais/identidade: '+r.error.message);return}
+    ACC.p3=true;accIdApply(r.data);await accGoldPacks();await rkMeQuiet()}
+  catch(e){ACC.p3=false}
 }
 async function accRpc(fn,args){if(!ACC.server||!ACC.sb)return null;const r=await ACC.sb.rpc(fn,args||{});if(r.error)throw r.error;return r.data}
 // ----- V84: UMA chamada ao servidor por partida registra XP da patente, maestria, histórico e ouro -----
@@ -4351,7 +4389,7 @@ function accReport(res,mode,hr,active,best){   // res: win | loss | surrender | 
 // ----- abandono: marca a partida online em andamento; se o jogo fechar no meio, o castigo (-20) é aplicado na próxima abertura -----
 function liveSet(on){try{if(on)localStorage.setItem('fb_live',String(Date.now()));else localStorage.removeItem('fb_live')}catch(_){}}
 function accPendingAbandon(){let t=0;try{t=+localStorage.getItem('fb_live')||0}catch(_){}if(!t)return;liveSet(false);accReport('abandon','pvp','',true,0).then(r=>{if(r.gold<0)setTimeout(()=>lbToast('Partida online abandonada: '+r.gold+' de ouro'),1200)})}
-function econAbandonNow(){accReport('abandon','pvp','',true,0)}
+function econAbandonNow(){try{if(NET.ranked)rkReport('surrender',true)}catch(_){}accReport('abandon','pvp','',true,0)}   // V139: sair no meio de partida ranqueada = rendicao
 // ----- ouro no fim da partida -----
 function econAward(win){
   const row=document.getElementById('peGold');if(!row)return;
@@ -4466,47 +4504,120 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
   const mk=(html)=>{const d=document.createElement('div');d.innerHTML=html;const el=d.firstElementChild;st.appendChild(el);return el};
   mk('<div class="lbOv" id="lbShop"><div class="lbShopBox lbBrass"><button type="button" class="lbClose" data-close="lbShop" aria-label="Fechar">✕</button>'
     +'<h2>LOJA<div class="lbShopCur" id="lbShopCur"><button type="button" class="on" data-cur="gold" aria-label="Loja de ouro"><i class="peCoin"></i><b id="lbShopCoins">0</b></button><button type="button" data-cur="gem" aria-label="Loja de cristais"><i class="peGem"></i><b id="lbShopGems">0</b></button></div></h2>'
-    +'<div class="lbShopPane" id="lbShopGold"><div class="lbShopTabs"><button type="button" class="on">MOLDURAS</button><button type="button" data-soon="Títulos">TÍTULOS</button><button type="button" data-soon="Rastros de tiro">RASTROS</button><button type="button" data-soon="Skins">SKINS</button><button type="button" data-soon="Emojis">EMOJIS</button></div>'
-    +'<div class="lbShopGrid" id="lbShopGrid"></div></div>'
-    +'<div class="lbShopPane hidden" id="lbShopGem"><div class="lbShopTabs"><button type="button" class="on">PACOTES E ITENS</button></div><div class="lbShopGrid gem" id="lbShopGemGrid"></div></div>'
+    +'<div class="lbShopPane" id="lbShopGold"><div class="lbShopTabs" id="lbShopCats"></div><div class="lbShopGrid" id="lbShopGrid"></div></div>'
+    +'<div class="lbShopPane hidden" id="lbShopGem"><div class="lbShopTabs"><button type="button" class="on">PACOTES DE CRISTAIS</button><span class="lbShopRate">R$ 1 = 100 cristais</span></div><div class="lbShopGrid gem" id="lbShopGemGrid"></div></div>'
     +'<div class="lbMsg lbShopMsg" id="lbShopMsg"></div></div></div>');
+  mk('<div class="lbOv" id="lbRename"><div class="lbCfgBox lbBrass lbRnBox"><button type="button" class="lbClose" data-close="lbRename" aria-label="Fechar">✕</button>'
+    +'<h2>TROCAR NOME</h2><div class="lbRnInfo">Nome atual: <b id="lbRnCur"></b><br>Gasta 1 Ticket de Codinome (você tem <b id="lbRnTk">0</b>).</div>'
+    +'<label class="lbLbl" for="lbRnIn">Novo nome</label><div class="lbRow"><input id="lbRnIn" maxlength="16" autocomplete="off" placeholder="2 a 16 caracteres"><button type="button" id="lbRnOk" class="lbOk">CONFIRMAR</button></div>'
+    +'<div class="lbMsg" id="lbRnMsg"></div></div></div>');
   mk('<div class="lbOv" id="lbAcc"><div class="lbCfgBox lbBrass lbAccBox"><button type="button" class="lbClose" data-close="lbAcc" aria-label="Fechar">✕</button>'
     +'<h2>CONTA</h2><div class="lbAccSt" id="lbAccSt"></div><div id="lbAccForm"></div><div class="lbMsg" id="lbAccMsg"></div></div></div>');
-  for(const id of ['lbShop','lbAcc']){const o=document.getElementById(id);o.addEventListener('click',e=>{if(e.target===o)lbClose(id)});o.querySelector('[data-close]').addEventListener('click',()=>lbClose(id))}
-  document.querySelectorAll('#lbShop [data-soon]').forEach(b=>b.addEventListener('click',()=>lbToast(b.dataset.soon+' chegam em breve')));
+  for(const id of ['lbShop','lbAcc','lbRename']){const o=document.getElementById(id);o.addEventListener('click',e=>{if(e.target===o)lbClose(id)});o.querySelector('[data-close]').addEventListener('click',()=>lbClose(id))}
   const coin=document.getElementById('lbCoinBtn');if(coin)coin.addEventListener('click',()=>shopOpen('gold'));
   const gemB=document.getElementById('lbGemBtn');if(gemB)gemB.addEventListener('click',()=>shopOpen('gem'));   // V136: o '+' do cristal abre a aba CRISTAL
   document.getElementById('lbShopCur').addEventListener('click',e=>{const b=e.target.closest('button[data-cur]');if(b)shopTab(b.dataset.cur)});
   const cfgBox=document.querySelector('#lbCfg .lbCfgBox'),sb=document.getElementById('lbSndBtn');
   if(cfgBox&&sb){const r=document.createElement('div');r.className='lbRow';sb.parentNode.insertBefore(r,sb);r.appendChild(sb);const a=document.createElement('button');a.type='button';a.className='lbOk lbSnd';a.id='lbAccBtn';a.textContent='CONTA E LOGIN';r.appendChild(a);
     a.addEventListener('click',()=>{lbClose('lbCfg');accOpen()})}
-  document.getElementById('lbShopGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-fr]');if(b)shopAct(b.dataset.fr,b.dataset.act)});
+  if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');rkOpen('frames')});cfgBox.insertBefore(fb,cfgBox.querySelector('.lbVer'))}   // V139
+  document.getElementById('lbShopGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-fr]');if(b){shopAct(b.dataset.fr,b.dataset.act);return}const go=e.target.closest('button[data-go]');if(go){lbClose('lbShop');rkOpen('rewards');return}const g=e.target.closest('button[data-gp]');if(g){shopGoldPack(g.dataset.gp,g);return}const t=e.target.closest('button[data-tk]');if(t)shopTicket(t.dataset.tk,t)});
+  document.getElementById('lbShopCats').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(b)shopCat(b.dataset.cat)});
+  document.getElementById('lbShopGemGrid').addEventListener('click',e=>{if(e.target.closest('button[data-pack]'))document.getElementById('lbShopMsg').textContent='Compra de cristais com dinheiro real: em breve.'});
+  document.getElementById('lbRnOk').addEventListener('click',()=>renameDo());document.getElementById('lbRnIn').addEventListener('keydown',e=>{if(e.key==='Enter')renameDo()});
   document.getElementById('lbAccForm').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)accAct(b.dataset.a)});
 })();
-// V136: pacotes de cristal (1 R$ = 100 cristais) e Ticket de Codinome. Por enquanto so VITRINE: sem cobranca (o saldo de cristal e a compra entram no Pacote 3, com o servidor).
+// V137: LOJA. Secao CRISTAL = so os pacotes (1 R$ = 100 cristais; sem cobranca ainda). Secao OURO = a loja de verdade, com categorias; cada item pode custar ouro, cristal ou os dois.
 const GEM_PACKS=[{rs:5,g:500,s:30},{rs:10,g:1000,s:36},{rs:20,g:2000,s:42},{rs:50,g:5000,s:50}];
-const TICKET_RENAME={nm:'Ticket de Codinome',price:1000};   // 1.000 cristais = R$ 10
-let SHOP_TAB='gold';
+const SHOP_CATS=[{id:'misc',nm:'DIVERSOS'},{id:'skins',nm:'SKINS'},{id:'emojis',nm:'EMOJIS'},{id:'relics',nm:'RELÍQUIAS'}];   // 'RELÍQUIAS' = nome PROVISORIO da categoria de joias/artefatos: troque aqui
+const SHOP_CAT_SOON={skins:'Skins para montarias e pilotos chegam em breve.',emojis:'Novos emojis de batalha chegam em breve.',relics:'Joias e artefatos com bônus chegam em breve.'};
+const TICKET_RENAME={nm:'Ticket de Codinome',price:1000};   // o preco de verdade vem do servidor (fb_me.ticket_price)
+let SHOP_TAB='gold',SHOP_CAT='misc';
+// V138: pacotes de OURO comprados com CRISTAIS (1 cristal = 20 ouro). A lista e os precos vem do servidor (fb_gold_pack_list); esta e so a reserva para exibir.
+const GOLD_PACKS_FALLBACK=[{code:'gold_2000',gems:100,coins:2000},{code:'gold_5000',gems:250,coins:5000},{code:'gold_10000',gems:500,coins:10000}];
+function goldPacks(){return(ACC.goldPacks&&ACC.goldPacks.length)?ACC.goldPacks:GOLD_PACKS_FALLBACK}
+// confirmacao com segundo toque (3,5 s) para gastar cristais (valem dinheiro real)
+const CONF={key:'',t:0};let SHOP_BUSY=false;
+function shopConfirm(key,btn){
+  if(CONF.key===key&&Date.now()-CONF.t<3500)return true;
+  CONF.key=key;CONF.t=Date.now();if(btn){btn.classList.add('conf');btn.textContent='CONFIRMAR?'}
+  setTimeout(()=>{if(CONF.key===key){CONF.key='';try{if(document.getElementById('lbShop').classList.contains('show'))shopRender()}catch(_){}}},3600);
+  return false}
 function shopTab(t){SHOP_TAB=t==='gem'?'gem':'gold';document.querySelectorAll('#lbShopCur button').forEach(b=>b.classList.toggle('on',b.dataset.cur===SHOP_TAB));
   document.getElementById('lbShopGold').classList.toggle('hidden',SHOP_TAB==='gem');document.getElementById('lbShopGem').classList.toggle('hidden',SHOP_TAB!=='gem');
   document.getElementById('lbShopMsg').textContent=SHOP_TAB==='gem'?'Compra de cristais com dinheiro real: em breve.':(ACC.server?'':'Modo local: o ouro e as compras ficam só neste aparelho até o servidor ser configurado.')}
-function shopOpen(t){lbOpen('lbShop');shopTab(t||'gold');shopRender()}
+function shopCat(c){if(!SHOP_CATS.some(x=>x.id===c))c='misc';SHOP_CAT=c;document.getElementById('lbShopMsg').textContent='';shopRender()}
+function shopOpen(t,c){lbOpen('lbShop');if(c&&SHOP_CATS.some(x=>x.id===c))SHOP_CAT=c;shopTab(t||'gold');shopRender()}
 function shopGemRender(){
-  let h=GEM_PACKS.map(p=>'<div class="shCard gem"><div class="shPrev"><i class="peGem big" style="--gs:'+p.s+'px"></i></div><b>'+p.g.toLocaleString('pt-BR')+'</b><small>cristais</small><button type="button" class="shBtn real" disabled>R$ '+p.rs+',00</button></div>').join('');
-  h+='<div class="shCard gem tk"><div class="shPrev"><svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true"><path d="M4 6h56v10a4 4 0 000 8v10H4V24a4 4 0 000-8z" fill="#f4d27a" stroke="#6b3f0a" stroke-width="2.5"/><path d="M42 8v24" stroke="#6b3f0a" stroke-width="2" stroke-dasharray="3 3"/><path d="M12 14h22M12 20h18M12 26h14" stroke="#8a5b12" stroke-width="2.5" stroke-linecap="round"/></svg></div><b>'+TICKET_RENAME.nm+'</b><small>Troca de nome · 1 uso</small><button type="button" class="shBtn poor" disabled><i class="peGem"></i>'+coinFmt(TICKET_RENAME.price)+'</button></div>';
-  document.getElementById('lbShopGemGrid').innerHTML=h;
+  document.getElementById('lbShopGemGrid').innerHTML=GEM_PACKS.map(p=>'<div class="shCard gem"><div class="shPrev"><i class="peGem big" style="--gs:'+p.s+'px"></i></div><b>'+p.g.toLocaleString('pt-BR')+'</b><small>cristais</small><button type="button" class="shBtn real" data-pack="'+p.g+'">R$ '+p.rs+',00</button></div>').join('');
+}
+function shopGoldCard(p,i){
+  const can=(PROG.gems|0)>=p.gems&&ACC.server&&ACC.p3,sz=[30,38,48][i]||48;
+  return '<div class="shCard gold"><div class="shPrev"><i class="peCoin big" style="--gs:'+sz+'px"></i></div><b>'+coinFmt(p.coins)+'</b><small>ouro</small>'
+    +'<button type="button" class="shBtn buy'+(can?'':' poor')+'" data-gp="'+p.code+'"><i class="peGem"></i>'+coinFmt(p.gems)+'</button></div>';
+}
+function shopTicketCard(){
+  const price=ACC.tkPrice||TICKET_RENAME.price,n=PROG.tickets|0,can=(PROG.gems|0)>=price&&ACC.server&&ACC.p3;
+  return '<div class="shCard tkt"><div class="shPrev"><svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true"><path d="M4 6h56v10a4 4 0 000 8v10H4V24a4 4 0 000-8z" fill="#f4d27a" stroke="#6b3f0a" stroke-width="2.5"/><path d="M42 8v24" stroke="#6b3f0a" stroke-width="2" stroke-dasharray="3 3"/><path d="M12 14h22M12 20h18M12 26h14" stroke="#8a5b12" stroke-width="2.5" stroke-linecap="round"/></svg></div>'
+    +'<b>'+TICKET_RENAME.nm+'</b><small>'+(n>0?'Você tem '+n:'Troca de nome · 1 uso')+'</small>'
+    +(n>0?'<button type="button" class="shBtn" data-tk="use">USAR TICKET</button>':'')
+    +'<button type="button" class="shBtn buy'+(can?'':' poor')+(n>0?' sm':'')+'" data-tk="buy"><i class="peGem"></i>'+coinFmt(price)+'</button></div>';
 }
 function shopRender(){
   document.getElementById('lbShopCoins').textContent=curFmt(PROG.coins);document.getElementById('lbShopGems').textContent=curFmt(PROG.gems);shopGemRender();
-  const av='imagens/avatar_piloto_'+myPilot()+'.png',owned=id=>PROG.frames.indexOf(id)>=0;
-  let h='<div class="shCard'+(PROG.frame===''?' eq':'')+'"><div class="shPrev"><div class="shAv"><img src="'+av+'" alt=""></div></div><b>Sem moldura</b><small>Padrão</small>'
-    +(PROG.frame===''?'<button type="button" class="shBtn eq" disabled>EM USO</button>':'<button type="button" class="shBtn" data-fr="" data-act="eq">USAR</button>')+'</div>';
-  for(const f of FRAMES){const o=owned(f.id),eq=PROG.frame===f.id,can=(PROG.coins|0)>=f.price;
-    h+='<div class="shCard'+(eq?' eq':'')+'" style="--fc:'+f.c+'"><div class="shPrev"><div class="shAv"><img src="'+av+'" alt=""><img class="avFr" src="imagens/moldura_'+f.id+'.png" alt="" style="width:'+(100/(f.hole*.97)).toFixed(1)+'%"></div></div>'
-      +'<b>'+f.nm+'</b><small>Moldura</small>'
-      +(eq?'<button type="button" class="shBtn eq" disabled>EM USO</button>':(o?'<button type="button" class="shBtn" data-fr="'+f.id+'" data-act="eq">USAR</button>'
-        :'<button type="button" class="shBtn buy'+(can?'':' poor')+'" data-fr="'+f.id+'" data-act="buy"><i class="peCoin">$</i>'+coinFmt(f.price)+'</button>'))+'</div>'}
-  document.getElementById('lbShopGrid').innerHTML=h;
+  document.getElementById('lbShopCats').innerHTML=SHOP_CATS.map(c=>'<button type="button" data-cat="'+c.id+'"'+(c.id===SHOP_CAT?' class="on"':'')+'>'+c.nm+'</button>').join('');
+  const grid=document.getElementById('lbShopGrid');
+  if(SHOP_CAT!=='misc'){grid.innerHTML='<div class="shSoon"><b>EM BREVE</b><span>'+(SHOP_CAT_SOON[SHOP_CAT]||'')+'</span></div>';return}
+  // V139: as molduras NAO sao mais vendidas: viraram recompensa do Ranqueado (quem ja comprou continua com a sua, permanente)
+  let h=shopTicketCard()+goldPacks().map(shopGoldCard).join('');
+  h+='<div class="shCard info"><div class="shPrev"><svg viewBox="0 0 40 40" width="44" height="44" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#ffd166" stroke-width="5"/><circle cx="20" cy="20" r="8" fill="#10253a"/></svg></div><b>Molduras</b><small>Prêmio do Ranqueado</small><button type="button" class="shBtn" data-go="rewards">PRÊMIOS</button></div>';
+  grid.innerHTML=h;
+}
+// V137: compra do Ticket de Codinome (cristais) e troca de nome. Tudo calculado no servidor (fb_buy_rename_ticket / fb_rename).
+function idErrMsg(e){const m=String((e&&e.message)||e||'');
+  if(/insufficient_gems/.test(m))return 'Cristais insuficientes.';
+  if(/no_ticket/.test(m))return 'Você não tem Ticket de Codinome. Compre um na loja.';
+  if(/same_name/.test(m))return 'Esse já é o seu nome atual.';
+  if(/invalid_name/.test(m))return 'Nome inválido: use 2 a 16 caracteres (letras, números e espaço).';
+  if(/invalid_pilot/.test(m))return 'Escolha o piloto.';
+  if(/identity_exists/.test(m))return 'Seu piloto e nome já estão definidos.';
+  if(/item_unavailable/.test(m))return 'Item indisponível no momento.';
+  if(/no_profile/.test(m))return 'Perfil não encontrado no servidor. Feche e abra o jogo.';
+  if(/login_required|JWT/i.test(m))return 'Sem conexão com a conta. Tente de novo.';
+  return 'Não foi possível concluir: '+m}
+async function shopTicket(act,btn){
+  const msg=document.getElementById('lbShopMsg');
+  if(act==='use'){if((PROG.tickets|0)>0){lbClose('lbShop');renameOpen()}return}
+  if(!(ACC.server&&ACC.p3)){msg.textContent='Indisponível: o servidor de cristais ainda não está ativo (rode o 01_estrutura.sql).';return}
+  const price=ACC.tkPrice||TICKET_RENAME.price;
+  if((PROG.gems|0)<price){msg.textContent='Cristais insuficientes: faltam '+coinFmt(price-(PROG.gems|0));return}
+  if(SHOP_BUSY)return;
+  if(!shopConfirm('tk',btn)){msg.textContent='Toque de novo para confirmar: Ticket de Codinome por '+coinFmt(price)+' cristais.';return}
+  CONF.key='';SHOP_BUSY=true;msg.textContent='Comprando...';
+  try{const d=await accRpc('fb_buy_rename_ticket');accIdApply(d);msg.textContent='Ticket de Codinome comprado! Use em USAR TICKET ou em Configurações.'}
+  catch(e){msg.textContent=idErrMsg(e)}
+  SHOP_BUSY=false;lbEconRefresh();
+}
+async function shopGoldPack(code,btn){
+  const msg=document.getElementById('lbShopMsg'),p=goldPacks().find(x=>x.code===code);if(!p||SHOP_BUSY)return;
+  if(!(ACC.server&&ACC.p3)){msg.textContent='Indisponível: o servidor de cristais ainda não está ativo (rode o 01_estrutura.sql e o 04_pacotes_ouro.sql).';return}
+  if((PROG.gems|0)<p.gems){msg.textContent='Cristais insuficientes: faltam '+coinFmt(p.gems-(PROG.gems|0));return}
+  if(!shopConfirm('gp:'+code,btn)){msg.textContent='Toque de novo para confirmar: '+coinFmt(p.coins)+' de ouro por '+coinFmt(p.gems)+' cristais.';return}
+  CONF.key='';SHOP_BUSY=true;msg.textContent='Comprando...';
+  try{const d=await accRpc('fb_buy_gold_pack',{p_code:code});accIdApply(d);msg.textContent='+'+coinFmt(p.coins)+' de ouro!'}
+  catch(e){msg.textContent=idErrMsg(e)}
+  SHOP_BUSY=false;lbEconRefresh();
+}
+function renameOpen(){lbOpen('lbRename');$lb('lbRnIn').value='';$lb('lbRnMsg').textContent='';$lb('lbRnCur').textContent=PROG.name||'';$lb('lbRnTk').textContent=(PROG.tickets|0);setTimeout(()=>{try{$lb('lbRnIn').focus()}catch(_){}},60)}
+async function renameDo(){
+  const msg=$lb('lbRnMsg'),v=$lb('lbRnIn').value.replace(/\s+/g,' ').trim();
+  if(!(ACC.server&&ACC.p3)){msg.textContent='Indisponível: servidor de cristais não ativo.';return}
+  if(v.length<2||v.length>16||!/^[A-Za-zÀ-ÿ0-9 ]+$/.test(v)){msg.textContent='Use 2 a 16 caracteres: letras, números e espaço.';return}
+  if(v===PROG.name){msg.textContent='Esse já é o seu nome atual.';return}
+  $lb('lbRnOk').disabled=true;msg.textContent='Salvando...';
+  try{const d=await accRpc('fb_rename',{p_name:v});accIdApply(d);lbClose('lbRename');lbToast('Nome alterado para '+PROG.name)}
+  catch(e){msg.textContent=idErrMsg(e)}
+  $lb('lbRnOk').disabled=false;
 }
 async function shopAct(id,act){
   const msg=document.getElementById('lbShopMsg'),f=frameOf(id);
@@ -4570,6 +4681,7 @@ async function accAct(a){
   _e.apply(this,arguments);
   endAgain.textContent='REVANCHE';endAgain.disabled=false;endAgain.classList.remove('pulse');endChange.textContent='SAIR';endChange.style.display='';
   if(online)liveSet(true);
+  try{if(online&&NET.ranked)rkJoin()}catch(_){}   // V139: registra a partida ranqueada no servidor
   try{const pl=document.getElementById('hudPAv'),en=document.getElementById('hudEAv'),me=online?mySide:'player';
     avFrameSet(pl&&pl.parentNode,me==='player'?PROG.frame:(online?NET.peerFrame:''));avFrameSet(en&&en.parentNode,me==='enemy'?PROG.frame:(online?NET.peerFrame:''))}catch(_){}
 }}
@@ -4617,7 +4729,7 @@ setTimeout(accInit,400);
       +'<div class="pc" role="radio" tabindex="0" aria-checked="false" data-p="f"><span class="ck">✓</span><div class="st"><img src="imagens/piloto_f_corpo.png" alt="Pilota feminina"></div><div class="lb">PILOTA</div></div>'
       +'<form class="pf" novalidate><label for="pilNm">NOME DO PILOTO</label><div class="rw"><input id="pilNm" maxlength="16" autocomplete="off" placeholder="Digite seu nome"><button type="button" class="dc" id="pilDice" aria-label="Sugerir nome">SORTEAR</button></div>'
       +'<div class="ht" id="pilHt" aria-live="polite">2 a 16 caracteres: letras, números e espaço.</div><button type="submit" class="go" id="pilGo" disabled>CONFIRMAR</button>'
-      +'<div class="nt">O piloto e o nome ficam salvos na sua conta.</div><button type="button" class="cancel" id="pilCancel" style="display:none">CANCELAR</button></form></div></div>'
+      +'<div class="nt">Atenção: o piloto <b>não pode ser trocado depois</b>. O nome só muda com o Ticket de Codinome (loja).</div><button type="button" class="cancel" id="pilCancel" style="display:none">CANCELAR</button></form></div></div>'
       +'<div class="dn"><h1>BEM-VINDO AO FRONT!</h1><div class="bd"><img id="pilAv" alt=""><div style="text-align:left"><b id="pilDn"></b><small>Montaria inicial: <b style="font-size:13px">Venex</b></small></div></div>'
       +'<img class="cd" id="pilCd" alt="Piloto no Venex"><button type="button" class="go" id="pilEnter" style="max-width:360px;margin:12px auto 0">ENTRAR NO QUARTEL</button></div></div>';
     document.body.appendChild(d);
@@ -4633,8 +4745,13 @@ setTimeout(accInit,400);
     ui.nm.addEventListener('input',check);
     d.querySelector('#pilDice').addEventListener('click',()=>{const l=SUG[ui.p||'m'];ui.nm.value=l[Math.floor(Math.random()*l.length)];check()});
     d.querySelector('#pilCancel').addEventListener('click',()=>d.classList.remove('show'));
-    d.querySelector('form').addEventListener('submit',e=>{e.preventDefault();if(ui.go.disabled)return;const name=valid(ui.nm.value)[1];
-      PROG.pilot=ui.p;PROG.name=name;progSave();
+    d.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();if(ui.go.disabled)return;let name=valid(ui.nm.value)[1];
+      if(ACC.server&&ACC.p3){   // V137: o servidor grava piloto e nome UMA vez (depois so o Ticket de Codinome troca o nome)
+        ui.go.disabled=true;ui.ht.textContent='Salvando...';ui.ht.classList.remove('er');
+        try{const r=await ACC.sb.rpc('fb_identity_create',{p_name:name,p_pilot:ui.p});if(r.error)throw r.error;accIdApply(r.data);name=PROG.name}
+        catch(er){const m=String((er&&er.message)||er);if(/identity_exists/.test(m)){try{await accIdentity()}catch(_){}d.classList.remove('show','done');try{lbRender()}catch(_){}return}
+          ui.ht.textContent=idErrMsg(er);ui.ht.classList.add('er');ui.go.disabled=false;return}
+      }else{PROG.pilot=ui.p;PROG.name=name;progSave()}
       try{if(ACC.sb&&ACC.user)ACC.sb.auth.updateUser({data:{pilot:ui.p,pilot_name:name}}).catch(()=>{})}catch(_){}
       d.querySelector('#pilAv').src='imagens/avatar_piloto_'+ui.p+'.png';d.querySelector('#pilCd').src='imagens/venaurum_'+ui.p+'_card.png';d.querySelector('#pilDn').textContent=name;
       d.classList.remove('show','done');try{lbRender();lbToast('Bem-vindo, '+name+'!')}catch(_){}});   // V89: vai direto para o lobby
@@ -4649,8 +4766,7 @@ setTimeout(accInit,400);
   }
   (function pilHooks(){
     // Configurações > TROCAR PILOTO
-    try{const acc=document.getElementById('lbAccBtn');if(acc){const b=document.createElement('button');b.type='button';b.className='lbOk lbSnd';b.textContent='TROCAR PILOTO';acc.parentNode.appendChild(b);
-      b.addEventListener('click',()=>{lbClose('lbCfg');pilOpen(true)})}}catch(_){}
+    // V137: REMOVIDO o botao TROCAR PILOTO: o piloto (sexo) e escolhido UMA vez, na criacao da conta, e o servidor trava.
     // online: entra direto com a montaria do Quartel (sem tela de seleção)
     const _o=openOnlineSelection;openOnlineSelection=function(){_o.apply(this,arguments);try{if(online&&!NET.myHero&&NET.hadPeer&&!NET.started)onlinePickHero(LB.play||lbPickMount())}catch(_){}};
     // primeiro acesso de quem ainda não escolheu piloto
@@ -5244,8 +5360,9 @@ function chFit(){const st=document.getElementById('chStage');if(!st)return;st.st
 function chHint(){const m=lbMount(),e=document.getElementById('chHint');if(e)e.textContent=m?('SUA MONTARIA: '+LB_INFO[m].nm):'SUA MONTARIA SERÁ SORTEADA NA PARTIDA'}
 function chOpen(){CH.from=false;modeScreen.classList.add('hidden');document.getElementById('casualHub').classList.remove('hidden');document.body.classList.add('chOn');chFit();chHint()}
 function chClose(){const h=document.getElementById('casualHub');if(h)h.classList.add('hidden');document.body.classList.remove('chOn')}
-function chBackTo(){if(CH.from){document.getElementById('casualHub').classList.remove('hidden');document.body.classList.add('chOn');chFit();chHint();return}modeScreen.classList.remove('hidden')}
+function chBackTo(){if(RK.from){rkSelBack();return}if(CH.from){document.getElementById('casualHub').classList.remove('hidden');document.body.classList.add('chOn');chFit();chHint();return}modeScreen.classList.remove('hidden')}
 function chStart(kind){
+  Q.ranked=false;RK.from=false;   // V139: casual / amigo nao valem ELO
   const hPick=lbPickMount();LB.play=hPick;CH.from=true;chClose();
   document.getElementById('olTitle').textContent=kind==='friend'?'CONTRA UM AMIGO':'PARTIDA ONLINE';
   document.getElementById('olSub').textContent=kind==='friend'?'Crie uma sala ou entre com o código de um amigo':'1 contra 1 · busca automática de adversário';
@@ -5268,7 +5385,215 @@ function hudRkOne(id,xp){const el=document.getElementById(id);if(!el)return;
 function hudRankSet(){const me=online?mySide:'player',mine=PROG.xp|0,peer=(online&&typeof NET.peerXp==='number')?NET.peerXp:null;
   hudRkOne('hudPRk',me==='player'?mine:peer);hudRkOne('hudERk',me==='enemy'?mine:peer)}
 // ===================================================================================================================
-// V136: ICONES de moeda e cristal. Padrao = opcao A. Para testar: abra o jogo com ?icones=a, ?icones=b ou ?icones=c (fica salvo no aparelho).
+
 // ===================================================================================================================
-(function uiIcons(){let s='a';try{const q=new URLSearchParams(location.search).get('icones');if(q&&/^[abc]$/.test(q))localStorage.setItem('fb_icones',q);s=localStorage.getItem('fb_icones')||'a'}catch(_){}
-  if(!/^[abc]$/.test(s))s='a';const r=document.documentElement.style;r.setProperty('--ic-coin',"url('imagens/ui/moeda_"+s+".png')");r.setProperty('--ic-gem',"url('imagens/ui/cristal_"+s+".png')")})();
+// V140: MODO RANQUEADO (cliente). Servidor: sql/07_ranqueado.sql. Telas: lobby > RANQUEADO > JOGAR > (1 contra 1 | 2 contra 2 EM BREVE).
+// - pontos FIXOS por partida (1v1 +10/-8), 7 ligas de 120 pontos por divisao, rebaixamento possivel, protecao de 1 partida ao subir de liga
+// - fila propria (canal 'fqr-<versao>'), pareia por pontos proximos (a janela cresce com a espera)
+// - no INICIO da batalha cada jogador registra a partida (fb_ranked_join); no FIM relata o resultado (fb_ranked_report)
+// - pontos, ligas, temporadas (60 dias), bonus de +20% e molduras de premio sao calculados SO no servidor
+// ===================================================================================================================
+const RK_REWARDS_FALLBACK=[{min_rank:1,max_rank:1,frame:'lendario'},{min_rank:2,max_rank:10,frame:'diamante'},{min_rank:11,max_rank:20,frame:'ouro'},{min_rank:21,max_rank:30,frame:'prata'},{min_rank:31,max_rank:40,frame:'bronze'}];
+const RK_LG=[{n:'Bronze',c:'#e0975a',d:'#7a4a22'},{n:'Prata',c:'#eef2f7',d:'#6b7684'},{n:'Ouro',c:'#ffd84a',d:'#b07a08'},{n:'Platina',c:'#86f2dc',d:'#1c8a7b'},{n:'Diamante',c:'#9be9ff',d:'#2b70c9'},{n:'Mestre',c:'#ff8fcf',d:'#a01f68'},{n:'Lendário',c:'#dcb0ff',d:'#6b2cc0'}];
+let RK_UID=0;
+const rkSleep=ms=>new Promise(r=>setTimeout(r,ms));
+function rkEsc(t){return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function rkDays(sec){sec=Math.max(0,sec|0);if(sec>=86400){const d=Math.ceil(sec/86400);return d+(d===1?' dia':' dias')}const h=Math.floor(sec/3600);return h>=1?h+' h':Math.max(1,Math.floor(sec/60))+' min'}   // dias arredondados para cima
+function rkD(){return(RK.data&&(RK.data.division_pts|0)>0)?RK.data.division_pts|0:120}
+function rkMode(m){return RK.data&&RK.data.modes&&RK.data.modes[m||'1v1']||null}
+// liga a partir dos pontos: 0 Bronze ... 6 Lendario (sem divisao). Divisao III e a de baixo, I a de cima.
+function lgInfo(pts,D){
+  D=D||rkD();pts=Math.max(0,pts|0);const S=3*D,idx=Math.min(6,Math.floor(pts/S)),div=idx>=6?0:3-Math.floor((pts%S)/D),B=RK_LG[idx];
+  const start=idx>=6?idx*S:idx*S+(3-div)*D,into=idx>=6?0:pts-start;
+  const next=idx>=6?'':(div>1?B.n+' '+'I'.repeat(div-1):(idx+1>=6?'Lendário':RK_LG[idx+1].n+' III'));
+  return{idx,div,name:idx>=6?'Lendário':B.n+' '+'I'.repeat(div),base:B.n,c:B.c,d:B.d,into,need:D,next,max:idx>=6}}
+function lgBadge(L,px){
+  return '<span class="lgB classBadge" role="img" aria-label="'+rkEsc(L.name)+'" title="'+rkEsc(L.name)+'" style="--classSize:'+px+'px;--c1:'+L.c+'">'+classArt('elo',CLASS_ELO[L.idx],L.max?0:4-L.div,L.name)+'</span>'}
+
+function rkFrameList(){   // molduras equipaveis: compradas (permanentes) + ganhas em temporada (ainda validas). Se for das duas, vale a permanente.
+  const out=[],now=Date.now(),perm={};
+  for(const id of (PROG.frames||[]))if(frameOf(id)){perm[id]=1}
+  for(const t of (PROG.tempFrames||[])){const ex=Date.parse(t.expires_at);if(ex>now&&frameOf(t.frame)&&!perm[t.frame]){out.push({id:t.frame,temp:true,left:Math.floor((ex-now)/1000),season:t.season,place:t.place})}}
+  for(const id of Object.keys(perm))out.push({id,temp:false});
+  return out}
+function rkFrameHtml(id,px){const f=id?frameOf(id):null,av='imagens/avatar_piloto_'+myPilot()+'.png';
+  return '<div class="rhFr" style="--s:'+px+'px"><img src="'+av+'" alt="">'+(f?'<img class="avFr" src="imagens/moldura_'+f.id+'.png" alt="" style="width:'+(100/(f.hole*.97)).toFixed(1)+'%">':'')+'</div>'}
+function rkApplyMe(d){   // guarda o que o servidor mandou: molduras de temporada, moldura equipada, meus pontos (para a fila), XP e ouro
+  if(!d||!d.season||!d.modes)return;
+  PROG.tempFrames=(Array.isArray(d.frames)?d.frames:[]).map(x=>({frame:String(x.frame),expires_at:x.expires_at,season:x.season,place:x.place}));
+  if(typeof d.frame==='string')PROG.frame=d.frame;
+  const m1=d.modes['1v1'];if(m1&&typeof m1.pts==='number')Q.pts=m1.pts|0;
+  if(typeof d.xp==='number')PROG.xp=d.xp|0;if(typeof d.coins==='number')PROG.coins=d.coins|0;   // o servidor e a fonte da verdade (o bonus do ranqueado entra por la)
+  progSave();try{lbEconRefresh();if(document.getElementById('lobby'))lbRender()}catch(_){}
+  try{const seen=JSON.parse(localStorage.getItem('fb_rk_seen')||'[]'),fresh=PROG.tempFrames.filter(f=>seen.indexOf(f.season+':'+f.frame)<0);
+    if(fresh.length){localStorage.setItem('fb_rk_seen',JSON.stringify(seen.concat(fresh.map(f=>f.season+':'+f.frame)).slice(-40)));
+      const f0=fresh[0],nm=(frameOf(f0.frame)||{nm:f0.frame}).nm;setTimeout(()=>{try{lbToast('Temporada '+f0.season+': você ficou em #'+f0.place+' e ganhou a moldura '+nm+'!')}catch(_){}},1600)}}catch(_){}
+}
+async function rkMeQuiet(){try{const d=await accRpc('fb_ranked_me');if(d&&d.season&&d.modes){RK.data=d;ACC.rk=true;rkApplyMe(d)}else ACC.rk=false}catch(e){ACC.rk=false}}
+async function rkLoadTop(quiet){
+  if(!(ACC.server&&ACC.p3&&ACC.rk))return;
+  const want=RK.mode+'|'+RK.view;RK.topLoading=true;if(!quiet)rkRender();
+  try{const t=await accRpc('fb_ranked_top',{p_mode:RK.mode,p_view:RK.view,p_limit:100});if(want===RK.mode+'|'+RK.view)RK.top=t}
+  catch(e){if(want===RK.mode+'|'+RK.view){RK.top=null;RK.msg='Não foi possível carregar o ranking. Tente de novo.'}}
+  RK.topLoading=false;if(!quiet)rkRender()}
+async function rkLoad(){
+  if(RK.loading)return;RK.loading=true;RK.msg='';
+  try{
+    if(!(ACC.server&&ACC.p3)){RK.msg='Ranqueado indisponível: servidor offline.'}
+    else{const d=await accRpc('fb_ranked_me');RK.data=d;ACC.rk=!!(d&&d.season&&d.modes);if(ACC.rk){rkApplyMe(d);await rkLoadTop(true)}else RK.msg='Ranqueado indisponível.'}
+  }catch(e){const m=String((e&&e.message)||e);ACC.rk=false;RK.msg=/does not exist|schema cache|PGRST202|42883|Could not find/i.test(m)?'O Ranqueado ainda não está instalado no servidor (rode o 07_ranqueado.sql).':'Não foi possível carregar o Ranqueado. Tente de novo.'}
+  RK.loading=false}
+function rkFit(){const k=Math.max(.3,Math.min(window.innerWidth/844,window.innerHeight/390)).toFixed(4);for(const id of ['rhStage','rsStage']){const st=document.getElementById(id);if(st){st.style.setProperty('--rhk',k);st.style.setProperty('--chk',k)}}}
+let rkToastT=0;function rkToast(t){const e=document.getElementById('rsToast');if(!e)return;e.textContent=t;e.classList.add('show');clearTimeout(rkToastT);rkToastT=setTimeout(()=>e.classList.remove('show'),2600)}
+function rkHide(){for(const id of ['rankSel','rankHub']){const h=document.getElementById(id);if(h)h.classList.add('hidden')}document.body.classList.remove('rhOn')}
+// ---- tela de SELECAO (1 contra 1 / 2 contra 2) ----
+function rkSelShow(){document.getElementById('rankHub').classList.add('hidden');document.getElementById('rankSel').classList.remove('hidden');document.body.classList.add('rhOn');rkFit();rkSelRender()}
+function rkSelOpen(){RK.from=false;RK.back='sel';modeScreen.classList.add('hidden');rkSelShow();rkLoad().then(()=>rkSelRender())}
+function rkSelBack(){rkSelShow();rkLoad().then(()=>rkSelRender())}   // volta da busca (os pontos podem ter mudado)
+function rkSelClose(){RK.from=false;rkHide();modeScreen.classList.remove('hidden')}
+function rkSelRender(){
+  const h=document.getElementById('rankSel');if(!h||h.classList.contains('hidden'))return;
+  const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes),$h=id=>document.getElementById(id);
+  const m1=ok?d.modes['1v1']:null,m2=ok?d.modes['2v2']:null;
+  $h('rsSeason').textContent=ok?(String(d.season.name||'').toUpperCase()+' · TERMINA EM '+rkDays(d.season.seconds_left).toUpperCase()):(RK.loading?'CARREGANDO...':'ESCOLHA O MODO');
+  $h('rsW1').textContent='VITÓRIA +'+(m1?m1.pts_win:10);$h('rsL1').textContent='DERROTA \u2212'+(m1?m1.pts_loss:8);
+  $h('rsW2').textContent='VITÓRIA +'+(m2?m2.pts_win:14);$h('rsL2').textContent='DERROTA \u2212'+(m2?m2.pts_loss:10);
+  if(m1){const L=lgInfo(m1.pts);$h('rsB1').innerHTML=lgBadge(L,38)+'<div><b style="color:'+L.c+'">'+L.name.toUpperCase()+'</b><span>'+lbFmt(m1.pts)+' PTS</span></div>'}else $h('rsB1').innerHTML='';
+  h.querySelector('#rsC1').classList.toggle('off',!ok);
+  let hint='';
+  if(!ok)hint=RK.loading?'Carregando o Ranqueado...':(RK.msg||'Ranqueado indisponível.');
+  else if(m1.position)hint='SUA POSIÇÃO NO RANKING GERAL: #'+m1.position+' · '+(m1.wins|0)+'V '+(m1.losses|0)+'D';
+  else hint=m1.qualified?'':Math.max(0,(m1.min_matches|0)-(m1.matches|0))+' PARTIDAS PARA ENTRAR NO RANKING E CONCORRER AOS PRÊMIOS ('+(m1.matches|0)+'/'+(m1.min_matches|0)+')';
+  $h('rsHint').textContent=hint}
+// ---- painel: ranking, premios e molduras ----
+function rkOpen(tab,back){if(tab)RK.tab=tab;RK.from=false;RK.back=back||'lobby';modeScreen.classList.add('hidden');document.getElementById('rankSel').classList.add('hidden');
+  document.getElementById('rankHub').classList.remove('hidden');document.body.classList.add('rhOn');rkFit();rkRender();rkLoad().then(()=>rkRender())}
+function rkPanelClose(){RK.from=false;document.getElementById('rankHub').classList.add('hidden');if(RK.back==='sel'){rkSelShow();rkSelRender()}else{document.body.classList.remove('rhOn');modeScreen.classList.remove('hidden')}}
+function rkRender(){
+  const h=document.getElementById('rankHub');if(!h||h.classList.contains('hidden'))return;
+  const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes),$h=id=>document.getElementById(id),M=ok?d.modes['1v1']:null;
+  $h('rhNm').textContent=PROG.name||'Jogador';
+  try{$h('rhRk').textContent=progRank(PROG.xp|0).name.toUpperCase()}catch(_){}
+  $h('rhAvImg').src='imagens/avatar_piloto_'+myPilot()+'.png';avFrameSet($h('rhAv'),PROG.frame);
+  if(ok){
+    const L=lgInfo(M.pts),min=M.min_matches|0||10,mt=M.matches|0;
+    $h('rhSeason').textContent=String(d.season.name||'').toUpperCase()+' · TERMINA EM '+rkDays(d.season.seconds_left).toUpperCase();
+    $h('rhLg').innerHTML=lgBadge(L,60)+'<div><b style="color:'+L.c+'">'+L.name.toUpperCase()+'</b><span>'+lbFmt(M.pts)+' PONTOS</span></div>';
+    $h('rhProgFill').style.width=(L.max?100:Math.min(100,L.into/L.need*100))+'%';
+    $h('rhProgTx').textContent=L.max?'Liga máxima · os pontos continuam subindo':(L.need-L.into)+' pontos para '+L.next.toUpperCase()+(M.protect>0?' · protegido':'');
+    $h('rhPos').textContent=(M.position?'#'+M.position+' GERAL':'FORA DO RANKING GERAL')+(M.league_position?' · #'+M.league_position+' NA LIGA':'');
+    $h('rhWL').textContent=(M.wins|0)+'V · '+(M.losses|0)+'D';
+    $h('rhQual').textContent=M.qualified?'Classificado para os prêmios':(Math.max(0,min-mt)+' partida'+(min-mt===1?'':'s')+' para concorrer aos prêmios ('+mt+'/'+min+')');
+    $h('rhViewLg').textContent='MINHA LIGA · '+L.base.toUpperCase();
+  }else{
+    $h('rhSeason').textContent=RK.loading?'CARREGANDO...':'INDISPONÍVEL';
+    $h('rhLg').innerHTML='';$h('rhProgFill').style.width='0%';$h('rhProgTx').textContent='';$h('rhPos').textContent='';$h('rhWL').textContent='';$h('rhQual').textContent='';$h('rhViewLg').textContent='MINHA LIGA';
+  }
+  const pl=$h('rhPlay');pl.disabled=!ok;
+  $h('rhMsg').textContent=RK.msg&&!ok?RK.msg:(ok?'VITÓRIA +'+M.pts_win+' · DERROTA \u2212'+M.pts_loss+' · pareamento por pontos próximos':(RK.loading?'Carregando o Ranqueado...':'Ranqueado indisponível.'));
+  document.querySelectorAll('#rhTabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===RK.tab));
+  document.querySelectorAll('#rhSub button').forEach(b=>b.classList.toggle('on',b.dataset.view===RK.view));
+  $h('rhSub').style.display=RK.tab==='rank'?'':'none';
+  $h('rhPane').innerHTML=RK.tab==='rewards'?rkPaneRewards():(RK.tab==='frames'?rkPaneFrames():rkPaneRank());
+}
+function rkPaneRank(){
+  const t=RK.top,rows=(t&&t.rows)||[],M=rkMode(),min=(M&&M.min_matches)||10,lg=RK.view==='league';
+  if(RK.topLoading&&!rows.length)return '<div class="rhEmpty"><span>Carregando o ranking...</span></div>';
+  if(!rows.length)return '<div class="rhEmpty"><b>'+(lg?'LIGA VAZIA':'RANKING VAZIO')+'</b><span>'+(lg?'Ninguém da sua liga jogou partidas ranqueadas nesta temporada ainda.':'Faça '+min+' partidas ranqueadas na temporada para aparecer aqui.')+'</span></div>';
+  let h='<div class="rhHead">'+(lg?'LIGA '+rkEsc(String(t.league||'').toUpperCase())+' · DIVISÕES I, II E III JUNTAS':'TODAS AS LIGAS · TOP 100')+' · '+(t.total|0)+' JOGADOR'+((t.total|0)===1?'':'ES')+'</div><div class="rhList">'+rows.map(r=>{
+    const f=frameOf(r.frame),L=lgInfo(r.pts);
+    return '<div class="rhRow'+(r.me?' me':'')+(r.place<=3?' p'+r.place:'')+(r.qualified?'':' nq')+'"><i class="rhPl">'+r.place+'</i>'+lgBadge(L,22)+'<span class="rhN">'+rkEsc(r.name)+'</span>'+(f?'<em class="rhFd" style="background:'+f.c+'" title="'+rkEsc(f.nm)+'"></em>':'')+'<b>'+lbFmt(r.pts)+'</b><small>'+(r.wins|0)+'V '+(r.losses|0)+'D</small></div>'}).join('')+'</div>';
+  if(t.my_place&&!rows.some(r=>r.me))h+='<div class="rhYou">VOCÊ: #'+t.my_place+(lg?' NA LIGA':' NO RANKING')+'</div>';
+  if(lg&&rows.some(r=>!r.qualified))h+='<div class="rhNote">Jogadores apagados ainda não fizeram '+min+' partidas e não concorrem aos prêmios.</div>';
+  return h}
+function rkPaneRewards(){
+  const rw=(RK.data&&Array.isArray(RK.data.rewards)&&RK.data.rewards.length)?RK.data.rewards:RK_REWARDS_FALLBACK,M=rkMode(),min=(M&&M.min_matches)||10,fd=(RK.data&&RK.data.frame_days)||60;
+  return '<div class="rhRews">'+rw.map(x=>{const f=frameOf(x.frame),lbl=x.min_rank===x.max_rank?'TOP '+x.min_rank:'TOP '+x.min_rank+' AO '+x.max_rank;
+    return '<div class="rhRew" style="--fc:'+(f?f.c:'#e2e8f0')+'">'+rkFrameHtml(x.frame,34)+'<div><b>'+lbl+'</b><small>Moldura '+rkEsc(f?f.nm:x.frame)+'</small></div></div>'}).join('')+'</div>'
+    +'<div class="rhNote">O prêmio sai da sua melhor posição no ranking GERAL (entre os modos). Vale para quem fizer pelo menos '+min+' partidas ranqueadas na temporada. A moldura dura '+fd+' dias a partir do fim da temporada e não é mais vendida na loja.</div>'}
+function rkFrameCard(id,x){const f=id?frameOf(id):null,eq=(PROG.frame||'')===id;
+  return '<div class="rhFc'+(eq?' eq':'')+'" style="--fc:'+(f?f.c:'#e2e8f0')+'">'+rkFrameHtml(id,42)+'<b>'+(f?rkEsc(f.nm):'Sem moldura')+'</b><small>'+(!f?'Padrão':(x.temp?'Expira em '+rkDays(x.left):'Permanente'))+'</small>'
+    +(eq?'<button type="button" class="rhBtn eq" disabled>EM USO</button>':'<button type="button" class="rhBtn" data-eq="'+id+'">USAR</button>')+'</div>'}
+function rkPaneFrames(){
+  const list=rkFrameList();let h='<div class="rhFrames">'+rkFrameCard('',null)+list.map(x=>rkFrameCard(x.id,x)).join('')+'</div>';
+  if(!list.length)h+='<div class="rhNote">Você ainda não tem molduras. Termine a temporada entre os melhores do Ranqueado para ganhar uma. Elas não são mais vendidas na loja.</div>';
+  return h}
+async function rkEquip(id){
+  const el=document.getElementById('rhMsg');
+  try{
+    if(ACC.server&&ACC.rk)await accRpc('fb_equip_frame_v2',{p_frame:id});
+    else if(ACC.server)await accRpc('fb_equip_frame',{p_frame:id});
+    PROG.frame=id;progSave();try{lbEconRefresh()}catch(_){}rkRender();el.textContent=id?'Moldura equipada.':'Moldura removida.'}
+  catch(e){const m=String((e&&e.message)||e);el.textContent=/frame_not_owned/.test(m)?'Você não tem essa moldura (ou ela expirou).':'Não foi possível equipar agora. Tente de novo.';if(/frame_not_owned/.test(m))rkMeQuiet().then(rkRender)}}
+// ---- iniciar a busca (1 contra 1) ----
+function rkStart(){
+  const d=RK.data,onPanel=!document.getElementById('rankHub').classList.contains('hidden');
+  const warn=t=>{if(onPanel)document.getElementById('rhMsg').textContent=t;else rkToast(t)};
+  if(!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes)){warn(RK.msg||'Ranqueado indisponível.');return}
+  if(!PROG.name||!PROG.pilot){warn('Escolha seu piloto e nome antes de jogar o Ranqueado.');return}
+  const m1=d.modes['1v1'],L=lgInfo(m1.pts);
+  const hPick=lbPickMount();LB.play=hPick;RK.from=true;RK.back='sel';rkHide();
+  document.getElementById('olTitle').textContent='PARTIDA RANQUEADA 1 CONTRA 1';document.getElementById('olSub').textContent=d.season.name+' · '+L.name+' · '+lbFmt(m1.pts)+' pontos';
+  Q.ranked=true;Q.pts=m1.pts|0;
+  chooseMode('online')}
+// ---- partida ranqueada: registrar no inicio, relatar no fim ----
+function rkEloLine(html,cls){const e=document.getElementById('rkEloEnd');if(!e)return;e.innerHTML=(String(html).indexOf('<div')===0)?html:'<div class="r1">'+html+'</div>';e.className='rkEloEnd show '+(cls||'')}
+async function rkJoin(){
+  NET.rkSeq=(NET.rkSeq|0)+1;
+  const c=RK.cur={room:NET.code+'#'+NET.rkSeq,joined:false,fail:false,reported:false,skip:false};
+  const e=document.getElementById('rkEloEnd');if(e){e.className='rkEloEnd';e.innerHTML=''}
+  if(!(ACC.server&&ACC.p3&&ACC.rk)||!NET.peerUid){c.skip=true;showToast('Partida ranqueada sem validação: você ou o adversário está sem conta no servidor. Não vale pontos.',4600);return}
+  for(let i=0;i<4&&RK.cur===c;i++){
+    try{await accRpc('fb_ranked_join',{p_room:c.room,p_opp:NET.peerUid});c.joined=true;return}
+    catch(er){const m=String((er&&er.message)||er);if(/match_conflict|invalid_|mode_unavailable/.test(m)){c.fail=true;showToast('Não foi possível registrar a partida ranqueada. Não vale pontos.',4600);return}await rkSleep([1200,2500,4000][i]||4000)}}
+  c.fail=true;if(RK.cur===c)showToast('Sem conexão para registrar a partida ranqueada. Não vale pontos.',4600)}
+function rkOnResult(res){if(!online||!NET.ranked)return;rkReport(res==='win'?'win':(res==='surrender'?'surrender':'loss'))}
+function rkShowResult(d,silent){
+  if(!d)return false;
+  if(d.status==='settled'){
+    if(d.rated){
+      Q.pts=d.pts|0;if(typeof d.xp==='number')PROG.xp=d.xp|0;if(typeof d.coins==='number')PROG.coins=d.coins|0;progSave();
+      const dl=d.delta|0,sign=dl>0?'+':(dl<0?'\u2212':'\u00b1'),cls=dl>0?'up':(dl<0?'down':'flat'),changed=d.league!==d.league_before;
+      let ex=[];
+      if(changed)ex.push((dl>0?'\u2B06 SUBIU PARA ':'\u2B07 CAIU PARA ')+String(d.league).toUpperCase());
+      else if(d.protected)ex.push('PROTEÇÃO DE LIGA: você não foi rebaixado');
+      const bn=[];if((d.bonus_xp|0)>0)bn.push('+'+(d.bonus_xp|0)+' XP');if((d.bonus_gold|0)>0)bn.push('+'+(d.bonus_gold|0)+' ouro');
+      if(bn.length)ex.push('BÔNUS RANQUEADO '+bn.join(' · '));
+      const html='<div class="r1">'+lgBadge(lgInfo(d.pts),32)+'<small>RANQUEADO</small><b>'+sign+Math.abs(dl)+' PONTOS</b><span>'+rkEsc(String(d.league).toUpperCase())+' · '+lbFmt(d.pts)+' pts</span></div>'+(ex.length?'<div class="r2">'+rkEsc(ex.join('  ·  '))+'</div>':'');
+      if(!silent)rkEloLine(html,cls+(changed?(dl>0?' promo':' demo'):''));
+      else try{lbToast('Ranqueado: '+sign+Math.abs(dl)+' pts · '+d.league)}catch(_){}
+      setTimeout(()=>{rkMeQuiet()},1500);   // sincroniza XP, ouro e posicao com o servidor
+    }
+    else if(!silent)rkEloLine('<small>RANQUEADO</small><span>Não valeu pontos: limite de partidas contra o mesmo adversário em 24 h.</span>','warn');
+    return true}
+  if(d.status==='void'){if(!silent)rkEloLine('<small>RANQUEADO</small><span>Partida anulada: os resultados enviados não batem.</span>','warn');return true}
+  return false}
+async function rkReport(result,silent){
+  const c=RK.cur;if(!c||c.reported||c.skip||!NET.ranked)return;c.reported=true;
+  if(!silent)rkEloLine('<small>RANQUEADO</small><span>Calculando pontos...</span>','wait');
+  for(let i=0;i<22&&!c.joined&&!c.fail;i++)await rkSleep(300);
+  if(!c.joined){if(!silent)rkEloLine('<small>RANQUEADO</small><span>Partida sem validação: não valeu pontos.</span>','warn');return}
+  let d=null,ok=false;
+  for(let i=0;i<4&&!ok;i++){
+    try{d=await accRpc('fb_ranked_report',{p_room:c.room,p_result:result});ok=true}
+    catch(e){const m=String((e&&e.message)||e);if(/match_not_active|no_match|invalid_/.test(m)){if(!silent)rkEloLine('<small>RANQUEADO</small><span>Partida sem validação: não valeu pontos.</span>','warn');return}await rkSleep(900*(i+1))}}
+  if(ok&&rkShowResult(d,silent))return;
+  if(!silent)rkEloLine('<small>RANQUEADO</small><span>'+(ok?'Aguardando o adversário confirmar...':'Sem conexão: os pontos serão calculados quando o servidor responder.')+'</span>','wait');
+  rkPoll(c,silent)}
+async function rkPoll(c,silent){   // espera o servidor fechar (o adversario relata, ou passam 90 s e o servidor fecha sozinho)
+  for(let i=0;i<48;i++){await rkSleep(i===0?1200:(i<3?1800:3000));if(RK.cur!==c)return;
+    try{const d=await accRpc('fb_ranked_result',{p_room:c.room});if(d&&(d.status==='settled'||d.status==='void')){rkShowResult(d,silent||game.classList.contains('hidden'));return}}catch(_){}}}
+(function rkInit(){
+  const sel=document.getElementById('rankSel'),hub=document.getElementById('rankHub');if(!sel||!hub)return;
+  const bind=(el,fn)=>{el.addEventListener('click',fn);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})};
+  document.getElementById('rsBack').addEventListener('click',rkSelClose);
+  document.getElementById('rsRank').addEventListener('click',()=>rkOpen('rank','sel'));
+  bind(document.getElementById('rsC1'),rkStart);
+  bind(document.getElementById('rsC2'),()=>rkToast('Ranqueado 2 contra 2 chega em breve. Os pontos já estão definidos: vitória +14 e derrota −10.'));
+  document.getElementById('rhBack').addEventListener('click',rkPanelClose);
+  document.getElementById('rhPlay').addEventListener('click',rkStart);
+  document.getElementById('rhTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b){RK.tab=b.dataset.tab;rkRender()}});
+  document.getElementById('rhSub').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b&&b.dataset.view!==RK.view){RK.view=b.dataset.view;RK.top=null;rkLoadTop(false)}});
+  document.getElementById('rhPane').addEventListener('click',e=>{const b=e.target.closest('button[data-eq]');if(b)rkEquip(b.dataset.eq)});
+  window.addEventListener('resize',rkFit);window.addEventListener('orientationchange',()=>setTimeout(rkFit,200));rkFit();
+})();

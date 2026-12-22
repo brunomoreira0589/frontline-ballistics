@@ -787,3 +787,150 @@ body.chOn #menuSnd{display:none!important}
 #lobby .shCard.gem b{color:#c8f4ff}
 #lobby .shBtn .peGem{width:15px;height:15px}
 #lobby .shBtn:disabled{filter:grayscale(.55) brightness(.85);cursor:default}
+
+/* ===================================================================================================================
+   V137: loja (OURO com categorias / CRISTAL so pacotes), Ticket de Codinome, troca de nome
+   =================================================================================================================== */
+#lobby .lbShopGrid{grid-auto-rows:174px;overflow-y:auto;align-content:start;padding:2px 3px 2px 0;scrollbar-width:thin;scrollbar-color:#c98a1b rgba(0,0,0,.3)}
+#lobby .lbShopGrid.gem{grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(0,1fr);overflow:visible;align-content:stretch}
+#lobby .lbShopTabs{align-items:center}
+#lobby .lbShopRate{margin-left:auto;margin-right:2px;font:800 10px Arial;letter-spacing:.08em;color:#9fe8ff}
+#lobby .shCard.tkt{border-color:rgba(127,227,255,.5);background:linear-gradient(180deg,rgba(16,50,74,.55),rgba(0,0,0,.3))}
+#lobby .shCard.tkt b{color:#c8f4ff}
+#lobby .shBtn.sm{height:20px;font-size:9px;margin-top:2px}
+#lobby .shBtn.sm .peGem{width:13px;height:13px}
+#lobby .shCard.tkt .shBtn:not(.sm){margin-top:auto}
+#lobby .shBtn.buy .peGem,#lobby .shBtn .peGem{width:15px;height:15px}
+#lobby .shSoon{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed rgba(255,214,120,.3);border-radius:14px;background:rgba(0,0,0,.2);height:100%;text-align:center;padding:10px}
+#lobby .shSoon b{font:900 15px Georgia,serif;letter-spacing:.16em;color:#ffd166}
+#lobby .shSoon span{font:700 11px Arial;color:#b9c4da}
+#lobby .lbRnBox{width:430px}
+#lobby .lbRnInfo{font:700 12px/1.5 Arial;color:#c9d6ea;margin:4px 0 8px}
+#lobby .lbRnInfo b{color:#ffd166}
+#lobby #lbNameIn[readonly]{opacity:.8;cursor:default}
+
+/* V138: pacotes de ouro (cristal -> ouro) e botao de confirmacao */
+#lobby .shCard.gold .peCoin.big{width:var(--gs,40px);height:var(--gs,40px)}
+#lobby .shCard.gold b{color:#ffe7a8}
+#lobby .shBtn.conf{background:linear-gradient(180deg,#bdf3ff,#5fd3f2 45%,#1a8fc0);color:#06263a;box-shadow:0 2px 0 #0b4d6e;animation:shConf .5s ease-in-out infinite alternate}
+@keyframes shConf{to{filter:brightness(1.18)}}
+@media (prefers-reduced-motion:reduce){#lobby .shBtn.conf{animation:none}}
+
+/* ===================================================================================================================
+   V139: tela RANQUEADO, linha de ELO no fim da partida
+   =================================================================================================================== */
+.rhScreen{position:fixed;inset:0;z-index:30;overflow:hidden;font-family:Inter,Arial,sans-serif;color:#eef6ff;background:#07051a;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body.rhOn #menuSnd{display:none!important}
+.rhScreen .rhBg{position:absolute;inset:-3%;background:url('imagens/lobby_fundo.jpg') 50% 42%/cover;filter:saturate(1.05) brightness(.5) blur(2px)}
+.rhScreen .rhShade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(8,5,24,0) 20%,rgba(8,5,24,.72) 90%),linear-gradient(180deg,rgba(8,5,24,.55),rgba(8,5,24,0) 26%)}
+.rhScreen .rhStage{position:absolute;left:50%;top:50%;width:844px;height:390px;transform:translate(-50%,-50%) scale(var(--rhk,1));transform-origin:50% 50%}
+.rhScreen button{font-family:inherit;cursor:pointer}
+.rhScreen :focus-visible{outline:2px solid #ffd166;outline-offset:3px}
+.rhPanel{position:absolute;top:62px;height:314px;border-radius:18px;background:linear-gradient(180deg,rgba(26,22,58,.86),rgba(10,9,30,.92));box-shadow:0 10px 26px rgba(0,0,0,.6)}
+.rhPanel::after{content:'';position:absolute;inset:0;border-radius:18px;padding:2.5px;background:linear-gradient(160deg,#ffe9a0,#c98a1b 40%,#6b3f0a 70%,#e7b44a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.rhLeft{left:22px;width:262px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
+.rhRight{left:300px;right:22px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.rhMe{display:flex;align-items:center;gap:10px}
+.rhAv{position:relative;flex:none;width:50px;height:50px;border-radius:50%;padding:3px;background:conic-gradient(#ffe28a,#c98a1b,#7a4a0a,#ffe28a)}
+.rhAv>img:first-child{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#10253a;display:block}
+.rhAv.hasFr{padding:0;background:none;margin:8px 10px 8px 8px}
+.rhAv img.avFr{height:auto!important;max-width:none!important;border-radius:0!important;background:none!important;object-fit:contain!important}
+.rhMeTx{min-width:0}.rhMeTx b{display:block;font:800 15px Arial;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rhMeTx small{font:800 10px Arial;letter-spacing:.14em;color:#ffd166}
+.rhEloBox{text-align:center;padding:6px 0 2px;border-top:1px solid rgba(255,214,120,.2);border-bottom:1px solid rgba(255,214,120,.2)}
+.rhEloBox small{display:block;font:800 10px Arial;letter-spacing:.3em;color:#9fe8ff}
+.rhEloBox b{display:block;font:900 40px/1.05 Georgia,serif;background:linear-gradient(180deg,#fff6c8,#ffd860 40%,#e48a16 75%,#ffcf6a);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+.rhStats{display:flex;justify-content:space-between;font:800 11px Arial;letter-spacing:.06em;color:#dbe6f5}
+.rhProg{height:8px;border-radius:6px;background:#1b2236;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden}
+.rhProg i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#7fe3ff,#2a8fd6);transition:width .6s}
+.rhProgTx{font:700 10px Arial;color:#b9c4da;margin-top:-2px}
+.rhPlay{margin-top:auto;height:46px;border-radius:12px;border:2px solid #07101f;font:900 15px Arial;letter-spacing:.08em;color:#2a1205;background:linear-gradient(#fff1b0,#ffd166 40%,#e5932a);box-shadow:0 4px 0 #6b3a08,0 8px 16px rgba(0,0,0,.45)}
+.rhPlay:active{transform:translateY(3px);box-shadow:0 1px 0 #6b3a08}.rhPlay:disabled{filter:grayscale(.7) brightness(.7);cursor:not-allowed}
+.rhMsg{min-height:24px;font:700 10px/1.3 Arial;color:#a5f3fc;text-align:center}
+.rhTabs{display:flex;gap:6px;flex:none}
+.rhTabs button{padding:5px 13px;border-radius:99px;border:1px solid rgba(255,214,120,.35);background:rgba(0,0,0,.25);font:800 10px Arial;letter-spacing:.08em;color:#b9c4da}
+.rhTabs button.on{color:#2a1205;background:linear-gradient(#ffe28a,#e5932a);border-color:#ffe28a}
+.rhPane{flex:1;min-height:0;overflow-y:auto;padding-right:3px;scrollbar-width:thin;scrollbar-color:#c98a1b rgba(0,0,0,.3)}
+.rhList{display:flex;flex-direction:column;gap:4px}
+.rhRow{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;border-radius:9px;background:rgba(0,0,0,.28);border:1px solid rgba(255,214,120,.12);font:700 12px Arial}
+.rhRow.me{border-color:#7fe3ff;background:rgba(40,120,170,.28)}
+.rhRow .rhPl{flex:none;width:28px;text-align:center;font:900 13px Georgia,serif;font-style:normal;color:#b9c4da}
+.rhRow.p1 .rhPl{color:#ffd24a}.rhRow.p2 .rhPl{color:#dfe6ee}.rhRow.p3 .rhPl{color:#e0975a}
+.rhRow .rhN{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rhRow .rhFd{flex:none;width:9px;height:9px;border-radius:50%;box-shadow:0 0 6px currentColor}
+.rhRow b{flex:none;width:52px;text-align:right;font:900 13px Arial;color:#ffe7a8;font-variant-numeric:tabular-nums}
+.rhRow small{flex:none;width:58px;text-align:right;font:700 10px Arial;color:#9fb3c8}
+.rhEmpty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;border:1px dashed rgba(255,214,120,.3);border-radius:14px;padding:12px}
+.rhEmpty b{font:900 14px Georgia,serif;letter-spacing:.16em;color:#ffd166}.rhEmpty span{font:700 11px Arial;color:#b9c4da}
+.rhFr{position:relative;flex:none;width:var(--s,48px);height:var(--s,48px);border-radius:50%;margin:calc(var(--s,48px)*.3)}   /* a moldura e desenhada ~1,6x maior que o avatar: reserva o espaco */
+.rhFr>img:first-child{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#10253a;display:block}
+.rhFr img.avFr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:auto;max-width:none;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+.rhRews{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rhRew{display:flex;align-items:center;gap:6px;padding:2px 10px 2px 4px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,214,120,.16)}
+.rhRew b{display:block;font:900 13px Georgia,serif;letter-spacing:.06em;color:var(--fc,#ffe7a8)}.rhRew small{font:700 10px Arial;color:#9fb3c8;letter-spacing:.08em;text-transform:uppercase}
+.rhNote{margin-top:8px;font:700 10px/1.45 Arial;color:#9fb3c8}
+.rhFrames{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rhFc{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 8px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,214,120,.18)}
+.rhFc.eq{border-color:#86efac;box-shadow:0 0 0 1px rgba(134,239,172,.35) inset}
+.rhFc b{font:900 12px Georgia,serif;color:var(--fc,#e2e8f0);letter-spacing:.04em}.rhFc small{font:700 9px Arial;letter-spacing:.08em;color:#8fa3bb;text-transform:uppercase;text-align:center}
+.rhBtn{margin-top:4px;width:90%;height:24px;border-radius:8px;border:0;font:900 10px Arial;letter-spacing:.06em;color:#2a1205;background:linear-gradient(180deg,#fff1b0,#ffd166 40%,#e5932a);box-shadow:0 2px 0 #6b3a08}
+.rhBtn.eq{background:rgba(134,239,172,.15);color:#86efac;box-shadow:none;border:1px solid rgba(134,239,172,.5)}
+/* ---- linha de ELO no fim da partida ranqueada ---- */
+.rkEloEnd{display:none;align-items:center;gap:10px;padding:6px 16px;border-radius:12px;background:rgba(8,5,24,.75);border:1px solid rgba(159,232,255,.5);font:800 12px Arial;color:#dbe6f5}
+.rkEloEnd.show{display:flex}
+.rkEloEnd small{font:900 9px Arial;letter-spacing:.2em;color:#9fe8ff}
+.rkEloEnd b{font:900 20px Georgia,serif;font-variant-numeric:tabular-nums}
+.rkEloEnd.up b{color:#86efac}.rkEloEnd.down b{color:#fca5a5}.rkEloEnd.warn{border-color:rgba(255,214,120,.5)}.rkEloEnd.wait span{color:#a5f3fc}
+#lobby .shCard.info{border-color:rgba(255,214,120,.3)}
+@media (prefers-reduced-motion:reduce){.rhProg i{transition:none}}
+
+/* ===================================================================================================================
+   V140: selecao do Ranqueado (1 contra 1 / 2 contra 2), ligas, ranking geral e da liga, fim de partida com pontos
+   =================================================================================================================== */
+.lgB{display:block;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+/* ---- selecao ---- */
+.rsScreen .chTag.rk{border-color:rgba(255,214,120,.85);color:#ffd166}
+.rsBadge{position:absolute;right:12px;top:10px;z-index:3;display:flex;align-items:center;gap:7px;padding:5px 12px 5px 8px;border-radius:12px;background:rgba(8,5,24,.84);border:1px solid rgba(255,214,120,.55)}
+.rsBadge:empty{display:none}
+.rsBadge b{display:block;font:900 12px Georgia,serif;letter-spacing:.06em}.rsBadge span{display:block;font:800 11px Arial;color:#dbe6f5;font-variant-numeric:tabular-nums}
+.rsScreen .chCard.soon .chArt{filter:grayscale(.5) brightness(.62)}
+.rsScreen .chCard.soon{cursor:default}
+.rsScreen .chCard.off{opacity:.7}
+.rsScreen .chChip.rsW{border-color:rgba(134,239,172,.55);color:#86efac}.rsScreen .chChip.rsL{border-color:rgba(252,165,165,.5);color:#fca5a5}
+.rsScreen .chGo.off{background:rgba(120,130,160,.35);color:#cbd5e1;box-shadow:none}
+.rsRankBtn{position:absolute;right:22px;top:14px;height:34px;padding:0 16px;border-radius:99px;border:1px solid rgba(255,214,120,.7);background:linear-gradient(180deg,rgba(60,44,100,.9),rgba(20,14,48,.95));color:#ffe7a8;font:900 11px Arial;letter-spacing:.1em;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.rsRankBtn:active{transform:translateY(2px)}
+.rsToast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%) translateY(8px);max-width:90%;padding:8px 16px;border-radius:99px;background:rgba(8,5,24,.94);border:1px solid #ffd166;font:800 11px Arial;color:#ffe7a8;opacity:0;pointer-events:none;transition:.25s;text-align:center;z-index:6}
+.rsToast.show{opacity:1;transform:translateX(-50%)}
+/* ---- painel ---- */
+.rhLg{display:flex;align-items:center;gap:10px;padding:4px 0 2px;border-top:1px solid rgba(255,214,120,.2)}
+.rhLg b{display:block;font:900 19px Georgia,serif;letter-spacing:.04em}.rhLg span{display:block;font:800 13px Arial;color:#dbe6f5;font-variant-numeric:tabular-nums}
+.rhQual{font:700 10px Arial;color:#9fb3c8;line-height:1.3}
+.rhSub{display:flex;gap:6px;align-items:center;flex:none}
+.rhSub button{padding:4px 11px;border-radius:99px;border:1px solid rgba(159,232,255,.4);background:rgba(0,0,0,.25);font:800 9.5px Arial;letter-spacing:.08em;color:#b9c4da}
+.rhSub button.on{color:#06263a;background:linear-gradient(#bdf3ff,#5fd3f2);border-color:#bdf3ff}
+.rhSub .rhMode{margin-left:auto;font:800 9px Arial;letter-spacing:.1em;color:#8fa3bb;white-space:nowrap}
+.rhHead{font:800 9px Arial;letter-spacing:.1em;color:#9fe8ff;margin:0 0 5px 2px}
+.rhRow .lgB{margin-right:-2px}
+.rhRow.nq{opacity:.55}
+.rhYou{margin-top:6px;padding:6px 10px;border-radius:9px;background:rgba(40,120,170,.28);border:1px solid #7fe3ff;font:900 11px Arial;letter-spacing:.08em;color:#c8f4ff;text-align:center}
+/* ---- fim de partida ranqueada ---- */
+.rkEloEnd{flex-direction:column;align-items:center;gap:3px;padding:6px 16px}
+.rkEloEnd .r1{display:flex;align-items:center;gap:10px}
+.rkEloEnd .r2{font:800 10px Arial;letter-spacing:.04em;color:#cbd5e1;text-align:center}
+.rkEloEnd.flat b{color:#cbd5e1}
+.rkEloEnd.promo{border-color:#ffd166;box-shadow:0 0 16px rgba(255,209,102,.45)}.rkEloEnd.promo .r2{color:#ffe7a8}
+.rkEloEnd.demo{border-color:rgba(252,165,165,.7)}.rkEloEnd.demo .r2{color:#fecaca}
+
+/* V140 visual: classification art only */
+.rkBadge.classBadge{clip-path:none;background:none;box-shadow:none;overflow:visible;flex-direction:column;justify-content:center;gap:1px}
+.rkBadge.classBadge::before{content:none}
+.rkBadge.classBadge.t7{box-shadow:none}
+.classBadge .classArt{display:block;width:100%;height:calc(100% - 5px);min-height:0;object-fit:contain;filter:drop-shadow(0 1px 2px #0008)}
+.classBadge .classPips{display:flex;gap:2px;align-items:center;justify-content:center;height:4px;flex:none;line-height:0}
+.classBadge .classPips:empty{display:none}
+.classBadge .classPips i{display:block;width:4px;height:4px;background:var(--c1,#fff);transform:rotate(45deg);border-radius:0;box-shadow:0 0 2px #000}
+.lgB.classBadge{display:inline-flex;flex:none;width:var(--classSize);height:var(--classSize);flex-direction:column;align-items:center;justify-content:center;gap:1px;vertical-align:middle}
+.lgB.classBadge:has(.classPips:empty) .classArt{height:100%}
+.rhRow .lgB.classBadge{margin-right:-2px}
+#lobby .lbAv .rkBadge.classBadge .classPips i,.rhRow .classPips i{width:3px;height:3px}
+#lobby .lbAv .rkBadge.classBadge .classPips,.rhRow .classPips{gap:1px;height:3px}

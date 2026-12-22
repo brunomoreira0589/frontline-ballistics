@@ -593,7 +593,7 @@ function windUI(){   // V77: atualiza o indicador de vento (direção, força, c
   document.getElementById('wgFill').style.width=(Math.min(m,3)/3*50)+'%';
   box.setAttribute('aria-label','Vento '+(w<0?'para a esquerda':w>0?'para a direita':'calmo')+', '+m.toFixed(1)+' metros por segundo');
 }
-function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
+function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}try{hudRankSet()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
 // V61: removidas tank(), skinTank() e drawOpponent() (desenho antigo dos heróis no canvas principal; sem nenhuma chamada desde a V54.1).
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
 // V135: CRATERA EM TIGELA (fundo plano, bordas suaves). Largura e profundidade fixas POR TIRO, escolhidas por voce (tabela BOWL_SPEC, chave = raio nominal da cratera). Raio de DANO nao muda.
@@ -3051,7 +3051,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V135'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V136'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3064,7 +3064,7 @@ function netLog(m){try{NET.log.push(m);if(NET.log.length>60)NET.log.shift();cons
 function olStatus(t,err){const e=$o('olStatus');if(!e)return;const auto=!$o('olAuto').classList.contains('hidden');e.textContent=t||'';e.classList.toggle('err',!!err);e.style.display=auto?'none':'';const m=$o('olAutoMsg');if(m){m.textContent=auto?(t||''):'';m.classList.toggle('err',!!err)}}   // V34: na busca, a mensagem aparece logo abaixo do indicador
 function olShowMenu(msg,err){$o('olAuto').classList.add('hidden');$o('olMenu').classList.remove('hidden');$o('olRoom').classList.add('hidden');$o('olCreate').disabled=false;$o('olJoin').disabled=false;$o('olBack').textContent='\u2190 VOLTAR';olStatus(msg,err)}
 function olShowRoom(msg){$o('olAuto').classList.add('hidden');$o('olMenu').classList.add('hidden');$o('olRoom').classList.remove('hidden');$o('olBack').textContent='\u2190 VOLTAR';$o('olCodeBig').textContent=NET.code;olStatus(msg)}
-function olOnlyLobby(){modeScreen.classList.add('hidden');selection.classList.add('hidden');prebattle.classList.add('hidden');$o('selLeave').style.display='none';$o('onlineLobby').classList.remove('hidden')}
+function olOnlyLobby(){try{chClose()}catch(_){}modeScreen.classList.add('hidden');selection.classList.add('hidden');prebattle.classList.add('hidden');$o('selLeave').style.display='none';$o('onlineLobby').classList.remove('hidden')}
 function openOnlineLobby(){online=true;NET.battleOn=false;gameRng=Math.random;olOnlyLobby();qStart()}   // V34: 'JOGAR ONLINE' procura uma partida sozinho
 function genRoomCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',b=new Uint8Array(6);try{crypto.getRandomValues(b)}catch(_){for(let i=0;i<6;i++)b[i]=Math.floor(Math.random()*256)}let c='';for(let i=0;i<6;i++)c+=A[b[i]%A.length];return c}
 
@@ -3147,7 +3147,7 @@ function openOnlineSelection(){
 }
 function onlinePickHero(h){
   if(NET.myHero||!NET.hadPeer)return;
-  NET.myHero=h;NET.myMp=heroMp(h);netSendRaw({t:'hero',h,fr:PROG.frame||'',pl:myPilot(),mp:NET.myMp});
+  NET.myHero=h;NET.myMp=heroMp(h);netSendRaw({t:'hero',h,fr:PROG.frame||'',pl:myPilot(),mp:NET.myMp,rx:PROG.xp|0});
   selectTitle.textContent='AGUARDANDO O OPONENTE...';selectSub.textContent='Sua montaria: '+heroDisp(h)+'. Esperando o outro jogador.';
   netMaybeStart();
 }
@@ -3183,7 +3183,7 @@ function netAct(o){   // ação de jogo (numerada, com o turno)
 function netRecv(p){
   if(!p||p.id===NET.id)return;
   NET.lastHb=performance.now();if(p.t==='hb')return;if(p.t==='rm'){rmRecv();return}   // V83
-  if(p.t==='hero'){NET.peerHero=p.h;NET.peerPilot=p.pl==='f'?'f':'m';NET.peerFrame=p.fr||'';NET.peerMp=clampMp(p.mp);netMaybeStart();return}
+  if(p.t==='hero'){NET.peerHero=p.h;NET.peerPilot=p.pl==='f'?'f':'m';NET.peerFrame=p.fr||'';NET.peerMp=clampMp(p.mp);NET.peerXp=(typeof p.rx==='number'&&isFinite(p.rx))?Math.max(0,p.rx|0):null;netMaybeStart();return}
   if(p.t==='go'){if(!NET.host&&(!NET.started||endShown)){NET.started=true;if(endShown)rmGo(p.seed,p.hh,p.gh);else netStart(p.seed,p.hh,p.gh)}return}
   if(p.t==='bye'){if(NET.hadPeer){NET.hadPeer=false;netPeerLeft()}return}
   if(p.t==='emo'){const nw=performance.now();if(online&&!game.classList.contains('hidden')&&!gameOver&&nw-emoLastRecv>400){emoLastRecv=nw;showEmoji(mySide==='player'?'enemy':'player',p.k)}return}   // V36: emoji do oponente (fora da fila de ações: vale em qualquer turno)
@@ -3378,7 +3378,7 @@ $o('olCopy').addEventListener('click',()=>{
   const ok=()=>olStatus('Link copiado! Mande para o seu amigo.');
   try{navigator.clipboard.writeText(link).then(ok,()=>window.prompt('Copie o link:',link))}catch(_){window.prompt('Copie o link:',link)}
 });
-$o('olBack').addEventListener('click',()=>{qStop();NET.auto=false;netTeardown(false);online=false;mySide='player';gameRng=Math.random;$o('onlineLobby').classList.add('hidden');modeScreen.classList.remove('hidden')});
+$o('olBack').addEventListener('click',()=>{qStop();NET.auto=false;netTeardown(false);online=false;mySide='player';gameRng=Math.random;$o('onlineLobby').classList.add('hidden');chBackTo()});   // V136: volta para a tela CASUAL (se veio dela)
 $o('selLeave').addEventListener('click',e=>{e.preventDefault();backSelect()});
 $o('olToFriend').addEventListener('click',()=>{qStop();olShowMenu('')});          // V34: jogar com amigo (c\u00f3digo)
 $o('olToAuto').addEventListener('click',()=>{qStart()});                           // volta para a busca autom\u00e1tica
@@ -4218,7 +4218,7 @@ function lbRender(){
   $lb('lbName').textContent=PROG.name||'Jogador';$lb('lbRank').textContent=r.name.toUpperCase();progBadge($lb('lbRkBadge'),r,false);
   $lb('lbXpFill').style.width=(r.max?100:r.into/r.need*100)+'%';$lb('lbXpTxt').textContent=r.max?lbFmt(PROG.xp)+' XP':lbFmt(r.into)+' / '+lbFmt(r.need)+' XP';
   $lb('lbAv').src='imagens/avatar_piloto_'+myPilot()+'.png';
-  $lb('lbCoins').textContent=lbFmt(PROG.coins);$lb('lbGems').textContent=lbFmt(PROG.gems);
+  $lb('lbCoins').textContent=curFmt(PROG.coins);$lb('lbGems').textContent=curFmt(PROG.gems);
   const L=Math.max(0,PROG.games-PROG.wins);$lb('lbG').textContent=PROG.games;$lb('lbW').textContent=PROG.wins;$lb('lbL').textContent=L;$lb('lbR').textContent=PROG.games?Math.round(PROG.wins/PROG.games*100)+'%':'–';
   progBadge($lb('lbSBadge'),r,true);$lb('lbSRk').textContent=r.name.toUpperCase();$lb('lbSXp').textContent=lbFmt(PROG.xp)+' XP no total';
   const un=COMUNICADOS.filter(c=>PROG.read.indexOf(c.id)<0).length,b=$lb('lbMailBadge');b.textContent=un;b.classList.toggle('zero',!un);
@@ -4244,8 +4244,8 @@ function lbSaveName(inp,msg,after){const v=$lb(inp).value.replace(/\s+/g,' ').tr
 function lbPlay(){
   if(LB.mode==='ranked'){lbToast('Ranqueado chega em breve');return}
   if(LB.mode==='boss'){lbToast('Grande Chefe chega em breve');return}
+  if(LB.mode==='online'){chOpen();return}   // V136: CASUAL abre a tela com as opcoes (partida online / contra um amigo); a montaria e escolhida ao tocar numa delas
   const hPick=lbPickMount();LB.play=hPick;if(!lbMount())lbToast('Montaria sorteada: '+LB_INFO[hPick].nm);   // V89: montaria equipada ou sorteada
-  if(LB.mode==='online'){chooseMode('online');return}
   chooseMode('ai');selectionPhase='player';selectHero(hPick);return;
 }
 (function lbInit(){
@@ -4293,6 +4293,8 @@ function avFrameSet(host,id){   // põe/tira a moldura sobre um avatar redondo (
   const src='imagens/moldura_'+f.id+'.png';if(!im.src.endsWith(src))im.src=src;im.style.width=(100/(f.hole*.97)).toFixed(1)+'%';
 }
 function coinFmt(n){return(n|0).toLocaleString('pt-BR')}
+// V136: valor nas pilulas do lobby: ate 9.999 inteiro; acima disso compacto (12,3K / 1,2M) para caber na pilula
+function curFmt(n){n=Math.max(0,+n||0);if(n<10000)return Math.floor(n).toLocaleString('pt-BR');if(n<1e6)return(n/1e3).toFixed(n<1e5?1:0).replace('.',',').replace(/,0$/,'')+'K';return(n/1e6).toFixed(n<1e7?2:1).replace('.',',').replace(/,?0+$/,'')+'M'}
 // ===================================================================================================================
 // CONTA: Supabase Auth. Ao abrir o jogo entra sozinho numa conta anônima; o jogador pode cadastrar e-mail (a conta vira permanente com o mesmo progresso).
 // Ouro e compras são calculados NO SERVIDOR (funções do banco, arquivo supabase_v83.sql). Se o servidor ainda não estiver configurado, o jogo usa o modo local.
@@ -4407,7 +4409,7 @@ function peRender(win,leftWon){
 // Se quem caiu fui EU (sem internet), o aviso muda; passados os 10 s eu perco a partida (sem ouro).
 // ===================================================================================================================
 const DC={on:false,who:'',t0:0,count:0,iv:0,last:0,el:null,WAIT:10000,SILENT:3000,MAX:3};
-NET.sent=[];NET.lastHb=0;NET.wo=false;NET.woSelf=false;NET.peerFrame='';NET.rmMe=false;NET.rmPeer=false;NET.rmT=0;
+NET.sent=[];NET.lastHb=0;NET.wo=false;NET.woSelf=false;NET.peerFrame='';NET.peerXp=null;NET.rmMe=false;NET.rmPeer=false;NET.rmT=0;
 function dcEl(){if(DC.el)return DC.el;const d=document.createElement('div');d.className='dcOv';d.innerHTML='<div class="dcBox"><div class="olSpin"></div><b id="dcTitle">Oponente desconectado</b><span id="dcTxt">Aguardando a reconexão...</span><div class="dcNum" id="dcNum">10</div></div>';
   (document.querySelector('#game .arena')||document.body).appendChild(d);DC.el=d;return d}
 function myLinkOk(){try{if(navigator.onLine===false)return false;if(NET.ch&&NET.ch.state&&NET.ch.state!=='joined')return false;if(NET.sb&&NET.sb.realtime&&NET.sb.realtime.isConnected&&!NET.sb.realtime.isConnected())return false}catch(_){}return true}
@@ -4457,29 +4459,45 @@ function rmPeerGone(){if(!endShown)return;endAgain.textContent='OPONENTE SAIU';e
 // ===================================================================================================================
 // LOBBY: loja de molduras e janela da conta
 // ===================================================================================================================
-function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.textContent=coinFmt(PROG.coins);const s=document.getElementById('lbShopCoins');if(s)s.textContent=coinFmt(PROG.coins);
+function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.textContent=curFmt(PROG.coins);const gm=document.getElementById('lbGems');if(gm)gm.textContent=curFmt(PROG.gems);const s=document.getElementById('lbShopCoins');if(s)s.textContent=coinFmt(PROG.coins);
   avFrameSet(document.querySelector('#lobby .lbAv'),PROG.frame);if(document.getElementById('lbShop')&&document.getElementById('lbShop').classList.contains('show'))shopRender()}catch(_){}}
 (function lbV83(){
   const st=document.getElementById('lbStage');if(!st)return;
   const mk=(html)=>{const d=document.createElement('div');d.innerHTML=html;const el=d.firstElementChild;st.appendChild(el);return el};
   mk('<div class="lbOv" id="lbShop"><div class="lbShopBox lbBrass"><button type="button" class="lbClose" data-close="lbShop" aria-label="Fechar">✕</button>'
-    +'<h2>LOJA <span class="lbShopBal"><i class="peCoin">$</i><b id="lbShopCoins">0</b></span></h2>'
-    +'<div class="lbShopTabs"><button type="button" class="on">MOLDURAS</button><button type="button" data-soon="Títulos">TÍTULOS</button><button type="button" data-soon="Rastros de tiro">RASTROS</button><button type="button" data-soon="Skins">SKINS</button><button type="button" data-soon="Emojis">EMOJIS</button></div>'
-    +'<div class="lbShopGrid" id="lbShopGrid"></div><div class="lbMsg lbShopMsg" id="lbShopMsg"></div></div></div>');
+    +'<h2>LOJA<div class="lbShopCur" id="lbShopCur"><button type="button" class="on" data-cur="gold" aria-label="Loja de ouro"><i class="peCoin"></i><b id="lbShopCoins">0</b></button><button type="button" data-cur="gem" aria-label="Loja de cristais"><i class="peGem"></i><b id="lbShopGems">0</b></button></div></h2>'
+    +'<div class="lbShopPane" id="lbShopGold"><div class="lbShopTabs"><button type="button" class="on">MOLDURAS</button><button type="button" data-soon="Títulos">TÍTULOS</button><button type="button" data-soon="Rastros de tiro">RASTROS</button><button type="button" data-soon="Skins">SKINS</button><button type="button" data-soon="Emojis">EMOJIS</button></div>'
+    +'<div class="lbShopGrid" id="lbShopGrid"></div></div>'
+    +'<div class="lbShopPane hidden" id="lbShopGem"><div class="lbShopTabs"><button type="button" class="on">PACOTES E ITENS</button></div><div class="lbShopGrid gem" id="lbShopGemGrid"></div></div>'
+    +'<div class="lbMsg lbShopMsg" id="lbShopMsg"></div></div></div>');
   mk('<div class="lbOv" id="lbAcc"><div class="lbCfgBox lbBrass lbAccBox"><button type="button" class="lbClose" data-close="lbAcc" aria-label="Fechar">✕</button>'
     +'<h2>CONTA</h2><div class="lbAccSt" id="lbAccSt"></div><div id="lbAccForm"></div><div class="lbMsg" id="lbAccMsg"></div></div></div>');
   for(const id of ['lbShop','lbAcc']){const o=document.getElementById(id);o.addEventListener('click',e=>{if(e.target===o)lbClose(id)});o.querySelector('[data-close]').addEventListener('click',()=>lbClose(id))}
   document.querySelectorAll('#lbShop [data-soon]').forEach(b=>b.addEventListener('click',()=>lbToast(b.dataset.soon+' chegam em breve')));
-  const coin=document.getElementById('lbCoinBtn');if(coin)coin.addEventListener('click',()=>shopOpen());
+  const coin=document.getElementById('lbCoinBtn');if(coin)coin.addEventListener('click',()=>shopOpen('gold'));
+  const gemB=document.getElementById('lbGemBtn');if(gemB)gemB.addEventListener('click',()=>shopOpen('gem'));   // V136: o '+' do cristal abre a aba CRISTAL
+  document.getElementById('lbShopCur').addEventListener('click',e=>{const b=e.target.closest('button[data-cur]');if(b)shopTab(b.dataset.cur)});
   const cfgBox=document.querySelector('#lbCfg .lbCfgBox'),sb=document.getElementById('lbSndBtn');
   if(cfgBox&&sb){const r=document.createElement('div');r.className='lbRow';sb.parentNode.insertBefore(r,sb);r.appendChild(sb);const a=document.createElement('button');a.type='button';a.className='lbOk lbSnd';a.id='lbAccBtn';a.textContent='CONTA E LOGIN';r.appendChild(a);
     a.addEventListener('click',()=>{lbClose('lbCfg');accOpen()})}
   document.getElementById('lbShopGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-fr]');if(b)shopAct(b.dataset.fr,b.dataset.act)});
   document.getElementById('lbAccForm').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)accAct(b.dataset.a)});
 })();
-function shopOpen(){lbOpen('lbShop');document.getElementById('lbShopMsg').textContent=ACC.server?'':'Modo local: o ouro e as compras ficam só neste aparelho até o servidor ser configurado.';shopRender()}
+// V136: pacotes de cristal (1 R$ = 100 cristais) e Ticket de Codinome. Por enquanto so VITRINE: sem cobranca (o saldo de cristal e a compra entram no Pacote 3, com o servidor).
+const GEM_PACKS=[{rs:5,g:500,s:30},{rs:10,g:1000,s:36},{rs:20,g:2000,s:42},{rs:50,g:5000,s:50}];
+const TICKET_RENAME={nm:'Ticket de Codinome',price:1000};   // 1.000 cristais = R$ 10
+let SHOP_TAB='gold';
+function shopTab(t){SHOP_TAB=t==='gem'?'gem':'gold';document.querySelectorAll('#lbShopCur button').forEach(b=>b.classList.toggle('on',b.dataset.cur===SHOP_TAB));
+  document.getElementById('lbShopGold').classList.toggle('hidden',SHOP_TAB==='gem');document.getElementById('lbShopGem').classList.toggle('hidden',SHOP_TAB!=='gem');
+  document.getElementById('lbShopMsg').textContent=SHOP_TAB==='gem'?'Compra de cristais com dinheiro real: em breve.':(ACC.server?'':'Modo local: o ouro e as compras ficam só neste aparelho até o servidor ser configurado.')}
+function shopOpen(t){lbOpen('lbShop');shopTab(t||'gold');shopRender()}
+function shopGemRender(){
+  let h=GEM_PACKS.map(p=>'<div class="shCard gem"><div class="shPrev"><i class="peGem big" style="--gs:'+p.s+'px"></i></div><b>'+p.g.toLocaleString('pt-BR')+'</b><small>cristais</small><button type="button" class="shBtn real" disabled>R$ '+p.rs+',00</button></div>').join('');
+  h+='<div class="shCard gem tk"><div class="shPrev"><svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true"><path d="M4 6h56v10a4 4 0 000 8v10H4V24a4 4 0 000-8z" fill="#f4d27a" stroke="#6b3f0a" stroke-width="2.5"/><path d="M42 8v24" stroke="#6b3f0a" stroke-width="2" stroke-dasharray="3 3"/><path d="M12 14h22M12 20h18M12 26h14" stroke="#8a5b12" stroke-width="2.5" stroke-linecap="round"/></svg></div><b>'+TICKET_RENAME.nm+'</b><small>Troca de nome · 1 uso</small><button type="button" class="shBtn poor" disabled><i class="peGem"></i>'+coinFmt(TICKET_RENAME.price)+'</button></div>';
+  document.getElementById('lbShopGemGrid').innerHTML=h;
+}
 function shopRender(){
-  document.getElementById('lbShopCoins').textContent=coinFmt(PROG.coins);
+  document.getElementById('lbShopCoins').textContent=curFmt(PROG.coins);document.getElementById('lbShopGems').textContent=curFmt(PROG.gems);shopGemRender();
   const av='imagens/avatar_piloto_'+myPilot()+'.png',owned=id=>PROG.frames.indexOf(id)>=0;
   let h='<div class="shCard'+(PROG.frame===''?' eq':'')+'"><div class="shPrev"><div class="shAv"><img src="'+av+'" alt=""></div></div><b>Sem moldura</b><small>Padrão</small>'
     +(PROG.frame===''?'<button type="button" class="shBtn eq" disabled>EM USO</button>':'<button type="button" class="shBtn" data-fr="" data-act="eq">USAR</button>')+'</div>';
@@ -5217,3 +5235,40 @@ function fbD2Transport(client,refresh,allowed=false){let pending=null,busy=false
  AUTH.clockStart=clockStart;AUTH.sleep=sleep;
 })();
 
+// ===================================================================================================================
+// V136: TELA CASUAL (nova). Lobby > JOGAR (com CASUAL selecionado) abre esta tela com as opcoes: PARTIDA ONLINE (busca automatica de 60 s)
+// e CONTRA UM AMIGO (sala por codigo/link). Voltar na busca/sala retorna para ela. Ranqueado (futuro 2v2/ELO) e Treino nao passam por aqui.
+// ===================================================================================================================
+const CH={from:false};
+function chFit(){const st=document.getElementById('chStage');if(!st)return;st.style.setProperty('--chk',Math.max(.3,Math.min(window.innerWidth/844,window.innerHeight/390)).toFixed(4))}
+function chHint(){const m=lbMount(),e=document.getElementById('chHint');if(e)e.textContent=m?('SUA MONTARIA: '+LB_INFO[m].nm):'SUA MONTARIA SERÁ SORTEADA NA PARTIDA'}
+function chOpen(){CH.from=false;modeScreen.classList.add('hidden');document.getElementById('casualHub').classList.remove('hidden');document.body.classList.add('chOn');chFit();chHint()}
+function chClose(){const h=document.getElementById('casualHub');if(h)h.classList.add('hidden');document.body.classList.remove('chOn')}
+function chBackTo(){if(CH.from){document.getElementById('casualHub').classList.remove('hidden');document.body.classList.add('chOn');chFit();chHint();return}modeScreen.classList.remove('hidden')}
+function chStart(kind){
+  const hPick=lbPickMount();LB.play=hPick;CH.from=true;chClose();
+  document.getElementById('olTitle').textContent=kind==='friend'?'CONTRA UM AMIGO':'PARTIDA ONLINE';
+  document.getElementById('olSub').textContent=kind==='friend'?'Crie uma sala ou entre com o código de um amigo':'1 contra 1 · busca automática de adversário';
+  if(kind==='friend'){online=true;NET.battleOn=false;gameRng=Math.random;olOnlyLobby();olShowMenu('')}
+  else chooseMode('online');
+}
+(function chInit(){
+  const on=document.getElementById('chOnline'),fr=document.getElementById('chFriend'),bk=document.getElementById('chBack');if(!on||!fr||!bk)return;
+  const bind=(el,fn)=>{el.addEventListener('click',fn);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})};
+  bind(on,()=>chStart('auto'));bind(fr,()=>chStart('friend'));
+  bk.addEventListener('click',()=>{CH.from=false;chClose();modeScreen.classList.remove('hidden')});
+  window.addEventListener('resize',chFit);window.addEventListener('orientationchange',()=>setTimeout(chFit,200));chFit();
+})();
+// ===================================================================================================================
+// V136: PATENTE NO HUD DA BATALHA (insignia sobre o avatar, igual ao lobby). O adversario online manda o XP no 'hero' (rx); contra a IA so aparece a sua.
+// ===================================================================================================================
+function hudRkOne(id,xp){const el=document.getElementById(id);if(!el)return;
+  if(xp===null||xp===undefined||!isFinite(xp)){if(el.dataset.k!=='x'){el.dataset.k='x';el.classList.add('hudRk','off');el.textContent=''}return}
+  const r=progRank(xp|0),k=String(r.i);if(el.dataset.k===k)return;el.dataset.k=k;progBadge(el,r,false);el.classList.add('hudRk');el.title=r.name;el.setAttribute('aria-label','Patente '+r.name)}
+function hudRankSet(){const me=online?mySide:'player',mine=PROG.xp|0,peer=(online&&typeof NET.peerXp==='number')?NET.peerXp:null;
+  hudRkOne('hudPRk',me==='player'?mine:peer);hudRkOne('hudERk',me==='enemy'?mine:peer)}
+// ===================================================================================================================
+// V136: ICONES de moeda e cristal. Padrao = opcao A. Para testar: abra o jogo com ?icones=a, ?icones=b ou ?icones=c (fica salvo no aparelho).
+// ===================================================================================================================
+(function uiIcons(){let s='a';try{const q=new URLSearchParams(location.search).get('icones');if(q&&/^[abc]$/.test(q))localStorage.setItem('fb_icones',q);s=localStorage.getItem('fb_icones')||'a'}catch(_){}
+  if(!/^[abc]$/.test(s))s='a';const r=document.documentElement.style;r.setProperty('--ic-coin',"url('imagens/ui/moeda_"+s+".png')");r.setProperty('--ic-gem',"url('imagens/ui/cristal_"+s+".png')")})();

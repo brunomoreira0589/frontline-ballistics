@@ -713,3 +713,77 @@ body.lbOn #menuSnd{display:none!important}
 
 /* ===== fim do bloco 1 (estilo principal) | início do bloco 2 (#fbMasterStyle: pílula de maestria do lobby) ===== */
 #lobby #fbMasterInfo{position:relative;pointer-events:auto;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:transparent;color:#f5d391;width:24px;height:24px;padding:0;cursor:pointer;flex:none;z-index:2}#lobby #fbMasterInfo svg{width:16px;height:16px;pointer-events:none;display:block}#lobby #fbMasterInfo::before{content:"";position:absolute;inset:-6px;pointer-events:auto;border-radius:50%}#lobby #fbMasterInfo:hover,#lobby #fbMasterInfo:active{color:#fff1c8;background:#ffffff12}#fbMasterDialog{box-sizing:border-box;width:min(440px,94vw);max-height:88vh;overflow:auto;border:1px solid #b48c49;border-radius:12px;background:#142338;color:#f6e5b5;padding:16px;font:14px system-ui;box-shadow:0 12px 50px #0009}#fbMasterDialog::backdrop{background:#000a}#fbMasterDialog header{display:flex;justify-content:space-between;align-items:center;gap:8px}#fbMasterDialog h2{font-size:20px;margin:0}#fbMasterDialog button{background:#263b50;color:#ffe1a0;border:1px solid #b48c49;border-radius:7px;padding:8px 12px;cursor:pointer}#fbMasterDialog progress{width:100%;height:16px;accent-color:#dbab55}#fbMasterDialog table{width:100%;border-collapse:collapse;color:inherit;font-size:13px}#fbMasterDialog th,#fbMasterDialog td{padding:8px 3px;border-bottom:1px solid #ffffff18;text-align:right}#fbMasterDialog th:first-child,#fbMasterDialog td:first-child{text-align:left}#fbMasterDialog .gain{color:#9be6ab}#fbMasterDialog .next{padding:10px;background:#a47d2922;border-radius:6px;margin-top:12px}#fbMasterDialog small{color:#b7c8da}#fbMasterDialog :focus-visible,#fbMasterInfo:focus-visible{outline:2px solid #ffe09b;outline-offset:2px}
+
+/* ===================================================================================================================
+   V136: tela CASUAL, patente no HUD, icones de moeda/cristal, pilulas do lobby e LOJA (OURO / CRISTAL)
+   =================================================================================================================== */
+:root{--ic-coin:url('imagens/ui/moeda_a.png');--ic-gem:url('imagens/ui/cristal_a.png')}
+/* ---- tela CASUAL ---- */
+.chScreen{position:fixed;inset:0;z-index:30;overflow:hidden;font-family:Inter,Arial,sans-serif;color:#eef6ff;background:#07051a;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body.chOn #menuSnd{display:none!important}
+.chScreen .chBg{position:absolute;inset:-3%;background:url('imagens/lobby_fundo.jpg') 50% 42%/cover;filter:saturate(1.05) brightness(.55) blur(2px)}
+.chScreen .chShade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(8,5,24,0) 20%,rgba(8,5,24,.7) 88%),linear-gradient(180deg,rgba(8,5,24,.55),rgba(8,5,24,0) 26%)}
+.chScreen .chStage{position:absolute;left:50%;top:50%;width:844px;height:390px;transform:translate(-50%,-50%) scale(var(--chk,1));transform-origin:50% 50%}
+.chScreen button{font-family:inherit;cursor:pointer}
+.chScreen :focus-visible{outline:2px solid #ffd166;outline-offset:3px}
+.chBack{position:absolute;left:14px;top:10px;width:46px;height:40px;padding:0;border-radius:12px;border:2px solid #ffd7d0;background:linear-gradient(#ff6a5c,#c81f1f 60%,#8f1010);box-shadow:0 3px 0 #5a0a0a,0 6px 14px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
+.chBack:active{transform:translateY(2px);box-shadow:0 1px 0 #5a0a0a}
+.chTitle{position:absolute;left:72px;top:8px;line-height:1}
+.chTitle b{display:block;font:900 24px Georgia,serif;letter-spacing:.1em;background:linear-gradient(180deg,#fff6c8,#ffd860 40%,#e48a16 75%,#ffcf6a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.chTitle small{display:block;margin-top:6px;font:800 10px Arial;letter-spacing:.3em;color:#9fe8ff}
+.chCards{position:absolute;left:22px;right:22px;top:68px;height:276px;display:flex;gap:26px}
+.chCard{flex:1;position:relative;border-radius:20px;overflow:hidden;cursor:pointer;background:#0b0a22;box-shadow:0 12px 28px rgba(0,0,0,.65);transition:transform .18s,box-shadow .18s}
+.chCard::after{content:'';position:absolute;inset:0;border-radius:20px;padding:3px;background:linear-gradient(160deg,#ffe9a0,#c98a1b 40%,#6b3f0a 70%,#e7b44a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:5}
+.chCard:hover,.chCard:focus-visible{transform:translateY(-3px);box-shadow:0 16px 34px rgba(0,0,0,.7),0 0 22px rgba(255,190,70,.35)}
+.chCard:active{transform:scale(.985)}
+.chArt{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .6s}
+.chCard:hover .chArt,.chCard:focus-visible .chArt{transform:scale(1.06)}
+.chFade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,4,20,.4) 0,rgba(6,4,20,0) 28%,rgba(6,4,20,.1) 48%,rgba(6,4,20,.94) 100%)}
+.chTag{position:absolute;left:12px;top:12px;z-index:2;display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:rgba(8,5,24,.8);border:1px solid rgba(159,232,255,.65);font:900 10px Arial;letter-spacing:.14em;color:#9fe8ff}
+.c2 .chTag{border-color:rgba(255,214,120,.75);color:#ffd166}
+.chDot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80;animation:chPulse 1.4s ease-in-out infinite}
+@keyframes chPulse{50%{opacity:.35}}
+.chPlate{position:absolute;left:14px;right:14px;bottom:12px;z-index:2}
+.chPlate h3{margin:0;font:900 23px Georgia,serif;letter-spacing:.06em;color:#ffe7a8;text-shadow:0 2px 0 #5a3500,0 0 14px rgba(255,170,40,.5)}
+.chPlate p{margin:3px 0 8px;font:700 12px Arial;color:#dbe6f5;text-shadow:0 1px 3px #000}
+.chRow{display:flex;gap:6px;align-items:center}
+.chChip{padding:3px 8px;border-radius:99px;background:rgba(0,0,0,.5);border:1px solid rgba(255,214,120,.35);font:800 9px Arial;letter-spacing:.1em;color:#ffe7a8;white-space:nowrap}
+.chGo{margin-left:auto;padding:7px 16px;border-radius:10px;font:900 12px Arial;letter-spacing:.08em;color:#2a1205;background:linear-gradient(#fff1b0,#ffd166 40%,#e5932a);box-shadow:0 3px 0 #6b3a08;white-space:nowrap}
+.chHint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:800 10px Arial;letter-spacing:.16em;color:#b9c4da}
+@media (prefers-reduced-motion:reduce){.chArt,.chCard{transition:none}.chDot{animation:none}}
+/* ---- tela de busca / sala (visual igual ao do lobby) ---- */
+#onlineLobby.select{background:linear-gradient(180deg,rgba(5,3,16,.78),rgba(5,3,16,.92)),url('imagens/lobby_fundo.jpg') 50% 42%/cover no-repeat #07051a}
+#onlineLobby .modeBox{background:linear-gradient(180deg,rgba(26,22,58,.82),rgba(10,9,30,.92));border:2px solid #c98a1b;border-radius:20px;max-width:520px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+#onlineLobby h1{font-family:Georgia,serif;letter-spacing:.1em;color:#ffd166}
+/* ---- patente no HUD da batalha ---- */
+.hudAv .hudRk{position:absolute;right:-6px;bottom:-5px;width:20px;height:23px;font-size:9px;z-index:3}
+.hudCard.enemy .hudAv .hudRk{right:auto;left:-6px}
+.hudRk.off{display:none!important}
+@media (max-width:700px),(hover:none) and (pointer:coarse){.hudAv .hudRk{width:14px;height:16px;font-size:6.5px;right:-4px;bottom:-3px}.hudCard.enemy .hudAv .hudRk{left:-4px}}
+/* ---- icones de moeda e cristal ---- */
+.peCoin,.peGem{display:inline-block;flex:none;width:22px;height:22px;border-radius:0;box-shadow:none;background:center/contain no-repeat;font-size:0;color:transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.peCoin{background-image:var(--ic-coin)}
+.peGem{background-image:var(--ic-gem)}
+/* ---- pilulas do lobby (moeda / cristal): mais largas, icone saltando para fora, numero compacto ---- */
+#lobby .lbCur{width:94px;gap:4px;padding:0 4px 0 2px}
+#lobby .lbCoin,#lobby .lbGem{width:32px;height:32px;margin-left:-10px;border-radius:0;box-shadow:none;clip-path:none;font-size:0;color:transparent;background:center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.65))}
+#lobby .lbCoin{background-image:var(--ic-coin)}
+#lobby .lbGem{background-image:var(--ic-gem)}
+#lobby .lbCur b{font:800 12px Arial;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lobby .lbCur:active{transform:scale(.97)}
+/* ---- LOJA com abas OURO / CRISTAL ---- */
+#lobby .lbShopBox{height:352px}
+#lobby .lbShopBox h2{gap:14px;margin-right:34px}
+#lobby .lbShopCur{display:flex;gap:8px}
+#lobby .lbShopCur button{display:flex;align-items:center;gap:6px;height:32px;min-width:98px;padding:0 14px 0 5px;border-radius:99px;border:2px solid rgba(255,214,120,.3);background:rgba(0,0,0,.35);color:#9fb3c8;font:900 13px Arial;letter-spacing:0}
+#lobby .lbShopCur button .peCoin,#lobby .lbShopCur button .peGem{width:26px;height:26px}
+#lobby .lbShopCur button b{font:900 13px Arial;font-variant-numeric:tabular-nums}
+#lobby .lbShopCur button.on{border-color:#ffe28a;background:linear-gradient(#3a2a10,#1d1408);color:#ffe7a8;box-shadow:0 0 12px rgba(255,190,80,.35)}
+#lobby .lbShopCur button.on[data-cur=gem]{border-color:#7fe3ff;background:linear-gradient(#10324a,#081a2a);color:#c8f4ff;box-shadow:0 0 12px rgba(80,200,255,.35)}
+#lobby .lbShopPane{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+#lobby .lbShopGrid.gem{grid-template-columns:repeat(6,1fr)}
+#lobby .shCard.gem .peGem.big{width:var(--gs,40px);height:var(--gs,40px)}
+#lobby .shCard.gem.tk{grid-column:span 2}
+#lobby .shCard.gem b{color:#c8f4ff}
+#lobby .shBtn .peGem{width:15px;height:15px}
+#lobby .shBtn:disabled{filter:grayscale(.55) brightness(.85);cursor:default}

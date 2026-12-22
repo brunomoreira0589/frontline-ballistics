@@ -5201,3 +5201,138 @@ function fbD2Transport(client,refresh,allowed=false){let pending=null,busy=false
  AUTH.clockStart=clockStart;AUTH.sleep=sleep;
 })();
 
+
+
+/* === ABERTURA CINEMATOGRÁFICA: FRONTLINE BALLISTICS === */
+(function iniciarAberturaFB() {
+  const overlay = document.getElementById('fb-abertura');
+  if (!overlay) return;
+
+  const canvas = document.getElementById('ab-fx-canvas');
+  const ctx = canvas.getContext('2d');
+  const revelacao = document.getElementById('ab-revelacao');
+  const btnComecar = document.getElementById('ab-btn-comecar');
+  const btnPular = document.getElementById('ab-btn-pular');
+  const sheets = overlay.querySelectorAll('.ab-sprite-8x5');
+
+  let w = 0, h = 0, raf = null, encerrada = false;
+  const inicio = performance.now();
+  const T_DISPARO = 1650;
+  const T_IMPACTO = 2350;
+  let impactou = false;
+
+  const particulas = Array.from({ length: 34 }, () => ({
+    x: Math.random(),
+    y: 0.45 + Math.random() * 0.55,
+    r: 1.5 + Math.random() * 3.2,
+    vy: 0.0008 + Math.random() * 0.0018,
+    cor: Math.random() > 0.35 ? '#00e5ff' : '#ffd54f'
+  }));
+  const faiscas = [];
+
+  function ajustarCanvas() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  ajustarCanvas();
+  window.addEventListener('resize', ajustarCanvas);
+
+  let frame = 0;
+  const frameTimer = setInterval(() => {
+    frame = (frame + 1) % 8;
+    const posX = (frame / 7) * 100;
+    sheets.forEach(el => {
+      el.style.backgroundPosition = `${posX}% 100%`;
+    });
+  }, 130);
+
+  function criarExplosao(cx, cy) {
+    for (let i = 0; i < 42; i++) {
+      const ang = (Math.PI * 2 * i) / 42 + Math.random() * 0.2;
+      const vel = 2.5 + Math.random() * 7.5;
+      faiscas.push({
+        x: cx, y: cy,
+        vx: Math.cos(ang) * vel,
+        vy: Math.sin(ang) * vel,
+        vida: 1,
+        r: 2 + Math.random() * 4,
+        cor: i % 2 === 0 ? '#00e5ff' : '#ffd740'
+      });
+    }
+  }
+
+  function desenhar(agora) {
+    if (encerrada) return;
+    const t = agora - inicio;
+    ctx.clearRect(0, 0, w, h);
+
+    for (const p of particulas) {
+      p.y -= p.vy;
+      if (p.y < 0.05) { p.y = 1.02; p.x = Math.random(); }
+      ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 0.004 + p.x * 10);
+      ctx.fillStyle = p.cor;
+      ctx.beginPath();
+      ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    const alvoX = w * 0.5;
+    const alvoY = h * 0.30;
+    if (t >= T_DISPARO && t <= T_IMPACTO) {
+      const u = (t - T_DISPARO) / (T_IMPACTO - T_DISPARO);
+      const origX = w * 0.16;
+      const origY = h * 0.72;
+      const px = origX + (alvoX - origX) * u;
+      const py = origY + (alvoY - origY) * u - Math.sin(u * Math.PI) * (h * 0.24);
+
+      const grad = ctx.createRadialGradient(px, py, 2, px, py, 26);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.35, '#00e5ff');
+      grad.addColorStop(1, 'rgba(0,229,255,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, 26, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (t >= T_IMPACTO && !impactou) {
+      impactou = true;
+      overlay.classList.add('ab-shake');
+      criarExplosao(alvoX, alvoY);
+      revelacao.classList.add('ab-ativo');
+      setTimeout(() => overlay.classList.remove('ab-shake'), 450);
+    }
+
+    for (let i = faiscas.length - 1; i >= 0; i--) {
+      const f = faiscas[i];
+      f.x += f.vx;
+      f.y += f.vy;
+      f.vida -= 0.024;
+      if (f.vida <= 0) { faiscas.splice(i, 1); continue; }
+      ctx.globalAlpha = f.vida;
+      ctx.fillStyle = f.cor;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    raf = requestAnimationFrame(desenhar);
+  }
+
+  function fecharAbertura() {
+    if (encerrada) return;
+    encerrada = true;
+    clearInterval(frameTimer);
+    if (raf) cancelAnimationFrame(raf);
+    window.removeEventListener('resize', ajustarCanvas);
+    overlay.classList.add('ab-saindo');
+    setTimeout(() => overlay.remove(), 480);
+  }
+
+  btnComecar.addEventListener('click', fecharAbertura);
+  btnPular.addEventListener('click', fecharAbertura);
+  raf = requestAnimationFrame(desenhar);
+})();
+/* === FIM DA ABERTURA === */

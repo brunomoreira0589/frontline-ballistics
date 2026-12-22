@@ -96,7 +96,7 @@ UNI_MOUNT.Zephy={tras:'imagens/montarias/zephyron_tras.png',frente:'imagens/mont
   fireP:[[70,0],[140,1],[230,2],[330,3],[430,2],[520,1],[1e9,0]]};   // ataque: recuo 0-1-2-3-2-1-0
 // V133/V134: LITHORN no sistema piloto + montaria (camadas). Folhas 8x5 (celula 672x548): repouso(8) | mira(4, canhao 0/4/8/12 graus) | ataque(4, recuo) | movimento(8, passada com 4 patas articuladas) | dano(4). Vitoria reaproveita o repouso (vcol).
 UNI_MOUNT.Lithorn={tras:'imagens/montarias/lithorn_tras.png',frente:'imagens/montarias/lithorn_frente.png',
-  cw:672,ch:548,U:0.26875,off:[0,0],VW:672,VH:548,pk:0.6517,mk:1,   // pk = escala do piloto nesta montaria (~80% do padrao)
+  cw:672,ch:548,U:0.26875,off:[0,0],VW:672,VH:548,pk:0.8175,mk:1,   // V135: pk = escala do piloto nesta montaria: 0,8175 x U 0,26875 = 0,2197 = o MESMO piloto do Ignarok, Venex e Zephy (antes 0,6517 = ~80%). Se a montaria parecer grande demais, reduza mk (e a spr/hit juntas)
   rows:{repouso:0,mira:1,ataque:2,movimento:3,dano:4,vitoria:0},
   vcol:[0,1,7,6],
   prow:{repouso:'repouso',mira:'mira',ataque:'mira',movimento:'movimento',dano:'dano',vitoria:'vitoria'},
@@ -434,6 +434,11 @@ let GM=null,colTop=null;
 function scanCol(x){for(let y=0;y<GM_H-2;y++){if(GM[y*GM_W+x]&&GM[(y+1)*GM_W+x]&&GM[(y+2)*GM_W+x])return y}return 470}
 function carveMask(c){
   if(!GM)return;
+  if(c.bowl){
+    const B=bowlDims(c),x0=Math.max(0,Math.floor(c.x-B.hw)),x1=Math.min(GM_W-1,Math.ceil(c.x+B.hw));
+    for(let x=x0;x<=x1;x++){const p=bowlProf(Math.abs(x+.5-c.x)/B.hw);if(p<=0)continue;const y0=Math.max(0,Math.floor(c.y-B.up*p)),y1=Math.min(GM_H-1,Math.ceil(c.y+B.d*p)-1);for(let y=y0;y<=y1;y++)GM[y*GM_W+x]=0}
+    for(let x=x0;x<=x1;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];return;
+  }
   const r=c.r,x0=Math.max(0,Math.floor(c.x-r)),x1=Math.min(GM_W-1,Math.ceil(c.x+r)),y0=Math.max(0,Math.floor(c.y-r)),y1=Math.min(GM_H-1,Math.ceil(c.y+r));
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const dx=x+.5-c.x,dy=y+.5-c.y;if(dx*dx+dy*dy<=r*r)GM[y*GM_W+x]=0}
   for(let x=x0;x<=x1;x++)colTop[x]=scanCol(x);
@@ -591,7 +596,28 @@ function windUI(){   // V77: atualiza o indicador de vento (direção, força, c
 function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
 // V61: removidas tank(), skinTank() e drawOpponent() (desenho antigo dos heróis no canvas principal; sem nenhuma chamada desde a V54.1).
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
+// V135: CRATERA EM TIGELA (fundo plano, bordas suaves). Largura e profundidade fixas POR TIRO, escolhidas por voce (tabela BOWL_SPEC, chave = raio nominal da cratera). Raio de DANO nao muda.
+//   Padrao Ignarok (r 24,84): 80 x 15 | Padrao Lithorn (r 31,05): 80 x 15 | Especial Ignarok (r 45): 140 x 15 | Especial Lithorn (r 55): 170 x 25 | Raio do Zephy (r 10): 30 x 11
+// Qualquer outro raio (ex.: terremoto antigo do Dolmen) usa a formula: largura = 2 x r x 1,6 e profundidade = min(14, r).
+const BOWL_SPEC=[{r:24.84,w:80,d:15},{r:31.05,w:80,d:15},{r:45,w:140,d:15},{r:55,w:170,d:25},{r:10,w:30,d:11}];
+const CRATER_W=1.6,CRATER_DEPTH=14,CRATER_FLAT=.5;
+function bowlProf(u){return u<=CRATER_FLAT?1:(u>=1?0:.5*(1+Math.cos(Math.PI*(u-CRATER_FLAT)/(1-CRATER_FLAT))))}
+function bowlDims(c){
+  if(c.bw)return c.bw;
+  let hw=c.r*CRATER_W,d=Math.min(CRATER_DEPTH,c.r);
+  for(const e of BOWL_SPEC){if(Math.abs(c.r-e.r)<.05){hw=e.w/2;d=e.d;break}}
+  return c.bw={hw,d,up:Math.max(d,c.r*.8)};
+}
+function bowlPath(g,c,grow){   // contorno da tigela (grow = px a mais em volta, para a borda escura)
+  const B=bowlDims(c),hw=B.hw+grow,N=40,top=[],bot=[];
+  for(let i=0;i<=N;i++){const dx=-hw+2*hw*i/N,u=Math.abs(dx)/hw,p=bowlProf(u);top.push([c.x+dx,c.y-(B.up+grow)*p]);bot.push([c.x+dx,c.y+(B.d+grow)*p])}
+  g.beginPath();top.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));for(let i=N;i>=0;i--)g.lineTo(bot[i][0],bot[i][1]);g.closePath();
+}
 function carveCrater(tc,c){
+  if(c.bowl){
+    tc.save();tc.globalCompositeOperation='source-atop';tc.fillStyle='rgba(38,24,12,.6)';bowlPath(tc,c,6);tc.fill();tc.restore();
+    tc.save();tc.globalCompositeOperation='destination-out';bowlPath(tc,c,0);tc.fill();tc.restore();return;
+  }
   tc.save();tc.globalCompositeOperation='source-atop';
   const g=tc.createRadialGradient(c.x,c.y,c.r*.92,c.x,c.y,c.r+11);
   g.addColorStop(0,'rgba(38,24,12,.85)');g.addColorStop(1,'rgba(38,24,12,0)');
@@ -679,7 +705,9 @@ function drawDebrisFx(){
 }
 function addCrater(x,y,power=1,rOverride=0){
   const r=rOverride>0?rOverride:Math.max(26*CHAR_SCALE,Math.min(66*CHAR_SCALE,36*CHAR_SCALE*power)),cx0=Math.max(r*.5,Math.min(900-r*.5,x));
-  const c={x:cx0,y:Math.min(470,y),r};spawnTerrainDebris(c);craters.push(c);
+  const c={x:cx0,y:Math.min(470,y),r};
+  if(r>=8&&(!GM||y>=ground(cx0)-6))c.bowl=true;   // V135: tigela rasa e larga; se o impacto foi ACIMA do chao (barriga de saliencia) mantem o circulo
+  spawnTerrainDebris(c);craters.push(c);
   if(!terrainLayer)buildTerrainLayer();
   else{carveCrater(terrainLayer.getContext('2d'),c);carveMask(c);terrainCutCount=craters.length}
 }
@@ -1243,15 +1271,21 @@ function applyReact(el,side){
                          :'brightness('+(1+.9*k).toFixed(2)+') hue-rotate('+(190*(u<.75?1:Math.max(0,1-(u-.75)/.25))).toFixed(0)+'deg) saturate('+(1+.8*k).toFixed(2)+') drop-shadow(0 0 '+(16*k).toFixed(0)+'px rgba(120,230,255,'+k.toFixed(2)+'))')+' drop-shadow(0 6px 5px rgba(0,0,0,.4))';
   el._rx=true;
 }
+const DMG_COUNT_MS=550;   // V135: duracao da contagem 0 -> dano
 function drawHitFx(){
   if(!fxCx)return;
   const G=fxCx,now=performance.now();updateAimK();
   // damage numbers (overlay canvas = above the characters)
   damageFx=damageFx.filter(f=>{
     const t=(now-f.start)/(f.dur||1500);if(t>=1)return false;
-    const pop=t<.12?.45+(t/.12)*.95:(t<.26?1.4-((t-.12)/.14)*.4:1);
+    // V135: o numero de dano SOBE de 0 ate o valor (DMG_COUNT_MS, desacelerando) e, ao chegar, da um 'pop' maior. Vale para dano normal, veneno e bomba (label '-N'). Cura, BLOQUEADO e MISS seguem como antes.
+    let cuN=-1;if(f.cu===undefined){f.cu=(f.label&&/^-\d+$/.test(f.label))?parseInt(f.label.slice(1),10):((!f.label&&!f.kind&&f.dmg>0)?f.dmg:-1)}cuN=f.cu;
+    const el=now-f.start;let cuTxt=null,pop;
+    if(cuN>0){const q=Math.min(1,el/DMG_COUNT_MS),e=1-Math.pow(1-q,3);cuTxt='-'+Math.max(1,Math.round(cuN*e));
+      pop=el<DMG_COUNT_MS?.85+.2*q:1+.42*Math.max(0,1-(el-DMG_COUNT_MS)/260)*(1+.25*Math.sin((el-DMG_COUNT_MS)/28))}
+    else pop=t<.12?.45+(t/.12)*.95:(t<.26?1.4-((t-.12)/.14)*.4:1);
     const rise=1-Math.pow(1-Math.min(1,t/.8),3),a=t<.65?1:Math.max(0,1-(t-.65)/.35);
-    const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:(f.kind==='miss'?30:44)):40))*aimK*pop,x=Math.max(36,Math.min(864,f.x)),y=f.y-rise*34*aimK,txt=f.label||('-'+f.dmg);
+    const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:(f.kind==='miss'?30:44)):40))*aimK*pop,x=Math.max(36,Math.min(864,f.x)),y=f.y-rise*34*aimK,txt=cuTxt||f.label||('-'+f.dmg);
     G.save();G.globalAlpha=a;G.translate(x,y);G.font='900 '+size+'px Arial';G.textAlign='center';G.textBaseline='middle';G.lineJoin='round';
     G.lineWidth=Math.max(6,size*.22);G.strokeStyle=f.kind==='miss'?'#10151c':'#2a0a06';G.strokeText(txt,0,0);
     const gr=G.createLinearGradient(0,-size/2,0,size/2);if(f.kind==='heal'){gr.addColorStop(0,'#eaffd0');gr.addColorStop(.5,'#7ff08a');gr.addColorStop(1,'#18b04a')}else if(f.kind==='poison'){gr.addColorStop(0,'#eaffb8');gr.addColorStop(.5,'#8cf04a');gr.addColorStop(1,'#1e9a2c')}else if(f.kind==='block'){gr.addColorStop(0,'#e6fbff');gr.addColorStop(.5,'#7fe3ff');gr.addColorStop(1,'#2a8fd6')}else if(f.kind==='miss'){gr.addColorStop(0,'#f1f4f8');gr.addColorStop(.5,'#b9c2cd');gr.addColorStop(1,'#7b8794')}else{gr.addColorStop(0,'#fff3a0');gr.addColorStop(.5,'#ffc83a');gr.addColorStop(1,'#ff6a1a')}
@@ -1928,6 +1962,7 @@ function aimText(t,x,y,size,fill){const cx=gx;cx.font='bold '+(size*aimK)+'px Ar
 function aimPill(t,x,y,w,h,border){const cx=gx;w*=aimK;h*=aimK;cx.beginPath();const r=h/2;cx.moveTo(x-w/2+r,y-h/2);cx.arcTo(x+w/2,y-h/2,x+w/2,y+h/2,r);cx.arcTo(x+w/2,y+h/2,x-w/2,y+h/2,r);cx.arcTo(x-w/2,y+h/2,x-w/2,y-h/2,r);cx.arcTo(x-w/2,y-h/2,x+w/2,y-h/2,r);cx.closePath();cx.fillStyle='rgba(7,16,31,.82)';cx.fill();cx.lineWidth=1.5;cx.strokeStyle=border;cx.stroke();aimText(t,x,y+4*aimK,11,'#fff')}
 function drawFlag(x,y,col){const cx=gx;cx.save();cx.lineCap='round';cx.strokeStyle='rgba(7,16,31,.9)';cx.lineWidth=4;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x,y-28);cx.stroke();cx.strokeStyle='#e8eef5';cx.lineWidth=2;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x,y-28);cx.stroke();cx.beginPath();cx.moveTo(x,y-28);cx.lineTo(x+17,y-22);cx.lineTo(x,y-15);cx.closePath();cx.fillStyle=col;cx.fill();cx.lineWidth=1.5;cx.strokeStyle='rgba(7,16,31,.9)';cx.stroke();cx.beginPath();cx.arc(x,y,2.5,0,Math.PI*2);cx.fillStyle='#e8eef5';cx.fill();cx.restore()}
 function drawLastImpact(side,layer){
+  return;   // V135: sem bandeira e sem rotulos SHORT/LONG/RANGE/HIT/OUT (o MISS! e o dano continuam)
   const li=lastImpact[side];if(!li)return;
   const col=li.kind==='short'?'#ffb347':li.kind==='long'?'#7dd3fc':li.kind==='hit'?'#4ade80':'#cbd5e1';
   if(layer==='ground'){gx=cx;drawFlag(li.x,li.y,col);return}
@@ -1943,23 +1978,7 @@ function aimState(){
   return{side,active};
 }
 // Layer 1 (main canvas, under the characters): last-impact flag + ground ruler
-function drawAimGuide(){
-  updateAimK();
-  const {side,active}=aimState();
-  drawLastImpact(side,'ground');
-  if(!active)return;
-  // V12: a régua acompanha a direção escolhida (aimDir), não mais fixa em direção ao oponente
-  gx=cx;const S=CHAR_SCALE,fireDir=shotDirOf(side),sx=side==='enemy'?ex:px,tX=side==='enemy'?px:ex;   // V45: lado REAL do tiro
-  cx.save();cx.globalAlpha=aimAlpha();cx.lineCap='round';
-  for(let k=1;k<=18;k++){
-    const d=k*50,x=sx+fireDir*d;if(x<6||x>894)break;
-    const gy0=ground(x),gy=gy0>=FALL_Y?ground(sx):gy0,major=d%100===0;
-    cx.strokeStyle='rgba(7,16,31,.8)';cx.lineWidth=major?4:3;cx.beginPath();cx.moveTo(x,gy-2);cx.lineTo(x,gy-(major?13:8));cx.stroke();
-    cx.strokeStyle='rgba(255,255,255,.95)';cx.lineWidth=major?2:1.5;cx.beginPath();cx.moveTo(x,gy-2);cx.lineTo(x,gy-(major?13:8));cx.stroke();
-    if(major&&Math.abs(x-tX)>24)aimText(String(d),x,gy-17,10,'rgba(255,255,255,.95)');
-  }
-  cx.restore();
-}
+function drawAimGuide(){}   // V135: REGUA DE DISTANCIA REMOVIDA (tracos no chao, numeros 100/200..., bandeira e rotulos SHORT/LONG/HIT). Ficam: mostrador de angulo, elastico, bolinhas e anel de queda
 // Layer 2 (overlay canvas, above the characters): angle line, distance tag and shot labels
 // ===== V30: INDICADOR DE ÂNGULO — MOSTRADOR DE LATÃO (estilo steampunk do jogo) =====
 // Quarto de círculo preso à boca do canhão (0° = linha do corpo do personagem, 90° = vertical), faixa útil 15°–75° em latão com marcas,
@@ -2025,11 +2044,7 @@ function drawAimOverlay(){
   const tiltD=tiltOf(side),tr=tiltD*Math.PI/180,off=-fireDir*tiltD;
   const a=launchAngle(+angle.value,tiltD,fireDir)*Math.PI/180,mzp=muzzle(side,fireDir,sx),ox=mzp.x,oy=mzp.y,dist=Math.round(Math.abs(tX-sx));
   g.save();g.globalAlpha=aimAlpha();
-  if(Math.sign(tX-sx)===shotDirOf(side)){
-    const tH=sprOf(side==='enemy'?hero:enemyHero,side==='enemy'?'player':'enemy').h*S,ty=ground(tX)+5*S-tH-16-8*aimK;
-    aimPill('DIST '+dist,tX,ty,70,17,'#facc15');
-    const hh=8.5*aimK;g.fillStyle='#facc15';g.beginPath();g.moveTo(tX-5,ty+hh);g.lineTo(tX+5,ty+hh);g.lineTo(tX,ty+hh+6.5*aimK);g.closePath();g.fill();
-  }
+  // V135: removida a pilula 'DIST n' sobre o alvo
   const ray=74*S,la=lastAim[side];
   if(la&&la.dir===fireDir&&Math.abs(la.angle-Math.round(+angle.value))>=1){
     const pa=(la.angle+off)*Math.PI/180;g.setLineDash([4,5]);g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=2;g.beginPath();g.moveTo(ox,oy);g.lineTo(ox+fireDir*Math.cos(pa)*ray,oy-Math.sin(pa)*ray);g.stroke();g.setLineDash([]);
@@ -2411,6 +2426,7 @@ const ITEM_DEFS={
  bomb:{name:'Bomba',sub:'2 bombas após o ataque',desc:'Bomba: depois do seu ataque saem 2 bombas (75 de dano cada, destroem o chão)',img:'imagens/item_bomba.png',rounds:1,col:'255,130,50'},
  extra:{name:'Eco',sub:'Repete o tiro · 75%',desc:'Eco: repete seu ataque padrão pelo mesmo trajeto (75% do dano)',img:'imagens/item_tiro_extra.png',rounds:1,col:'190,100,255'}};
 const ITEM_KEYS=['atk','def','kit','shield','bomb','extra'];
+const ITEM_OFF=['atk','bomb','extra'],ITEM_DEF=['def','kit','shield'];   // V135: o sorteio sempre da 1 OFENSIVO (casa 1) + 1 DEFENSIVO (casa 2); mesmas chances dentro de cada grupo
 const ITEM_CFG={atk:1.2,def:.8,slots:2};   // V36: o Kit de Socorro cura 20 (antes 30)
 const itemImg={};for(const k of ITEM_KEYS){const im=new Image();im.src=ITEM_DEFS[k].img;itemImg[k]=im}
 let items={player:[],enemy:[]},itemFx={player:{atk:0,def:0,shield:0,bomb:0,extra:0},enemy:{atk:0,def:0,shield:0,bomb:0,extra:0}},itemArm=null,itemVfx=[],shieldHits=[],visPos={player:135,enemy:745},lastItemUI=0;
@@ -2418,7 +2434,7 @@ let keepItemsOnce=false;   // V25: a pré-batalha já sorteou os itens; o reset(
 let itemTurn={player:-1,enemy:-1};   // V119: turno (turnNo) em que cada lado usou um item: só 1 por turno
 function resetItemFx(){itemTurn={player:-1,enemy:-1};itemFx={player:{atk:0,def:0,shield:0,bomb:0,extra:0},enemy:{atk:0,def:0,shield:0,bomb:0,extra:0}};itemArm=null;itemVfx=[];shieldHits=[]}
 function drawItems(){   // V36: UM sorteio só (2 itens diferentes) que vale para os DOIS jogadores; cada um usa os seus (o "usado" é separado)
-  const pool=ITEM_KEYS.slice(),pick=[];for(let i=0;i<ITEM_CFG.slots;i++)pick.push(pool.splice(Math.floor(gameRng()*pool.length),1)[0]);
+  const pick=[ITEM_OFF[Math.floor(gameRng()*ITEM_OFF.length)],ITEM_DEF[Math.floor(gameRng()*ITEM_DEF.length)]];   // V135: 1 ofensivo + 1 defensivo (mesmo sorteio para os dois jogadores)
   for(const side of ['player','enemy'])items[side]=pick.map(k=>({key:k,used:false}));
   itemTurn={player:-1,enemy:-1};itemFx={player:{atk:0,def:0,shield:0,bomb:0,extra:0},enemy:{atk:0,def:0,shield:0,bomb:0,extra:0}};itemArm=null;itemVfx=[];shieldHits=[];
 }
@@ -2868,15 +2884,15 @@ function startPreBattle(){
   prebattle.classList.remove('hidden');prebattle.classList.remove('go');pbCount.classList.remove('show');pbSub.textContent='\u00a0';
   void prebattle.offsetWidth;prebattle.classList.add('go');
   // roleta: 4 casas (2 do jogador 1 + 2 do oponente); cada uma desacelera e trava em um horário
-  const cells=[];for(let i=0;i<ITEM_CFG.slots;i++)cells.push({el:pbSlotEls('C',i),final:items.player[i].key,cur:Math.floor(Math.random()*ITEM_KEYS.length),state:'wait',timer:0,slot:i,side:'L'});   // V37: 2 casas só (o sorteio vale para os dois)
+  const cells=[];for(let i=0;i<ITEM_CFG.slots;i++)cells.push({el:pbSlotEls('C',i),final:items.player[i].key,pool:(i===0?ITEM_OFF:ITEM_DEF).map(k=>ITEM_KEYS.indexOf(k)),cur:0,state:'wait',timer:0,slot:i,side:'L'});for(const c of cells)c.cur=c.pool[Math.floor(Math.random()*c.pool.length)];   // V135: a casa 1 gira so entre ofensivos e a casa 2 so entre defensivos   // V37: 2 casas só (o sorteio vale para os dois)
   const setIcon=(c,idx)=>{c.cur=idx;c.el.img.src=ITEM_DEFS[ITEM_KEYS[idx]].img};
   for(const c of cells)setIcon(c,c.cur);
     pbBuildMapBox();
   const t0=T.intro;   // quando a roleta começa
-  pbAt(t0-500,()=>{pbSub.textContent='SORTEANDO OS ITENS · OS MESMOS PARA OS DOIS...'},tk);
+  pbAt(t0-500,()=>{pbSub.textContent='SORTEANDO: 1 OFENSIVO + 1 DEFENSIVO · OS MESMOS PARA OS DOIS...'},tk);
   pbAt(t0,()=>{
     pbGiro=sndPlay('pb_giro',{loop:true});
-    for(const c of cells){c.state='spin';c.timer=setInterval(()=>{if(tk!==pbToken||c.state!=='spin')return;setIcon(c,(c.cur+1+Math.floor(Math.random()*(ITEM_KEYS.length-1)))%ITEM_KEYS.length)},82);pbTimers.push(c.timer)}
+    for(const c of cells){c.state='spin';c.timer=setInterval(()=>{if(tk!==pbToken||c.state!=='spin')return;setIcon(c,c.pool[(c.pool.indexOf(c.cur)+1+Math.floor(Math.random()*(c.pool.length-1)))%c.pool.length])},82);pbTimers.push(c.timer)}
   },tk);
   cells.forEach((c,k)=>{
     pbAt(t0+T.decelFirst+c.slot*T.decelGap,()=>{
@@ -2891,7 +2907,7 @@ function startPreBattle(){
           if(c.side==='L')sndPlay('pb_trava',{rate:.98+Math.random()*.05});
           /* V35: a roleta cala quando o CAMPO (a última casa) trava */
         }else{
-          let nk;do{nk=Math.floor(Math.random()*ITEM_KEYS.length)}while(nk===c.cur||(j===steps-2&&ITEM_KEYS[nk]===c.final));
+          let nk;do{nk=c.pool[Math.floor(Math.random()*c.pool.length)]}while(nk===c.cur||(j===steps-2&&ITEM_KEYS[nk]===c.final));
           setIcon(c,nk);pbTick();
         }
       },tk)});
@@ -3035,7 +3051,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V132'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V135'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -5201,138 +5217,3 @@ function fbD2Transport(client,refresh,allowed=false){let pending=null,busy=false
  AUTH.clockStart=clockStart;AUTH.sleep=sleep;
 })();
 
-
-
-/* === ABERTURA CINEMATOGRÁFICA: FRONTLINE BALLISTICS === */
-(function iniciarAberturaFB() {
-  const overlay = document.getElementById('fb-abertura');
-  if (!overlay) return;
-
-  const canvas = document.getElementById('ab-fx-canvas');
-  const ctx = canvas.getContext('2d');
-  const revelacao = document.getElementById('ab-revelacao');
-  const btnComecar = document.getElementById('ab-btn-comecar');
-  const btnPular = document.getElementById('ab-btn-pular');
-  const sheets = overlay.querySelectorAll('.ab-sprite-8x5');
-
-  let w = 0, h = 0, raf = null, encerrada = false;
-  const inicio = performance.now();
-  const T_DISPARO = 1650;
-  const T_IMPACTO = 2350;
-  let impactou = false;
-
-  const particulas = Array.from({ length: 34 }, () => ({
-    x: Math.random(),
-    y: 0.45 + Math.random() * 0.55,
-    r: 1.5 + Math.random() * 3.2,
-    vy: 0.0008 + Math.random() * 0.0018,
-    cor: Math.random() > 0.35 ? '#00e5ff' : '#ffd54f'
-  }));
-  const faiscas = [];
-
-  function ajustarCanvas() {
-    w = canvas.width = window.innerWidth;
-    h = canvas.height = window.innerHeight;
-  }
-  ajustarCanvas();
-  window.addEventListener('resize', ajustarCanvas);
-
-  let frame = 0;
-  const frameTimer = setInterval(() => {
-    frame = (frame + 1) % 8;
-    const posX = (frame / 7) * 100;
-    sheets.forEach(el => {
-      el.style.backgroundPosition = `${posX}% 100%`;
-    });
-  }, 130);
-
-  function criarExplosao(cx, cy) {
-    for (let i = 0; i < 42; i++) {
-      const ang = (Math.PI * 2 * i) / 42 + Math.random() * 0.2;
-      const vel = 2.5 + Math.random() * 7.5;
-      faiscas.push({
-        x: cx, y: cy,
-        vx: Math.cos(ang) * vel,
-        vy: Math.sin(ang) * vel,
-        vida: 1,
-        r: 2 + Math.random() * 4,
-        cor: i % 2 === 0 ? '#00e5ff' : '#ffd740'
-      });
-    }
-  }
-
-  function desenhar(agora) {
-    if (encerrada) return;
-    const t = agora - inicio;
-    ctx.clearRect(0, 0, w, h);
-
-    for (const p of particulas) {
-      p.y -= p.vy;
-      if (p.y < 0.05) { p.y = 1.02; p.x = Math.random(); }
-      ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 0.004 + p.x * 10);
-      ctx.fillStyle = p.cor;
-      ctx.beginPath();
-      ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    const alvoX = w * 0.5;
-    const alvoY = h * 0.30;
-    if (t >= T_DISPARO && t <= T_IMPACTO) {
-      const u = (t - T_DISPARO) / (T_IMPACTO - T_DISPARO);
-      const origX = w * 0.16;
-      const origY = h * 0.72;
-      const px = origX + (alvoX - origX) * u;
-      const py = origY + (alvoY - origY) * u - Math.sin(u * Math.PI) * (h * 0.24);
-
-      const grad = ctx.createRadialGradient(px, py, 2, px, py, 26);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.35, '#00e5ff');
-      grad.addColorStop(1, 'rgba(0,229,255,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(px, py, 26, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    if (t >= T_IMPACTO && !impactou) {
-      impactou = true;
-      overlay.classList.add('ab-shake');
-      criarExplosao(alvoX, alvoY);
-      revelacao.classList.add('ab-ativo');
-      setTimeout(() => overlay.classList.remove('ab-shake'), 450);
-    }
-
-    for (let i = faiscas.length - 1; i >= 0; i--) {
-      const f = faiscas[i];
-      f.x += f.vx;
-      f.y += f.vy;
-      f.vida -= 0.024;
-      if (f.vida <= 0) { faiscas.splice(i, 1); continue; }
-      ctx.globalAlpha = f.vida;
-      ctx.fillStyle = f.cor;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    raf = requestAnimationFrame(desenhar);
-  }
-
-  function fecharAbertura() {
-    if (encerrada) return;
-    encerrada = true;
-    clearInterval(frameTimer);
-    if (raf) cancelAnimationFrame(raf);
-    window.removeEventListener('resize', ajustarCanvas);
-    overlay.classList.add('ab-saindo');
-    setTimeout(() => overlay.remove(), 480);
-  }
-
-  btnComecar.addEventListener('click', fecharAbertura);
-  btnPular.addEventListener('click', fecharAbertura);
-  raf = requestAnimationFrame(desenhar);
-})();
-/* === FIM DA ABERTURA === */

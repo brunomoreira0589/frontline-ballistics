@@ -192,12 +192,15 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
     .emoBtn{position:absolute;right:8px;top:122px;z-index:24;width:36px;height:36px;padding:3px;border-radius:50%;border:1.5px solid #ffd76a;background:rgba(5,18,33,.84);cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;-webkit-user-select:none;user-select:none;box-shadow:0 3px 10px #0008}
     .emoBtn img{width:100%;height:100%;object-fit:contain;pointer-events:none}
     .emoBtn:active{transform:scale(.92)}
-    .emoPanel{position:absolute;right:50px;top:112px;z-index:25;display:none;gap:6px;padding:7px;border-radius:14px;background:rgba(7,16,31,.95);border:1.5px solid #ffd76a;box-shadow:0 8px 22px #000a}
+    .emoPanel{position:absolute;right:50px;top:112px;z-index:25;display:none;flex-direction:column;gap:6px;padding:7px;border-radius:14px;background:rgba(7,16,31,.95);border:1.5px solid #ffd76a;box-shadow:0 8px 22px #000a}
     .emoPanel.show{display:flex}
+    .emoRow{display:flex;gap:6px}.emoRow.phr{display:grid;grid-template-columns:repeat(3,1fr)}
+    .emoPhr{height:30px;padding:0 8px;border-radius:99px;border:1.5px solid #36506f;background:#13263d;color:#e8f4ff;font:800 11px Arial;cursor:pointer;touch-action:manipulation;white-space:nowrap}.emoPhr:active{transform:scale(.95);background:#1c3a5c}
+    .emoMute{width:100%;height:26px;border-radius:8px;border:1px dashed #4b6a8f;background:transparent;color:#a9c0da;font:700 10px Arial;cursor:pointer}.emoMute.on{border-style:solid;border-color:#ff9a9a;color:#ffb4b4}
     .emoItem{width:58px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border-radius:10px;border:1.5px solid #36506f;background:#13263d;color:#e8f4ff;font:800 9px Arial;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
     .emoItem img{width:42px;height:42px;object-fit:contain;pointer-events:none}.emoItem .emoTxt{font-size:30px;line-height:42px;height:42px}
     .emoItem:active{transform:scale(.93);background:#1c3a5c}
-    @media (max-width:700px),(hover:none) and (pointer:coarse){.emoBtn{top:92px;right:6px;width:32px;height:32px}.emoPanel{top:84px;right:44px;gap:4px;padding:5px}.emoItem{width:50px}.emoItem img{width:34px;height:34px}.emoItem .emoTxt{font-size:24px;line-height:34px;height:34px}}
+    @media (max-width:700px),(hover:none) and (pointer:coarse){.emoBtn{top:92px;right:6px;width:32px;height:32px}.emoPanel{top:84px;right:44px;gap:4px;padding:5px}.emoRow{gap:4px}.emoPhr{height:26px;font-size:10px;padding:0 5px}.emoMute{height:22px;font-size:9px}.emoItem{width:50px}.emoItem img{width:34px;height:34px}.emoItem .emoTxt{font-size:24px;line-height:34px;height:34px}}
     /* ===== V37: pré-batalha: um quadro de itens no centro ===== */
     .pbItems{display:flex;flex-direction:column;align-items:center;gap:.4vh;opacity:0}
     .prebattle.go .pbItems{opacity:1;transition:opacity .5s .7s}
@@ -495,8 +498,8 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 #lobby .lbBrass{background:linear-gradient(180deg,rgba(26,22,58,.7),rgba(10,9,30,.8));border:2px solid transparent;border-radius:14px;background-clip:padding-box;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #lobby .lbBrass::before{content:'';position:absolute;inset:-2px;border-radius:15px;padding:2px;background:linear-gradient(160deg,#ffe9a0,#c98a1b 40%,#6b3f0a 70%,#e7b44a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 /* topo: jogador, estatísticas, logo, moedas, comunicados, configurações */
-#lobby .lbPlayer{position:absolute;left:8px;top:6px;width:226px;height:50px;display:flex;align-items:center;gap:16px;padding:0 12px 0 5px}
-#lobby .lbAv{position:relative;width:42px;height:42px;border-radius:50%;padding:3px;background:conic-gradient(#ffe28a,#c98a1b,#7a4a0a,#ffe28a);flex:none;box-shadow:0 0 12px rgba(255,190,80,.45)}
+#lobby .lbPlayer{position:absolute;left:8px;top:6px;width:226px;height:50px;display:flex;align-items:center;gap:18px;padding:0 12px 0 4px}
+#lobby .lbAv{position:relative;width:46px;height:46px;border-radius:50%;padding:3px;background:conic-gradient(#ffe28a,#c98a1b,#7a4a0a,#ffe28a);flex:none;box-shadow:0 0 12px rgba(255,190,80,.45)}
 #lobby .lbAv img{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#10253a;display:block}
 #lobby .lbAv .rkBadge{position:absolute;right:-13px;bottom:-11px;width:34px;height:38px;font-size:9px}
 #lobby .lbPInfo{flex:1;min-width:0}
@@ -752,10 +755,10 @@ body.chOn #menuSnd{display:none!important}
 #onlineLobby .modeBox{background:linear-gradient(180deg,rgba(26,22,58,.82),rgba(10,9,30,.92));border:2px solid #c98a1b;border-radius:20px;max-width:520px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 #onlineLobby h1{font-family:Georgia,serif;letter-spacing:.1em;color:#ffd166}
 /* ---- patente no HUD da batalha ---- */
-.hudAv .hudRk{position:absolute;right:-6px;bottom:-5px;width:20px;height:23px;font-size:9px;z-index:3}
-.hudCard.enemy .hudAv .hudRk{right:auto;left:-6px}
+.hudAv .hudRk{position:absolute;right:-9px;bottom:-8px;width:27px;height:31px;font-size:9px;z-index:3}
+.hudCard.enemy .hudAv .hudRk{right:auto;left:-9px}
 .hudRk.off{display:none!important}
-@media (max-width:700px),(hover:none) and (pointer:coarse){.hudAv .hudRk{width:14px;height:16px;font-size:6.5px;right:-4px;bottom:-3px}.hudCard.enemy .hudAv .hudRk{left:-4px}}
+@media (max-width:700px),(hover:none) and (pointer:coarse){.hudAv .hudRk{width:20px;height:23px;font-size:6.5px;right:-7px;bottom:-6px}.hudCard.enemy .hudAv .hudRk{left:-7px}}
 /* ---- icones de moeda e cristal ---- */
 .peCoin,.peGem{display:inline-block;flex:none;width:22px;height:22px;border-radius:0;box-shadow:none;background:center/contain no-repeat;font-size:0;color:transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .peCoin{background-image:var(--ic-coin)}
@@ -1067,3 +1070,27 @@ body.rhOn #menuSnd{display:none!important}
 @keyframes lvName{0%{opacity:0;letter-spacing:.5em;transform:scale(.8)}100%{opacity:1;letter-spacing:.06em;transform:none}}
 @keyframes lvBtnPulse{0%,100%{box-shadow:0 4px 0 #6b3a08,0 0 14px rgba(var(--cr),.4)}50%{box-shadow:0 4px 0 #6b3a08,0 0 30px rgba(var(--cr),.9)}}
 @media(prefers-reduced-motion:reduce){#lvUp .lvRays,#lvUp .lvHalo,#lvUp .lvBadge.new,#lvUp .lvShine::before,#lvUp .lvBtn,#lvUp .lvPips i.new{animation-duration:.01s!important;animation-iteration-count:1!important}}
+
+
+/* ===================================================================================================================
+   V144: icone de patente SEM FUNDO. O azul vinha das regras "#lobby .lbAv img" e ".hudAv img" (fundo #10253a + borda redonda + object-fit:cover),
+   que atingiam tambem a imagem da patente. Aqui a imagem da patente volta a ser so o desenho, com transparencia.
+   =================================================================================================================== */
+#lobby .lbAv .rkBadge .classArt,.hudAv .hudRk .classArt,.hudTeam .hudAv .hudRk .classArt{background:none!important;border-radius:0!important;object-fit:contain!important;box-shadow:none!important;width:100%!important;height:calc(100% - 5px)!important;max-width:none!important}
+#lobby .lbAv .rkBadge.classBadge:has(.classPips:empty) .classArt,.hudAv .hudRk.classBadge:has(.classPips:empty) .classArt{height:100%!important}
+.hudAv .hudRk .classPips i{width:4px;height:4px}
+
+/* V144: ESCUDO DE ELO */
+#lobby .shCard.shield .shPrev svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))}
+#lobby .shCard.shield .shBtn.sm{margin-top:2px}
+.rsScreen .chChip.rsL.sh{border-color:rgba(159,232,255,.75);color:#bdf3ff;box-shadow:0 0 8px rgba(159,232,255,.35)}
+
+
+/* ===================================================================================================================
+   V146: botao ATIVAR ESCUDO (tela Ranqueado)
+   =================================================================================================================== */
+.rsShield{position:absolute;left:47%;transform:translateX(-50%);top:14px;height:34px;padding:0 14px;border-radius:99px;border:1px solid rgba(159,232,255,.75);background:linear-gradient(180deg,rgba(40,70,120,.95),rgba(14,26,60,.95));color:#bdf3ff;font:900 10.5px Arial;letter-spacing:.08em;box-shadow:0 4px 12px rgba(0,0,0,.5);z-index:4;white-space:nowrap}
+.rsShield:active{transform:translate(-50%,2px)}
+.rsShield.on{border-color:#86efac;color:#86efac;box-shadow:0 0 14px rgba(134,239,172,.45)}
+.rsShield:disabled{opacity:.9}
+@media(max-width:700px),(max-height:420px){.rsShield{top:8px;height:28px;padding:0 10px;font-size:9px}}

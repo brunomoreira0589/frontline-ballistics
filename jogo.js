@@ -538,12 +538,14 @@ const me=progMe(),quit=surrenderSide===me&&!NET.woSelf,oppQuit=surrenderSide&&su
   let why='';if(res==='surrender')why='Rendição: sem XP';else if(res==='dc')why='Conexão perdida: sem XP';else if(!active)why='Sem XP: participação insuficiente';
   const counted=active||res==='surrender'||res==='dc';   // rendição e queda contam como derrota no histórico
   const before=progRank(PROG.xp),mh=online?(mySide==='enemy'?enemyHero:hero):hero;
+  const g0=PROG.games|0,w0=PROG.wins|0,trn=(mode==='ai'&&counted);   // V143: treino contra a IA NAO entra nas estatisticas
   PROG.xp+=gain;if(counted){PROG.games++;if(res==='win')PROG.wins++}
   const H=PROG.heroes[mh]||(PROG.heroes[mh]={mp:0,g:0,w:0,b:0});if(counted){H.g++;if(res==='win')H.w++}H.mp+=G.mp;if(PROG_M.best>H.b)H.b=PROG_M.best;
   const g2=document.querySelector('.rkGainM');if(g2)g2.textContent=G.mp>0?'+'+G.mp+' maestria · '+heroDisp(mh):'';
   progSave();
   const g=box.querySelector('.rkGain'),fill=box.querySelector('.rkFill'),upEl=box.querySelector('.rkUp');
   AWARD_P=accReport(res,mode,mh,active,PROG_M.best).then(r=>{   // o servidor pode reduzir (limites anti-abuso): mostra o valor real
+    if(trn){const dg=r.server?Math.max(0,(PROG.games|0)-g0):1,dw=r.server?Math.max(0,(PROG.wins|0)-w0):(res==='win'?1:0);PROG.tg=(PROG.tg|0)+dg;PROG.tw=(PROG.tw|0)+dw;progSave();try{lbRender()}catch(_){}}   // V143: guarda quantas partidas de treino entraram na contagem para descontar
     if(r.server&&(r.xp!==gain||r.note)){g.textContent=r.xp>0?'+'+r.xp+' XP':(r.note||why||'+0 XP');g.classList.toggle('zero',r.xp<=0);if(g2)g2.textContent=r.mp>0?'+'+r.mp+' maestria · '+heroDisp(mh):''}
     return r});
   const after=progRank(PROG.xp),up=after.i>before.i;
@@ -552,7 +554,7 @@ const me=progMe(),quit=surrenderSide===me&&!NET.woSelf,oppQuit=surrenderSide&&su
   fill.style.transition='none';fill.style.width=(before.max?100:before.into/before.need*100)+'%';void fill.offsetWidth;fill.style.transition='';
   box.classList.add('show');endOverlay.classList.add('hasRk');
   setTimeout(()=>{
-    if(up){fill.style.width='100%';setTimeout(()=>{progBadge(box.querySelector('.rkBadge'),after,true);box.querySelector('.rkName').textContent=after.name;box.querySelector('.rkSub').textContent=progSub(after);upEl.textContent='\u2B06 PROMOVIDO A '+after.name.toUpperCase()+'!';upEl.classList.add('show');
+    if(up){fill.style.width='100%';setTimeout(()=>{progBadge(box.querySelector('.rkBadge'),after,true);box.querySelector('.rkName').textContent=after.name;box.querySelector('.rkSub').textContent=progSub(after);upEl.textContent='\u2B06 PROMOVIDO A '+after.name.toUpperCase()+'!';upEl.classList.add('show');setTimeout(()=>lvPatente(before,after),900);
       fill.style.transition='none';fill.style.width='0%';void fill.offsetWidth;fill.style.transition='';fill.style.width=(after.max?100:after.into/after.need*100)+'%'},950)}
     else{box.querySelector('.rkSub').textContent=progSub(after);fill.style.width=(after.max?100:after.into/after.need*100)+'%'}
   },700);
@@ -3057,7 +3059,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V142'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V143'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -4235,7 +4237,8 @@ function lbRender(){
   $lb('lbXpFill').style.width=(r.max?100:r.into/r.need*100)+'%';$lb('lbXpTxt').textContent=r.max?lbFmt(PROG.xp)+' XP':lbFmt(r.into)+' / '+lbFmt(r.need)+' XP';
   $lb('lbAv').src='imagens/avatar_piloto_'+myPilot()+'.png';
   $lb('lbCoins').textContent=curFmt(PROG.coins);$lb('lbGems').textContent=curFmt(PROG.gems);
-  const L=Math.max(0,PROG.games-PROG.wins);$lb('lbG').textContent=PROG.games;$lb('lbW').textContent=PROG.wins;$lb('lbL').textContent=L;$lb('lbR').textContent=PROG.games?Math.round(PROG.wins/PROG.games*100)+'%':'–';
+  const sg=Math.max(0,(PROG.games|0)-(PROG.tg|0)),sw=Math.min(sg,Math.max(0,(PROG.wins|0)-(PROG.tw|0)));   // V143: estatisticas SEM o treino
+  const L=Math.max(0,sg-sw);$lb('lbG').textContent=sg;$lb('lbW').textContent=sw;$lb('lbL').textContent=L;$lb('lbR').textContent=sg?Math.round(sw/sg*100)+'%':'–';
   progBadge($lb('lbSBadge'),r,true);$lb('lbSRk').textContent=r.name.toUpperCase();$lb('lbSXp').textContent=lbFmt(PROG.xp)+' XP no total';
   const un=COMUNICADOS.filter(c=>PROG.read.indexOf(c.id)<0).length,b=$lb('lbMailBadge');b.textContent=un;b.classList.toggle('zero',!un);
   lbRenderHero(0);lbRenderMode();
@@ -4318,7 +4321,30 @@ function curFmt(n){n=Math.max(0,+n||0);if(n<10000)return Math.floor(n).toLocaleS
 // Ouro e compras são calculados NO SERVIDOR (funções do banco, arquivo supabase_v83.sql). Se o servidor ainda não estiver configurado, o jogo usa o modo local.
 // ===================================================================================================================
 const ACC={sb:null,user:null,server:false,ready:false,err:'',recovery:false,p3:false,tkPrice:0};   // p3 = servidor com cristais/identidade (01_estrutura.sql do Pacote 3)
-function accRedirect(){return location.origin+location.pathname}
+// V143: o link do e-mail volta para o jogo com o resultado na URL (#access_token=...&type=... ou #error=...). O supabase-js apaga isso da URL, por isso guardamos aqui ANTES.
+const ACC_URL=(function(){try{const p=new URLSearchParams((location.hash||'').replace(/^#/,'')),q=new URLSearchParams(location.search||''),g=k=>p.get(k)||q.get(k)||'';
+  const err=g('error_description')||g('error');return{type:g('type'),err:err?String(err).replace(/\+/g,' '):'',code:g('error_code'),has:!!(g('access_token')||g('code')||err||g('type')),done:false}}catch(_){return{has:false,done:true}}})();
+function accRedirect(){return location.origin+location.pathname.replace(/index\.html$/i,'')}   // sem 'index.html': e o endereco que precisa estar na lista de Redirect URLs do Supabase
+function accErrMsg(e){const m=String((e&&e.message)||e||'');
+  if(/already|registered|exists|taken/i.test(m))return 'Este e-mail já tem conta. Use "JÁ TENHO CONTA" para entrar com ele.';
+  if(/rate.?limit|too many|seconds/i.test(m))return 'Muitos pedidos em pouco tempo. Aguarde alguns minutos e tente de novo.';
+  if(/redirect/i.test(m))return 'O endereço do jogo não está liberado no Supabase (Authentication > URL Configuration > Redirect URLs).';
+  return m||'Não foi possível concluir.'}
+function accUrlNotice(){
+  if(!ACC_URL||!ACC_URL.has||ACC_URL.done)return;ACC_URL.done=true;
+  try{const q=new URLSearchParams(location.search);['code','error','error_code','error_description'].forEach(k=>q.delete(k));const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:''))}catch(_){}
+  if(ACC_URL.type==='recovery'&&!ACC_URL.err)return;   // o fluxo de nova senha abre a janela sozinho
+  const msg=document.getElementById('lbAccMsg');if(!msg)return;
+  accOpen();
+  if(ACC_URL.err){const exp=ACC_URL.code==='otp_expired'||/expired|invalid|used/i.test(ACC_URL.err);
+    msg.style.color='';msg.textContent=exp?'O link de confirmação expirou ou já foi usado. Toque em REENVIAR (ou cadastre o e-mail de novo) e abra o link mais recente.':'Não foi possível confirmar o e-mail: '+ACC_URL.err;return}
+  const u=ACC.user;
+  if(u&&u.email&&!u.is_anonymous&&!u.new_email){msg.style.color='#86efac';msg.textContent='E-mail confirmado! Agora crie uma senha abaixo para entrar em outros aparelhos.';try{lbToast('E-mail confirmado!')}catch(_){}}
+  else if(u&&u.new_email){msg.style.color='';msg.textContent='Quase lá: ainda falta confirmar '+u.new_email+'.'}
+}
+document.addEventListener('visibilitychange',()=>{   // V143: voltou do app de e-mail: confere sozinho se o e-mail ja foi confirmado
+  if(document.hidden||!ACC.sb||!ACC.user||!ACC.user.new_email)return;
+  ACC.sb.auth.refreshSession().then(r=>{const nu=r&&r.data&&r.data.user;if(nu&&!nu.new_email&&nu.email){ACC.user=nu;accRenderWin();try{lbToast('E-mail confirmado!')}catch(_){}}}).catch(()=>{})});
 function accClient(){
   if(ACC.sb)return ACC.sb;
   ACC.sb=window.supabase.createClient(NET_CFG.url,NET_CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'fb-auth'}});
@@ -4332,7 +4358,7 @@ async function accInit(){
     if(!ses){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;ses=r.data.session}
     ACC.user=ses.user;await accPull();
   }catch(e){ACC.server=false;ACC.err=(e&&e.message)||String(e);logErr('conta',e)}
-  ACC.ready=true;accPendingAbandon();accRenderWin();lbEconRefresh();
+  ACC.ready=true;accPendingAbandon();accRenderWin();lbEconRefresh();try{accUrlNotice()}catch(_){}
 }
 async function accPull(){
   let r=await ACC.sb.rpc('fb_get_profile',{p_name:PROG.name||''});
@@ -4505,7 +4531,7 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
   mk('<div class="lbOv" id="lbShop"><div class="lbShopBox lbBrass"><button type="button" class="lbClose" data-close="lbShop" aria-label="Fechar">✕</button>'
     +'<h2>LOJA<div class="lbShopCur" id="lbShopCur"><button type="button" class="on" data-cur="gold" aria-label="Loja de ouro"><i class="peCoin"></i><b id="lbShopCoins">0</b></button><button type="button" data-cur="gem" aria-label="Loja de cristais"><i class="peGem"></i><b id="lbShopGems">0</b></button></div></h2>'
     +'<div class="lbShopPane" id="lbShopGold"><div class="lbShopTabs" id="lbShopCats"></div><div class="lbShopGrid" id="lbShopGrid"></div></div>'
-    +'<div class="lbShopPane hidden" id="lbShopGem"><div class="lbShopTabs"><button type="button" class="on">PACOTES DE CRISTAIS</button><span class="lbShopRate">R$ 1 = 100 cristais</span></div><div class="lbShopGrid gem" id="lbShopGemGrid"></div></div>'
+    +'<div class="lbShopPane hidden" id="lbShopGem"><div class="lbShopTabs"><button type="button" class="on">PACOTES DE CRISTAIS</button><span class="lbShopRate">R$ 1 = 5 cristais</span></div><div class="lbShopGrid gem" id="lbShopGemGrid"></div></div>'
     +'<div class="lbMsg lbShopMsg" id="lbShopMsg"></div></div></div>');
   mk('<div class="lbOv" id="lbRename"><div class="lbCfgBox lbBrass lbRnBox"><button type="button" class="lbClose" data-close="lbRename" aria-label="Fechar">✕</button>'
     +'<h2>TROCAR NOME</h2><div class="lbRnInfo">Nome atual: <b id="lbRnCur"></b><br>Gasta 1 Ticket de Codinome (você tem <b id="lbRnTk">0</b>).</div>'
@@ -4520,15 +4546,18 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
   const cfgBox=document.querySelector('#lbCfg .lbCfgBox'),sb=document.getElementById('lbSndBtn');
   if(cfgBox&&sb){const r=document.createElement('div');r.className='lbRow';sb.parentNode.insertBefore(r,sb);r.appendChild(sb);const a=document.createElement('button');a.type='button';a.className='lbOk lbSnd';a.id='lbAccBtn';a.textContent='CONTA E LOGIN';r.appendChild(a);
     a.addEventListener('click',()=>{lbClose('lbCfg');accOpen()})}
-  if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');lbFramesOpen()});cfgBox.insertBefore(fb,cfgBox.querySelector('.lbVer'))}   // V139
+  if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');lbFramesOpen()});
+    const sp=document.createElement('button');sp.type='button';sp.className='lbOk lbSnd';sp.id='lbSupBtn';sp.textContent='SUPORTE';sp.addEventListener('click',()=>{lbClose('lbCfg');supOpen()});   // V143
+    const fr=document.createElement('div');fr.className='lbRow';fr.appendChild(fb);fr.appendChild(sp);cfgBox.insertBefore(fr,cfgBox.querySelector('.lbVer'))}   // V139
   document.getElementById('lbShopGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-fr]');if(b){shopAct(b.dataset.fr,b.dataset.act);return}const g=e.target.closest('button[data-gp]');if(g){shopGoldPack(g.dataset.gp,g);return}const t=e.target.closest('button[data-tk]');if(t)shopTicket(t.dataset.tk,t)});
   document.getElementById('lbShopCats').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(b)shopCat(b.dataset.cat)});
   document.getElementById('lbShopGemGrid').addEventListener('click',e=>{if(e.target.closest('button[data-pack]'))document.getElementById('lbShopMsg').textContent='Compra de cristais com dinheiro real: em breve.'});
   document.getElementById('lbRnOk').addEventListener('click',()=>renameDo());document.getElementById('lbRnIn').addEventListener('keydown',e=>{if(e.key==='Enter')renameDo()});
   document.getElementById('lbAccForm').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)accAct(b.dataset.a)});
 })();
-// V137: LOJA. Secao CRISTAL = so os pacotes (1 R$ = 100 cristais; sem cobranca ainda). Secao OURO = a loja de verdade, com categorias; cada item pode custar ouro, cristal ou os dois.
-const GEM_PACKS=[{rs:5,g:500,s:30},{rs:10,g:1000,s:36},{rs:20,g:2000,s:42},{rs:50,g:5000,s:50}];
+// V137: LOJA. Secao CRISTAL = so os pacotes (V143: R$ 1 = 5 cristais; sem cobranca ainda). Secao OURO = a loja de verdade, com categorias; cada item pode custar ouro, cristal ou os dois.
+const GEM_PER_REAL=5;   // V143: quantos cristais valem R$ 1 (troque aqui e no texto 'R$ 1 = 5 cristais' da loja)
+const GEM_PACKS=[{rs:5,s:30},{rs:10,s:36},{rs:20,s:42},{rs:50,s:50}].map(p=>({rs:p.rs,s:p.s,g:p.rs*GEM_PER_REAL}));
 const SHOP_CATS=[{id:'misc',nm:'DIVERSOS'},{id:'skins',nm:'SKINS'},{id:'emojis',nm:'EMOJIS'},{id:'relics',nm:'RELÍQUIAS'}];   // 'RELÍQUIAS' = nome PROVISORIO da categoria de joias/artefatos: troque aqui
 const SHOP_CAT_SOON={skins:'Skins para montarias e pilotos chegam em breve.',emojis:'Novos emojis de batalha chegam em breve.',relics:'Joias e artefatos com bônus chegam em breve.'};
 const TICKET_RENAME={nm:'Ticket de Codinome',price:1000};   // o preco de verdade vem do servidor (fb_me.ticket_price)
@@ -4649,7 +4678,7 @@ function accRenderWin(){
     fm.innerHTML='<label class="lbLbl">CADASTRAR E-MAIL</label><div class="lbRow"><input id="accEm" type="email" placeholder="seu@email.com" autocomplete="email"><button type="button" class="lbOk" data-a="link">CADASTRAR</button></div>'
       +'<label class="lbLbl">JÁ TENHO CONTA</label><div class="lbRow"><input id="accEm2" type="email" placeholder="E-mail" autocomplete="username"><input id="accPw2" type="password" placeholder="Senha" autocomplete="current-password"><button type="button" class="lbOk" data-a="login">ENTRAR</button></div>'
       +'<button type="button" class="lbLink" data-a="forgot">Esqueci a senha</button>';return}
-  if(pend){stEl.innerHTML='Confirme o e-mail <b>'+lbEsc(u.new_email)+'</b>: abra o link que enviamos e volte para o jogo.'+srv;
+  if(pend){stEl.innerHTML='Confirme o e-mail <b>'+lbEsc(u.new_email)+'</b>: abra o link que enviamos e volte para o jogo (se não chegou, veja o spam ou toque em REENVIAR).'+srv;
     fm.innerHTML='<div class="lbRow"><button type="button" class="lbOk" data-a="refresh">JÁ CONFIRMEI</button><button type="button" class="lbOk" data-a="link2">REENVIAR</button></div>';return}
   stEl.innerHTML='Conectado como <b>'+lbEsc(u.email||'')+'</b>'+(conf?' ✔':'')+srv;
   fm.innerHTML='<label class="lbLbl">SENHA (para entrar em outros aparelhos)</label><div class="lbRow"><input id="accPw" type="password" placeholder="Nova senha (mín. 6)" autocomplete="new-password"><button type="button" class="lbOk" data-a="pw">SALVAR SENHA</button></div>'
@@ -4662,7 +4691,7 @@ async function accAct(a){
     if(a==='retry'){bad('');ACC.ready=false;accRenderWin();await accInit();return}
     if(!sb)return bad('Servidor indisponível.');
     if(a==='link'||a==='link2'){const em=a==='link2'?(ACC.user&&ACC.user.new_email):v('accEm');if(!/^\S+@\S+\.\S+$/.test(em||''))return bad('Digite um e-mail válido.');
-      const r=await sb.auth.updateUser({email:em},{emailRedirectTo:accRedirect()});if(r.error)throw r.error;ACC.user=r.data.user;ok('Enviamos um link para '+em+'. Abra e confirme; depois crie a senha aqui.');accRenderWin();return}
+      const r=await sb.auth.updateUser({email:em},{emailRedirectTo:accRedirect()});if(r.error)throw r.error;ACC.user=r.data.user;ok('Enviamos um link para '+em+'. Abra o link (veja também o spam), volte ao jogo e toque em JÁ CONFIRMEI.');accRenderWin();return}
     if(a==='refresh'){const r=await sb.auth.refreshSession();if(r.error)throw r.error;ACC.user=(await sb.auth.getUser()).data.user;accRenderWin();ok(ACC.user&&!ACC.user.new_email?'E-mail confirmado!':'Ainda não confirmado.');return}
     if(a==='pw'){const pw=v('accPw');if(pw.length<6)return bad('A senha precisa de 6 caracteres ou mais.');const r=await sb.auth.updateUser({password:pw});if(r.error)throw r.error;ACC.recovery=false;ok('Senha salva!');accRenderWin();return}
     if(a==='login'){const em=v('accEm2'),pw=v('accPw2');if(!em||!pw)return bad('Digite e-mail e senha.');
@@ -4670,7 +4699,7 @@ async function accAct(a){
       const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error)throw r.error;ACC.user=r.data.user;await accPull();ok('Bem-vindo de volta!');accRenderWin();lbRender();return}
     if(a==='forgot'){const em=v('accEm2')||v('accEm');if(!/^\S+@\S+\.\S+$/.test(em))return bad('Digite seu e-mail no campo acima.');const r=await sb.auth.resetPasswordForEmail(em,{redirectTo:accRedirect()});if(r.error)throw r.error;ok('Enviamos um link para criar uma nova senha.');return}
     if(a==='logout'){if(!confirm('Sair da conta neste aparelho?'))return;await sb.auth.signOut();const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;ACC.user=r.data.user;await accPull();ok('Você saiu. Agora está como convidado.');accRenderWin();lbRender();return}
-  }catch(e){bad((e&&e.message)||String(e))}
+  }catch(e){bad(accErrMsg(e))}
 }
 // ===================================================================================================================
 // ganchos nas funções que já existiam
@@ -5581,6 +5610,7 @@ function rkShowResult(d,silent){
       if(bn.length)ex.push('BÔNUS RANQUEADO '+bn.join(' · '));
       const html='<div class="r1">'+lgBadge(lgInfo(d.pts),32)+'<small>RANQUEADO</small><b>'+sign+Math.abs(dl)+' PONTOS</b><span>'+rkEsc(String(d.league).toUpperCase())+' · '+lbFmt(d.pts)+' pts</span></div>'+(ex.length?'<div class="r2">'+rkEsc(ex.join('  ·  '))+'</div>':'');
       if(!silent)rkEloLine(html,cls+(changed?(dl>0?' promo':' demo'):''));
+      if(!silent&&changed&&dl>0)setTimeout(()=>lvElo(d),700);   // V143: tela de promocao de ELO
       else try{lbToast('Ranqueado: '+sign+Math.abs(dl)+' pts · '+d.league)}catch(_){}
       setTimeout(()=>{rkMeQuiet()},1500);   // sincroniza XP, ouro e posicao com o servidor
     }
@@ -5627,3 +5657,134 @@ const RK_ICON='b';   // V142: icone do RANKING no lobby: 'a' troféu | 'b' pódi
     document.getElementById('lbFrGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-eq]');if(b)lbFramesEquip(b.dataset.eq)})}
   window.addEventListener('resize',rkFit);window.addEventListener('orientationchange',()=>setTimeout(rkFit,200));rkFit();
 })();
+
+
+// ===================================================================================================================
+// V143: SUPORTE (Configuracoes > SUPORTE). Servidor: sql/08_suporte.sql (tabela fb_support + funcao fb_support_send). Limite: 200 caracteres.
+// ===================================================================================================================
+const SUP={kind:'ajuda',busy:false,max:200};
+function supOpen(){lbOpen('lbSup');const m=$lb('lbSupMsg');m.textContent='';m.classList.remove('okk');supCount()}
+function supCount(){const t=$lb('lbSupTx'),n=t.value.length,c=$lb('lbSupCnt');c.textContent=n+' / '+SUP.max;c.classList.toggle('warn',n>=SUP.max-20&&n<SUP.max);c.classList.toggle('max',n>=SUP.max)}
+function supErr(e){const m=String((e&&e.message)||e||'');
+  if(/rate_limited/.test(m))return 'Você já enviou várias mensagens. Tente de novo mais tarde.';
+  if(/msg_too_short/.test(m))return 'Escreva pelo menos 5 caracteres.';
+  if(/not_authenticated/.test(m))return 'Entre na conta (CONTA E LOGIN) e tente de novo.';
+  if(/function|PGRST202|schema cache|does not exist/i.test(m))return 'Suporte ainda não ativado no servidor (rode o 08_suporte.sql).';
+  return 'Não foi possível enviar agora. Tente de novo em instantes.'}
+async function supSend(){
+  if(SUP.busy)return;const msg=$lb('lbSupMsg'),tx=$lb('lbSupTx'),btn=$lb('lbSupSend');
+  const bad=t=>{msg.classList.remove('okk');msg.textContent=t};
+  const text=tx.value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,SUP.max);
+  if(text.length<5)return bad('Escreva pelo menos 5 caracteres.');
+  if(!(ACC.server&&ACC.sb))return bad('Sem conexão com o servidor. Tente de novo em instantes.');
+  SUP.busy=true;btn.disabled=true;msg.classList.remove('okk');msg.textContent='Enviando...';
+  try{await accRpc('fb_support_send',{p_kind:SUP.kind,p_msg:text,p_ver:String(NET_CFG.ver||''),p_name:String(PROG.name||'').slice(0,16)});
+    tx.value='';supCount();msg.classList.add('okk');msg.textContent='Mensagem enviada! Obrigado.';try{lbToast('Mensagem enviada ao suporte')}catch(_){}setTimeout(()=>lbClose('lbSup'),1400)}
+  catch(e){logErr('suporte',e);bad(supErr(e))}
+  SUP.busy=false;btn.disabled=false}
+(function supInit(){
+  const k=document.getElementById('lbSupKinds'),t=document.getElementById('lbSupTx'),b=document.getElementById('lbSupSend');if(!k||!t||!b)return;
+  k.addEventListener('click',e=>{const x=e.target.closest('button[data-k]');if(!x)return;SUP.kind=x.dataset.k;k.querySelectorAll('button').forEach(y=>{const on=y===x;y.classList.toggle('on',on);y.setAttribute('aria-checked',on?'true':'false')})});
+  t.addEventListener('input',()=>{if(t.value.length>SUP.max)t.value=t.value.slice(0,SUP.max);supCount()});
+  for(const ev of ['keydown','keyup','keypress'])t.addEventListener(ev,e=>e.stopPropagation());
+  b.addEventListener('click',supSend);
+})();
+
+// ===================================================================================================================
+// V143: TELA DE PROMOCAO (patente e ELO). Aparece sobre tudo quando o jogador sobe de patente (XP) ou de divisao/liga (ranqueado).
+// Sequencia: entra com a insignia ANTERIOR > carrega (treme e brilha) > flash + ondas + faiscas > nova insignia, nome, barra e CONTINUAR.
+// Sem premio inventado: mostra so o que o jogo ja calcula (nome novo, XP/pontos e o que falta para o proximo nivel). Toque pula a animacao.
+// ===================================================================================================================
+const LV={q:[],on:false,el:null,cv:null,ctx:null,raf:0,parts:[],ready:false,timers:[],cur:null,major:false,burstAt:0};
+function lvRgb(h){h=String(h||'#ffd84a').replace('#','');if(h.length===3)h=h.replace(/./g,'$&$&');const n=parseInt(h,16);return isNaN(n)?[255,216,74]:[(n>>16)&255,(n>>8)&255,n&255]}
+function lvT(fn,ms){const id=setTimeout(fn,ms);LV.timers.push(id);return id}
+function lvBuild(){
+  if(LV.el)return LV.el;const d=document.createElement('div');d.id='lvUp';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Promoção');
+  d.innerHTML='<div class="lvBg"></div><div class="lvRays"></div><canvas class="lvFx"></canvas><div class="lvFlash"></div>'
+   +'<div class="lvWrap"><div class="lvKick"><i></i><span id="lvKick"></span><i></i></div>'
+   +'<div class="lvStage"><div class="lvHalo"></div><div class="lvRing"></div><div class="lvRing r2"></div><div class="lvBadge old" id="lvOld"></div><div class="lvBadge new" id="lvNew"></div></div>'
+   +'<div class="lvPips" id="lvPips"></div><div class="lvName" id="lvName"></div>'
+   +'<div class="lvFromTo"><span id="lvFrom"></span><b>\u279C</b><span id="lvTo"></span></div>'
+   +'<div class="lvProg"><div class="lvBar"><i id="lvBar"></i></div><small id="lvProgTx"></small></div>'
+   +'<button type="button" class="lvBtn" id="lvBtn">CONTINUAR</button></div>';
+  document.body.appendChild(d);LV.el=d;LV.cv=d.querySelector('.lvFx');LV.ctx=LV.cv.getContext('2d');
+  d.addEventListener('click',e=>{e.stopPropagation();lvTap()});
+  document.addEventListener('keydown',e=>{if(LV.on&&(e.key==='Enter'||e.key===' '||e.key==='Escape')){e.preventDefault();lvTap()}});
+  window.addEventListener('resize',lvSize);return d;
+}
+function lvSize(){const cv=LV.cv;if(!cv)return;const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(window.innerWidth*dpr);cv.height=Math.round(window.innerHeight*dpr);cv.dataset.dpr=dpr}
+function lvArt(slot,art,c,d){   // imagem da insignia (imagens/classificacoes/...); se faltar o arquivo, desenha um escudo colorido
+  slot.className='lvBadge '+(slot.id==='lvOld'?'old':'new');slot.style.setProperty('--b1',c);slot.style.setProperty('--b2',d);slot.innerHTML='';
+  const im=new Image();im.alt='';im.draggable=false;im.onerror=()=>{im.remove();slot.classList.add('noimg')};im.src='imagens/classificacoes/'+art+'.png';slot.appendChild(im)}
+function lvPipsSet(n,total){const box=document.getElementById('lvPips');box.innerHTML='';for(let i=0;i<total;i++){const p=document.createElement('i');if(i<n)p.className='on'+(i===n-1?' new':'');box.appendChild(p)}}
+function lvUpShow(o){LV.q.push(o);if(!LV.on)lvNext()}
+function lvNext(){
+  const o=LV.q.shift();if(!o){LV.on=false;return}
+  LV.on=true;LV.cur=o;LV.ready=false;LV.major=!!o.major;
+  const el=lvBuild();el.className='';el.classList.toggle('major',LV.major);
+  const rgb=lvRgb(o.to.c);el.style.setProperty('--cr',rgb.join(','));el.style.setProperty('--c1',o.to.c);el.style.setProperty('--c2',o.to.d);
+  document.getElementById('lvKick').textContent=o.kick;
+  lvArt(document.getElementById('lvOld'),o.from.art,o.from.c,o.from.d);lvArt(document.getElementById('lvNew'),o.to.art,o.to.c,o.to.d);
+  const nw=document.getElementById('lvNew');const sh=document.createElement('i');sh.className='lvShine';nw.appendChild(sh);
+  lvPipsSet(o.to.pips|0,o.to.pipsTotal|0);
+  document.getElementById('lvName').textContent=o.to.name;document.getElementById('lvFrom').textContent=o.from.name;document.getElementById('lvTo').textContent=o.to.name;
+  document.getElementById('lvProgTx').textContent=o.bar.tx;const bar=document.getElementById('lvBar');bar.style.transition='none';bar.style.width='0%';
+  const btn=document.getElementById('lvBtn');btn.textContent=LV.q.length?'PRÓXIMA':'CONTINUAR';
+  lvSize();LV.parts=[];el.classList.add('show');void el.offsetWidth;
+  const rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(_){}
+  lvLoop();
+  if(rm){lvT(()=>{el.classList.add('s2');lvT(lvReady,200)},200);return}
+  lvT(()=>{el.classList.add('s1');lvSnd('charge')},700);
+  lvT(lvReveal,1850);
+  lvT(lvReady,3000);
+}
+function lvReveal(){const el=LV.el;if(!el||!LV.on||el.classList.contains('s2'))return;el.classList.remove('s1');el.classList.add('s2');lvSnd('reveal');try{if(navigator.vibrate)navigator.vibrate([40,50,90])}catch(_){}lvBurst(LV.major?190:110)}
+function lvReady(){const el=LV.el;if(!el||!LV.on||LV.ready)return;if(!el.classList.contains('s2'))lvReveal();LV.ready=true;el.classList.add('s3');
+  const bar=document.getElementById('lvBar');bar.style.transition='';void bar.offsetWidth;bar.style.width=Math.max(2,Math.min(100,LV.cur.bar.pct))+'%'}
+function lvTap(){if(!LV.on)return;if(!LV.ready){if(LV.el.classList.contains('s2')&&performance.now()-LV.burstAt<500)return;lvReveal();lvT(lvReady,350);return}lvClose()}
+function lvClose(){
+  LV.timers.forEach(clearTimeout);LV.timers=[];const el=LV.el;if(el)el.classList.remove('show','s1','s2','s3');
+  LV.ready=false;LV.on=false;if(LV.q.length)lvT(lvNext,250);else{cancelAnimationFrame(LV.raf);LV.raf=0;LV.parts=[]}}
+// ---- faiscas e confete (canvas) ----
+function lvBurst(n){
+  const cv=LV.cv;if(!cv)return;const dpr=+cv.dataset.dpr||1,cx=cv.width/2,cy=cv.height*.44,rgb=lvRgb(LV.cur&&LV.cur.to.c),pal=['#ffffff','#fff0b0','#ffd860','rgb('+rgb.join(',')+')'];LV.burstAt=performance.now();
+  for(let i=0;i<n&&LV.parts.length<420;i++){const a=Math.random()*Math.PI*2,sp=(2+Math.random()*(LV.major?13:9))*dpr,conf=LV.major&&Math.random()<.3;
+    LV.parts.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5*dpr,g:(conf?.1:.07)*dpr,life:1,dec:.006+Math.random()*.011,r:(conf?3+Math.random()*3:1+Math.random()*2.6)*dpr,c:pal[(Math.random()*pal.length)|0],conf,rot:Math.random()*6.28,vr:(Math.random()-.5)*.4})}}
+function lvLoop(){
+  cancelAnimationFrame(LV.raf);const cv=LV.cv,cx=LV.ctx;if(!cv||!cx)return;
+  const rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step=()=>{
+    if(!LV.on&&!LV.parts.length){cx.clearRect(0,0,cv.width,cv.height);LV.raf=0;return}
+    const dpr=+cv.dataset.dpr||1;cx.clearRect(0,0,cv.width,cv.height);cx.globalCompositeOperation='lighter';
+    if(LV.on&&!rm&&LV.parts.length<260&&Math.random()<.5){const rgb=lvRgb(LV.cur&&LV.cur.to.c);LV.parts.push({x:Math.random()*cv.width,y:cv.height+6*dpr,vx:(Math.random()-.5)*.6*dpr,vy:-(1+Math.random()*2.2)*dpr,g:0,life:1,dec:.004+Math.random()*.006,r:(.8+Math.random()*1.8)*dpr,c:Math.random()<.5?'#ffd860':'rgb('+rgb.join(',')+')',conf:false,rot:0,vr:0})}
+    for(const p of LV.parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.vx*=.992;p.life-=p.dec;p.rot+=p.vr;if(p.life<=0)continue;
+      cx.globalAlpha=Math.max(0,Math.min(1,p.life*1.4));cx.fillStyle=p.c;
+      if(p.conf){cx.save();cx.translate(p.x,p.y);cx.rotate(p.rot);cx.fillRect(-p.r,-p.r*.5,p.r*2,p.r);cx.restore()}else{cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.283);cx.fill()}}
+    cx.globalAlpha=1;LV.parts=LV.parts.filter(p=>p.life>0&&p.y<cv.height+40&&p.y>-60);
+    LV.raf=requestAnimationFrame(step)};
+  LV.raf=requestAnimationFrame(step)}
+// ---- som sintetizado (usa o mesmo audio do jogo; respeita o menu de som) ----
+function lvSnd(kind){try{
+  const c=SND.ctx;if(!c||!SND.on||c.state!=='running')return;const m=SND.master||c.destination,t=c.currentTime;
+  const tone=(f,t0,d,type,v)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t+t0);g.gain.exponentialRampToValueAtTime(v,t+t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t+t0+d);o.connect(g);g.connect(m);o.start(t+t0);o.stop(t+t0+d+.05)};
+  if(kind==='charge'){const o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();o.type='sawtooth';o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(1000,t+1.1);f.type='lowpass';f.frequency.setValueAtTime(350,t);f.frequency.exponentialRampToValueAtTime(5200,t+1.1);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.13,t+1);g.gain.exponentialRampToValueAtTime(.0001,t+1.15);o.connect(f);f.connect(g);g.connect(m);o.start(t);o.stop(t+1.2)}
+  else{[[523.25,0],[659.25,.09],[783.99,.18],[1046.5,.27],[1318.5,.42]].forEach(a=>tone(a[0],a[1],.95,'triangle',.2));tone(130.8,0,1,'sine',.3);tone(261.6,0,.9,'square',.05);tone(2093,.5,.7,'sine',.08);tone(2637,.58,.8,'sine',.06);tone(3136,.68,.7,'sine',.04)}
+}catch(_){}}
+// ---- gatilhos ----
+function lvPatente(b,a){try{
+  const major=a.tier>b.tier,xpLeft=a.max?0:Math.max(0,a.need-a.into),nx=a.max?'':PROG_TIERS[Math.floor((a.i+1)/3)][0]+' '+PROG_ROM[(a.i+1)%3],T=PROG_TIERS;
+  lvUpShow({kind:'patente',major,kick:major?'NOVA PATENTE':'SUBIU DE NÍVEL',
+    from:{name:b.name,art:'patente_'+CLASS_PAT[b.tier],c:T[b.tier][1],d:T[b.tier][2]},
+    to:{name:a.name,art:'patente_'+CLASS_PAT[a.tier],c:T[a.tier][1],d:T[a.tier][2],pips:a.i%3+1,pipsTotal:3},
+    bar:{pct:a.max?100:a.into/a.need*100,tx:a.max?'Patente máxima · '+lbFmt(PROG.xp)+' XP':'Próximo: '+nx+' · faltam '+lbFmt(xpLeft)+' XP'}})
+}catch(e){logErr('promocao-patente',e)}}
+function lvElo(d){try{
+  const dl=d.delta|0,to=lgInfo(d.pts|0),fr=lgInfo(Math.max(0,(d.pts|0)-dl)),lv=x=>x.idx*3+(x.max?3:3-x.div);if(lv(to)<=lv(fr))return;
+  const major=to.idx>fr.idx,left=to.max?0:Math.max(0,to.need-to.into);
+  lvUpShow({kind:'elo',major,kick:major?'NOVA LIGA':'SUBIU DE DIVISÃO',
+    from:{name:fr.name,art:'elo_'+CLASS_ELO[fr.idx],c:fr.c,d:fr.d},
+    to:{name:to.name,art:'elo_'+CLASS_ELO[to.idx],c:to.c,d:to.d,pips:to.max?0:4-to.div,pipsTotal:to.max?0:3},
+    bar:{pct:to.max?100:to.into/to.need*100,tx:to.max?'Liga máxima · '+lbFmt(d.pts)+' pontos':'Próxima: '+to.next+' · faltam '+lbFmt(left)+' pontos'}})
+}catch(e){logErr('promocao-elo',e)}}

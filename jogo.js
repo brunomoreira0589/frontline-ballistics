@@ -385,9 +385,9 @@ const FALL_Y=455;let fellSide='',fallStart={player:0,enemy:0};
 // ===== V22: o CHÃO é uma ILHA FLUTUANTE larga (imagens/piso_ceu_lyra.png, 870x160, NÃO esticada), destrutível e fina =====
 // A colisão vem de uma máscara embutida aqui no código. PEDRAS e ARBUSTOS que sobressaem da grama são só enfeite (a máscara os ignora).
 // CHAO.x / CHAO.y = canto superior esquerdo da imagem no jogo (a arena tem 900x470). Para subir/descer o chão, mude CHAO.y.
-// V146: MUNDO MAIOR. A TELA continua com 900 de largura (VIEW_W); o MUNDO tem 1350 (WORLD_W = 1,5x). O piso e 1,25x maior e fica centrado.
-// As coordenadas dos mapas (MAPS) continuam escritas em 900 (como antes) e sao convertidas por wxMap(): escala 1,25 em torno do centro e desloca para o centro do mundo.
-const VIEW_W=900,WORLD_W=1350,FLOOR_K=1.25,WORLD_CX=WORLD_W/2;
+// V146/V148: MUNDO MAIOR. A TELA continua com 900 de largura (VIEW_W); o MUNDO tem 1170 (WORLD_W = 1,3x). O piso e 1,1x maior e fica centrado.
+// As coordenadas dos mapas (MAPS) continuam escritas em 900 (como antes) e sao convertidas por wxMap(): escala FLOOR_K em torno do centro e desloca para o centro do mundo.
+const VIEW_W=900,WORLD_W=1170,FLOOR_K=1.1,WORLD_CX=WORLD_W/2;   // V148: mundo 1,3x (antes 1,5x) e piso 1,1x (antes 1,25x)
 const wxMap=x=>WORLD_CX+(x-450)*FLOOR_K;
 let CHAO=null;   // V85: piso do mapa em uso (definido em applyMap)
 // ===================================================================================================================
@@ -874,7 +874,7 @@ function pickMap(){   // sorteio com pesos; usa UM número do gerador combinado 
 }
 function mapThumbHTML(m){   // miniatura montada com as próprias imagens do mapa (sem arquivo extra)
   const px=x=>((x-(WORLD_W-VIEW_W)/2)/9).toFixed(2),py=y=>(y/4.7).toFixed(2),im=(src,x,y,w)=>'<img alt="" src="'+src+'" style="left:'+px(x)+'%;top:'+py(y)+'%;width:'+px(w)+'%">';
-  let h='<div class="mapTh" style="background-size:150% auto;background-image:url(\''+m.bg+'\')">';
+  let h='<div class="mapTh" style="background-size:'+Math.round(WORLD_W/VIEW_W*100)+'% auto;background-image:url(\''+m.bg+'\')">';
   for(const d of m.plats)if(d.behind)h+=im(d.src,wxMap(d.cx)-d.w/2,d.cy-d.th/2,d.w);
   h+=im(m.floor,wxMap(m.chao.x),m.chao.y,m.chao.w*FLOOR_K);
   for(const d of m.plats)if(!d.behind)h+=im(d.src,wxMap(d.cx)-d.w/2,d.cy-d.th/2,d.w);
@@ -1305,7 +1305,7 @@ function drawHitFx(){
       pop=el<DMG_COUNT_MS?.85+.2*q:1+.42*Math.max(0,1-(el-DMG_COUNT_MS)/260)*(1+.25*Math.sin((el-DMG_COUNT_MS)/28))}
     else pop=t<.12?.45+(t/.12)*.95:(t<.26?1.4-((t-.12)/.14)*.4:1);
     const rise=1-Math.pow(1-Math.min(1,t/.8),3),a=t<.65?1:Math.max(0,1-(t-.65)/.35);
-    const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:(f.kind==='miss'?30:44)):40))*aimK*pop,x=Math.max(36,Math.min(864,f.x)),y=f.y-rise*34*aimK,txt=cuTxt||f.label||('-'+f.dmg);
+    const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:(f.kind==='miss'?30:44)):40))*aimK*pop,x=Math.max(CAM.x+36,Math.min(CAM.x+VIEW_W-36,f.x)),y=f.y-rise*34*aimK,txt=cuTxt||f.label||('-'+f.dmg);
     G.save();G.globalAlpha=a;G.translate(x,y);G.font='900 '+size+'px Arial';G.textAlign='center';G.textBaseline='middle';G.lineJoin='round';
     G.lineWidth=Math.max(6,size*.22);G.strokeStyle=f.kind==='miss'?'#10151c':'#2a0a06';G.strokeText(txt,0,0);
     const gr=G.createLinearGradient(0,-size/2,0,size/2);if(f.kind==='heal'){gr.addColorStop(0,'#eaffd0');gr.addColorStop(.5,'#7ff08a');gr.addColorStop(1,'#18b04a')}else if(f.kind==='poison'){gr.addColorStop(0,'#eaffb8');gr.addColorStop(.5,'#8cf04a');gr.addColorStop(1,'#1e9a2c')}else if(f.kind==='block'){gr.addColorStop(0,'#e6fbff');gr.addColorStop(.5,'#7fe3ff');gr.addColorStop(1,'#2a8fd6')}else if(f.kind==='miss'){gr.addColorStop(0,'#f1f4f8');gr.addColorStop(.5,'#b9c2cd');gr.addColorStop(1,'#7b8794')}else{gr.addColorStop(0,'#fff3a0');gr.addColorStop(.5,'#ffc83a');gr.addColorStop(1,'#ff6a1a')}
@@ -1755,7 +1755,7 @@ function camSnap(){CAM.fx=camFocusX(true);CAM.x=Math.round(CAM.fx);CAM.y=0;CAM.h
 function camBegin(g){if(!g||!CAM.on)return;g.save();g.translate(-CAM.x,-CAM.y)}
 function camEnd(g){if(!g||!CAM.on)return;g.restore()}
 // ===== V31: CENÁRIO ÚNICO (cenário + céu em UMA imagem) =====
-// imagens/cenario_ceu_lyra_alto.jpg é o cenário sem chão com o céu continuando para cima (mesma imagem, sem emenda nem diferença de tom).
+// imagens/cenario_ceu_lyra_largo.jpg é o cenário sem chão com o céu continuando para cima (mesma imagem, sem emenda nem diferença de tom).
 // A parte de baixo (a que aparece com a câmera parada) é exatamente o cenário original; o que fica acima só aparece quando a câmera sobe.
 // É o ÚNICO arquivo de fundo do cenário (o cenario_sem_chao.jpg e o ceu_alto.jpg não são mais usados). Se ela não carregar, o fundo vira uma cor lisa.
 let SKY_TOP_FILL='#187ce9';   // cor lisa usada só acima do topo da imagem (tiros extremamente altos)
@@ -1922,7 +1922,7 @@ function slingTrace(side){   // trajetória real (terreno, ilhas e personagem), 
       let bi=null,bt=1e9;for(const im of [ci,gi,pi])if(im&&im.t<bt){bt=im.t;bi=im}
       if(bi){pts.push([bi.x,bi.y]);end={x:bi.x,y:bi.y};break}
       p.x=x1;p.y=y1;p.vy+=.115;pts.push([p.x,p.y]);
-      if(p.x<-40||p.x>940||p.y>520)break;
+      if(p.x<-40||p.x>WORLD_W+40||p.y>520)break;   // V148: limite do mundo (antes 940 = mira cortada)
     }
   }finally{shot=keep}
   slingTr={key,t:now,pts,end};return slingTr;
@@ -1931,7 +1931,7 @@ function slingSimple(side,rel,pw){   // trajetória leve (só para a dica animad
   const key=side+'|'+rel+'|'+pw+'|'+Math.round(side==='enemy'?ex:px);
   if(slingDemo.key===key)return slingDemo.pts;
   const D=slingData(side,rel,pw),pts=[[D.mz.x,D.mz.y]];let x=D.mz.x,y=D.mz.y,vx=D.vx,vy=D.vy;
-  for(let i=0;i<700;i++){x+=vx;y+=vy;vy+=.115;pts.push([x,y]);if(y>=ground(Math.max(0,Math.min(899,x)))&&vy>0)break;if(x<-40||x>940)break}
+  for(let i=0;i<700;i++){x+=vx;y+=vy;vy+=.115;pts.push([x,y]);if(y>=ground(Math.max(0,Math.min(WORLD_W-1,x)))&&vy>0)break;if(x<-40||x>WORLD_W+40)break}
   slingDemo={key,pts};return pts;
 }
 function slingCol(f){return 'hsl('+Math.round(190-190*Math.max(0,Math.min(1,f)))+',92%,58%)'}   // ciano (fraco) -> vermelho (forte)
@@ -2003,7 +2003,7 @@ function drawLastImpact(side,layer){
   const col=li.kind==='short'?'#ffb347':li.kind==='long'?'#7dd3fc':li.kind==='hit'?'#4ade80':'#cbd5e1';
   if(layer==='ground'){gx=cx;drawFlag(li.x,li.y,col);return}
   gx=fxCx;
-  const lx=Math.max(50,Math.min(850,li.x+8));
+  const lx=Math.max(CAM.x+50,Math.min(CAM.x+VIEW_W-50,li.x+8));
   aimText(li.lab,lx,li.y-40,13,col);
   if(li.angle)aimText(li.angle+'\u00b0 \u00b7 '+li.dist,lx,li.y-54,10,'#e8f2ff');
 }
@@ -2600,7 +2600,7 @@ document.querySelectorAll('.itemSlot').forEach(el=>el.addEventListener('click',e
 const STORM_ONE={markAt:80,firstAt:420,stepAt:0,finalAt:760,doneAt:800,endAt:1250};
 const STORM={n:4,span:35,offs:[-17.5,17.5,-17.5,17.5],rad:25,markAt:250,firstAt:950,stepAt:300,finalAt:2100,doneAt:2150,endAt:2800,order:[0,1,2,3]};   // V116: 4 raios alternando 2 pontos (±17,5 px), 1 a cada 300 ms, raio de dano 25 (regras aprovadas)
 let storms=[],stormRun=null;
-function stormX(i,x0){return Math.max(8,Math.min(892,x0+STORM.offs[i]))}
+function stormX(i,x0){return Math.max(8,Math.min(WORLD_W-8,x0+STORM.offs[i]))}
 function stormZig(x0,y0,x1,y1){   // polilinha em zigue-zague, de cima (y0) até o chão (y1)
   const n=Math.max(6,Math.round((y1-y0)/15)),pts=[[x0,y0]];
   for(let k=1;k<n;k++){const u=k/n;pts.push([x0+(x1-x0)*u+(Math.random()-.5)*24*Math.sin(u*Math.PI),y0+(y1-y0)*u])}
@@ -2617,7 +2617,7 @@ function stormHitsSide(side,bx){   // o raio (coluna de largura 2*rad) toca a si
   return false;
 }
 function runStorm(plan,done){
-  const now=performance.now(),R=Math.random,X=Math.max(20,Math.min(880,plan.x)),owner=plan.player?'player':'enemy',bolts=[],ONE=!!plan.single,TT=ONE?STORM_ONE:STORM,NB=ONE?1:STORM.n;
+  const now=performance.now(),R=Math.random,X=Math.max(20,Math.min(WORLD_W-20,plan.x)),owner=plan.player?'player':'enemy',bolts=[],ONE=!!plan.single,TT=ONE?STORM_ONE:STORM,NB=ONE?1:STORM.n;
   for(let i=0;i<NB;i++){
     const bx=ONE?Math.max(8,Math.min(892,X)):stormX(i,X),g0=ground(bx);
     bolts.push({i,x:bx,gy:g0,voidCol:g0>=FALL_Y-4,at:ONE?TT.firstAt:STORM.firstAt+STORM.stepAt*STORM.order.indexOf(i),fired:0,pts:null,br:null});
@@ -3105,7 +3105,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  ver:'V146'                                               // os dois aparelhos precisam estar na mesma versão
+  ver:'V149'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
   myHero:'',peerHero:'',started:false,battleOn:false,applying:false,hadPeer:false,resBuf:{},joinTs:0,guestTimer:0,hostTimer:0,auto:false,desync:0,log:[]};
@@ -3481,7 +3481,7 @@ function hudLayout(nLeft,nRight){hudTeamP.classList.toggle('duo',nLeft>1);hudTea
 // O toque libera o áudio do navegador (a música do menu começa aqui).
 // ===================================================================================================================
 const ABERTURA_TELA_CHEIA=false,ABERTURA_MIN_MS=1500,ABERTURA_INTRO_MS=3900,ABERTURA_AUTO_AVANCA=true,ABERTURA_AUTO_MS=1400;   // V102: AUTO_AVANCA = com o toque inicial (que libera a musica) a abertura segue sozinha para o menu AUTO_MS depois do fim da entrada; false = pede outro toque no fim   // INTRO_MS = duração da entrada (o "toque para começar" aparece depois dela; tocar antes, com tudo carregado, já começa)   // ABERTURA_TELA_CHEIA=true: no celular, o toque também pede tela cheia e horizontal
-const SPLASH_PRELOAD=["imagens/abertura_fundo.jpg","imagens/abertura_emblema.png","imagens/abertura_piloto_m.png","imagens/abertura_piloto_f.png","imagens/lithorn_m_card.png","imagens/ignarok_f_card.png","imagens/venaurum_m_card.png","imagens/ignarok_m.png","imagens/ignarok_f.png","imagens/lithorn_m.png","imagens/lithorn_f.png","imagens/venaurum_m.png","imagens/venaurum_f.png","imagens/avatar_piloto_m.png","imagens/avatar_piloto_f.png","imagens/piloto_m_corpo.png","imagens/piloto_f_corpo.png","imagens/lapide.png","imagens/cenario_kaelen_alto.jpg","imagens/cenario_ceu_lyra_alto.jpg","imagens/cenario_caverna_alto.jpg","imagens/cenario_selva_alto.jpg","imagens/dolmen_obstaculo.png","imagens/pilar_kaelen.png","imagens/piso_caverna.png","imagens/piso_ceu_lyra.png","imagens/piso_kaelen.png","imagens/piso_selva.png","imagens/emoji_risada.png","imagens/ic_mira.png","imagens/ic_normal_kaelen.png","imagens/ic_especial_kaelen.png","imagens/item_bomba.png","imagens/item_chip_ataque.png","imagens/item_chip_defesa.png","imagens/item_escudo.png","imagens/item_kit_socorro.png","imagens/proj_missil.png","imagens/proj_missil_grande.png","imagens/proj_dolmen_pedra.png","imagens/proj_dolmen_rocha.png","imagens/proj_vespera_ferrao.png","imagens/proj_vespera_especial.png","imagens/seu_turno_centrado.png","imagens/zephyron_m.png","imagens/zephyron_f.png","imagens/zephyron_m_card.png","imagens/zephyron_f_card.png","imagens/proj_zephyron_plasma.png","imagens/proj_zephyron_especial.png","imagens/ic_normal_zephyron.png","imagens/ic_especial_zephyron.png","imagens/pilotos/piloto_m_universal_v2.png","imagens/montarias/ignarok_v2_tras.png","imagens/montarias/ignarok_v2_frente.png"];
+const SPLASH_PRELOAD=["imagens/abertura_fundo.jpg","imagens/abertura_emblema.png","imagens/abertura_piloto_m.png","imagens/abertura_piloto_f.png","imagens/lithorn_m_card.png","imagens/ignarok_f_card.png","imagens/venaurum_m_card.png","imagens/ignarok_m.png","imagens/ignarok_f.png","imagens/lithorn_m.png","imagens/lithorn_f.png","imagens/venaurum_m.png","imagens/venaurum_f.png","imagens/avatar_piloto_m.png","imagens/avatar_piloto_f.png","imagens/piloto_m_corpo.png","imagens/piloto_f_corpo.png","imagens/lapide.png","imagens/cenario_kaelen_largo.jpg","imagens/cenario_ceu_lyra_largo.jpg","imagens/cenario_caverna_largo.jpg","imagens/cenario_selva_largo.jpg","imagens/dolmen_obstaculo.png","imagens/pilar_kaelen.png","imagens/piso_caverna.png","imagens/piso_ceu_lyra.png","imagens/piso_kaelen.png","imagens/piso_selva.png","imagens/emoji_risada.png","imagens/ic_mira.png","imagens/ic_normal_kaelen.png","imagens/ic_especial_kaelen.png","imagens/item_bomba.png","imagens/item_chip_ataque.png","imagens/item_chip_defesa.png","imagens/item_escudo.png","imagens/item_kit_socorro.png","imagens/proj_missil.png","imagens/proj_missil_grande.png","imagens/proj_dolmen_pedra.png","imagens/proj_dolmen_rocha.png","imagens/proj_vespera_ferrao.png","imagens/proj_vespera_especial.png","imagens/seu_turno_centrado.png","imagens/zephyron_m.png","imagens/zephyron_f.png","imagens/zephyron_m_card.png","imagens/zephyron_f_card.png","imagens/proj_zephyron_plasma.png","imagens/proj_zephyron_especial.png","imagens/ic_normal_zephyron.png","imagens/ic_especial_zephyron.png","imagens/pilotos/piloto_m_universal_v2.png","imagens/montarias/ignarok_v2_tras.png","imagens/montarias/ignarok_v2_frente.png"];
 (function(){
   const sp=document.getElementById('splash');if(!sp)return;
   const q=new URLSearchParams(location.search);
@@ -4294,8 +4294,8 @@ function lbRenderMode(){
   document.querySelectorAll('#lobby .lbMode').forEach(e=>{const sel=e.dataset.mode===LB.mode,t=e.querySelector('.tag');e.classList.toggle('sel',sel);
     if(t){if(sel){t.className='tag tSel';t.textContent='✓ SELECIONADO'}else if(e.dataset.ttxt){t.className='tag '+e.dataset.tcls;t.innerHTML=e.dataset.ttxt}else{t.className='tag';t.textContent=''}}});
 }
-function lbOpen(id){$lb(id).classList.add('show');if(id==='lbMail')lbRenderMail();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.ver}}
-function lbClose(id){$lb(id).classList.remove('show')}
+function lbOpen(id){$lb(id).classList.add('show');if(id==='lbChat')chatShown(true);if(id==='lbMail')lbRenderMail();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.ver}}
+function lbClose(id){$lb(id).classList.remove('show');if(id==='lbChat')chatShown(false)}
 function lbRenderMail(){
   if(!LB.mail&&COMUNICADOS.length)LB.mail=(COMUNICADOS.find(c=>PROG.read.indexOf(c.id)<0)||COMUNICADOS[0]).id;
   const c=COMUNICADOS.find(x=>x.id===LB.mail);if(c&&PROG.read.indexOf(c.id)<0){PROG.read.push(c.id);progSave()}
@@ -4589,6 +4589,7 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
   const coin=document.getElementById('lbCoinBtn');if(coin)coin.addEventListener('click',()=>shopOpen('gold'));
   const gemB=document.getElementById('lbGemBtn');if(gemB)gemB.addEventListener('click',()=>shopOpen('gem'));   // V136: o '+' do cristal abre a aba CRISTAL
   document.getElementById('lbShopCur').addEventListener('click',e=>{const b=e.target.closest('button[data-cur]');if(b)shopTab(b.dataset.cur)});
+  for(const id of ['lbChat']){const o=document.getElementById(id);if(o)o.addEventListener('click',e=>{if(e.target===o)lbClose(id)})}
   const cfgBox=document.querySelector('#lbCfg .lbCfgBox'),sb=document.getElementById('lbSndBtn');
   if(cfgBox&&sb){const r=document.createElement('div');r.className='lbRow';sb.parentNode.insertBefore(r,sb);r.appendChild(sb);const a=document.createElement('button');a.type='button';a.className='lbOk lbSnd';a.id='lbAccBtn';a.textContent='CONTA E LOGIN';r.appendChild(a);
     a.addEventListener('click',()=>{lbClose('lbCfg');accOpen()})}
@@ -5876,3 +5877,101 @@ function lvElo(d){try{
     to:{name:to.name,art:'elo_'+CLASS_ELO[to.idx],c:to.c,d:to.d,pips:to.max?0:4-to.div,pipsTotal:to.max?0:3},
     bar:{pct:to.max?100:to.into/to.need*100,tx:to.max?'Liga máxima · '+lbFmt(d.pts)+' pontos':'Próxima: '+to.next+' · faltam '+lbFmt(left)+' pontos'}})
 }catch(e){logErr('promocao-elo',e)}}
+
+
+// ===================================================================================================================
+// V149: CHAT DO LOBBY. Global, so contas com e-mail confirmado, mensagens de ate 100 caracteres.
+// Servidor: sql/10_chat_lobby.sql (fb_chat_list / fb_chat_send / fb_chat_report). Filtro de palavroes, links e telefones e feito no SERVIDOR.
+// Mensagens novas chegam pelo tempo real (postgres_changes) e, por seguranca, por uma consulta periodica (10 s com a janela aberta, 60 s fechada).
+// Silenciar jogador = lista guardada neste aparelho. Denunciar = grava no servidor; 3 pessoas diferentes escondem a mensagem.
+// ===================================================================================================================
+const CHT={max:100,open:false,msgs:[],last:0,unread:0,mute:new Set(),sendAt:0,busy:false,rt:null,rtOk:false,poll:0,loading:false,sig:''};
+try{JSON.parse(localStorage.getItem('fb_chat_mute')||'[]').forEach(u=>CHT.mute.add(String(u)))}catch(_){}
+function chatCan(){const u=ACC&&ACC.user;return !!(ACC&&ACC.server&&ACC.sb&&u&&u.email&&u.email_confirmed_at)}
+function chatMe(){return ACC&&ACC.user?String(ACC.user.id):''}
+function chatNorm(r){return{id:+r.id,u:String(r.user_id||r.u||''),n:String(r.name||r.n||'Jogador'),x:Math.max(0,r.xp|0),m:String(r.msg||r.m||''),t:r.created_at?Date.parse(r.created_at):Date.now()}}
+function chatErr(e){const m=String((e&&e.message)||e||'');
+  if(/email_required/.test(m))return 'Confirme seu e-mail para usar o chat.';
+  if(/msg_blocked/.test(m))return 'Mensagem não permitida (palavrões, links e contatos são bloqueados).';
+  if(/too_fast/.test(m))return 'Calma! Espere 3 segundos entre mensagens.';
+  if(/rate_limited/.test(m))return 'Muitas mensagens em pouco tempo. Aguarde um instante.';
+  if(/duplicate/.test(m))return 'Você já enviou essa mensagem.';
+  if(/chat_banned/.test(m))return 'Seu chat está suspenso.';
+  if(/msg_too_short/.test(m))return 'Escreva alguma coisa.';
+  if(/msg_too_long/.test(m))return 'Máximo de 100 caracteres.';
+  if(/no_identity/.test(m))return 'Escolha seu piloto e nome antes de usar o chat.';
+  if(/function|PGRST202|schema cache|does not exist/i.test(m))return 'Chat ainda não ativado no servidor (rode o 10_chat_lobby.sql).';
+  return 'Não foi possível agora. Tente de novo.'}
+function chatMsg(t,ok){const e=$lb('chMsg');if(!e)return;e.textContent=t||'';e.classList.toggle('okk',!!ok)}
+function chatTime(t){const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function chatAdd(rows){
+  let n=0;const me=chatMe(),have=new Set(CHT.msgs.map(m=>m.id));
+  for(const r of rows){const m=chatNorm(r);if(!m.id||have.has(m.id)||!m.m)continue;have.add(m.id);CHT.msgs.push(m);if(m.id>CHT.last)CHT.last=m.id;if(m.u!==me&&!CHT.mute.has(m.u))n++}
+  CHT.msgs.sort((a,b)=>a.id-b.id);if(CHT.msgs.length>100)CHT.msgs=CHT.msgs.slice(-100);
+  return n}
+function chatDot(){const d=$lb('lbChatDot');if(d)d.classList.toggle('on',CHT.unread>0&&!CHT.open)}
+function chatRender(stick){
+  const box=$lb('chList');if(!box)return;
+  const can=chatCan();$lb('chLock').classList.toggle('hidden',can);$lb('chForm').classList.toggle('hidden',!can);
+  if(!can){box.innerHTML='';return}
+  const near=box.scrollHeight-box.scrollTop-box.clientHeight<60,me=chatMe(),opened=box.querySelector('.chM.open'),openId=opened?opened.dataset.id:'';
+  const rows=CHT.msgs.filter(m=>m.u===me||!CHT.mute.has(m.u));
+  box.innerHTML=rows.length?rows.map(m=>{const r=progRank(m.x),own=m.u===me;
+    return '<div class="chM'+(own?' me':'')+(String(m.id)===openId?' open':'')+'" data-id="'+m.id+'" data-u="'+lbEsc(m.u)+'"><div class="chHd"><img class="chRk" src="imagens/classificacoes/patente_'+CLASS_PAT[r.tier]+'.png" alt="" title="'+lbEsc(r.name)+'" draggable="false"><button type="button" class="chN"'+(own?' tabindex="-1"':'')+'>'+lbEsc(m.n)+'</button><span class="chT">'+chatTime(m.t)+'</span></div><div class="chX">'+lbEsc(m.m)+'</div>'
+      +(own?'':'<div class="chAct"><button type="button" data-a="mute">SILENCIAR</button><button type="button" class="dg" data-a="rep">DENUNCIAR</button></div>')+'</div>'}).join(''):'<div class="chEmpty">Nenhuma mensagem nas últimas 24 horas.<br>Diga olá!</div>';
+  if(stick||near)box.scrollTop=box.scrollHeight}
+async function chatLoad(full){
+  if(!chatCan()||CHT.loading)return;CHT.loading=true;
+  try{const rows=await accRpc('fb_chat_list',{p_after:full?0:CHT.last,p_limit:50});
+    if(!Array.isArray(rows))return;
+    if(full){const keep=new Set(rows.map(r=>+r.id));CHT.msgs=CHT.msgs.filter(m=>keep.has(m.id)||m.id>(rows.length?+rows[rows.length-1].id:0))}   // some quem foi escondido
+    const n=chatAdd(rows);
+    if(!CHT.open){CHT.unread+=n;chatDot()}else{CHT.unread=0;chatRender(false)}
+  }catch(e){if(CHT.open)chatMsg(chatErr(e))}
+  finally{CHT.loading=false}}
+function chatRtStart(){
+  if(CHT.rt||!ACC.sb||!chatCan())return;
+  try{CHT.rt=ACC.sb.channel('fb-chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'fb_chat'},p=>{
+      const n=chatAdd([p.new]);if(CHT.open){CHT.unread=0;chatRender(false)}else{CHT.unread+=n;chatDot()}})
+    .subscribe(st=>{CHT.rtOk=st==='SUBSCRIBED'})}catch(_){CHT.rt=null}}
+function chatRtStop(){try{if(CHT.rt&&ACC.sb)ACC.sb.removeChannel(CHT.rt)}catch(_){}CHT.rt=null;CHT.rtOk=false}
+function chatTick(){
+  clearTimeout(CHT.poll);
+  const lobbyOn=document.body.classList.contains('lbOn')&&!document.hidden;
+  if(lobbyOn&&chatCan())chatLoad(CHT.open);
+  CHT.poll=setTimeout(chatTick,CHT.open?10000:60000)}
+function chatShown(on){
+  CHT.open=!!on;
+  if(on){CHT.unread=0;chatDot();chatMsg('');chatCount();chatRender(true);
+    if(chatCan()){chatLoad(true).then(()=>chatRender(true));chatRtStart()}
+    clearTimeout(CHT.poll);CHT.poll=setTimeout(chatTick,10000);
+    setTimeout(()=>{try{if(chatCan()&&!/Android|iPhone|iPad/i.test(navigator.userAgent))$lb('chIn').focus()}catch(_){}},150)}
+  else{chatRtStop();clearTimeout(CHT.poll);CHT.poll=setTimeout(chatTick,60000)}}
+function chatCount(){const t=$lb('chIn'),n=t.value.length,c=$lb('chCnt');c.textContent=n+' / '+CHT.max;c.classList.toggle('warn',n>=CHT.max-15&&n<CHT.max);c.classList.toggle('max',n>=CHT.max)}
+async function chatSend(){
+  if(CHT.busy||!chatCan())return;
+  const t=$lb('chIn'),btn=$lb('chSend'),text=t.value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,CHT.max);
+  if(!text)return chatMsg('Escreva alguma coisa.');
+  const wait=3000-(Date.now()-CHT.sendAt);if(wait>0)return chatMsg('Calma! Espere '+Math.ceil(wait/1000)+' s para enviar outra.');
+  CHT.busy=true;btn.disabled=true;chatMsg('');
+  try{const r=await accRpc('fb_chat_send',{p_msg:text});CHT.sendAt=Date.now();t.value='';chatCount();if(r&&r.id){chatAdd([r]);chatRender(true)}}
+  catch(e){logErr('chat',e);chatMsg(chatErr(e))}
+  CHT.busy=false;btn.disabled=false;try{t.focus()}catch(_){}}
+function chatAction(row,a){
+  const id=+row.dataset.id,u=row.dataset.u;
+  if(a==='mute'){if(!confirm('Silenciar este jogador? Você não verá mais as mensagens dele neste aparelho.'))return;CHT.mute.add(u);try{localStorage.setItem('fb_chat_mute',JSON.stringify([...CHT.mute]))}catch(_){}chatRender(false);chatMsg('Jogador silenciado.',true);return}
+  if(a==='rep'){if(!confirm('Denunciar esta mensagem? Três denúncias de pessoas diferentes a escondem do chat.'))return;
+    accRpc('fb_chat_report',{p_chat_id:id,p_reason:'ofensa'}).then(r=>{chatMsg('Denúncia enviada. Obrigado!',true);if(r&&r.hidden){CHT.msgs=CHT.msgs.filter(m=>m.id!==id);chatRender(false)}}).catch(e=>chatMsg(chatErr(e)))}}
+(function chatInit(){
+  const btn=$lb('lbChatBtn'),inp=$lb('chIn'),list=$lb('chList');if(!btn||!inp||!list)return;
+  btn.addEventListener('click',()=>lbOpen('lbChat'));
+  $lb('chSend').addEventListener('click',chatSend);
+  inp.addEventListener('input',()=>{if(inp.value.length>CHT.max)inp.value=inp.value.slice(0,CHT.max);chatCount()});
+  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();chatSend()}});
+  for(const ev of ['keyup','keypress'])inp.addEventListener(ev,e=>e.stopPropagation());
+  $lb('chLockBtn').addEventListener('click',()=>{lbClose('lbChat');accOpen()});
+  list.addEventListener('click',e=>{
+    const a=e.target.closest('button[data-a]');if(a){chatAction(a.closest('.chM'),a.dataset.a);return}
+    const n=e.target.closest('.chN');if(n){const row=n.closest('.chM');if(row.classList.contains('me'))return;const was=row.classList.contains('open');list.querySelectorAll('.chM.open').forEach(x=>x.classList.remove('open'));if(!was)row.classList.add('open')}});
+  CHT.poll=setTimeout(chatTick,8000);   // primeira checagem de mensagens novas (bolinha vermelha) logo depois de abrir o jogo
+})();

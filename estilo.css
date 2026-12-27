@@ -1158,3 +1158,10 @@ body.rhOn #menuSnd{display:none!important}
 #lobby .fbElCycle .fbElIcon{width:19px;height:19px}.fbElArrow{color:#eacb82;font-size:16px}
 .fbElHudIcon{width:clamp(15px,2.6vh,24px);height:clamp(15px,2.6vh,24px);vertical-align:middle;object-fit:contain;margin:0 3px}
 .fbElHudIcon[hidden]{display:none!important}
+
+/* ELE02: a linha completa fica centralizada no eixo do pedestal,
+   com alinhamento vertical uniforme, sem interferir na seleção/pre-batalha. */
+#lobby .lbQSub.fbElQuartel{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:2px auto 0;line-height:1.15;text-align:center;letter-spacing:0;flex-wrap:wrap}
+#lobby .lbQSub.fbElQuartel .fbElAffinity{gap:6px;font:800 12px Arial;color:#fff1cd}
+#lobby .lbQSub.fbElQuartel .fbElIcon{width:25px;height:25px}
+#lobby .lbQSub.fbElQuartel .fbElPair{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;font:800 11px Arial;white-space:nowrap}

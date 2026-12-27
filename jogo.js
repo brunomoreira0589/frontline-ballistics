@@ -244,12 +244,13 @@ let MASTERY_MP={player:0,enemy:0};
 function heroMp(h){try{const v=Math.floor(Number(lbHeroStats(h).mp)||0);return v>0?Math.min(v,10000000):0}catch(_){return 0}}
 function clampMp(v){v=Math.floor(Number(v));return(isFinite(v)&&v>0)?Math.min(v,10000000):0}
 const FB_BAL_ENABLED=new URLSearchParams(location.search).get('fb_balance')!=='legacy';
+function fbTrainingDebug(){const q=new URLSearchParams(location.search);return !online&&(FB_CRYON_VIS.compare||['player','enemy','both'].includes(q.get('fb_cryon'))||q.has('fb_opponent'))}
 function fbBalanceActive(){return !!AUTH.v2||(FB_BAL_ENABLED&&!online&&!AUTH.on)}
-function fbElIcon(h){const e=FBRegras.BAL.elements[h];return e?'<img class="fbElIcon" src="imagens/elementos/'+h.toLowerCase()+'.png" alt="'+e+'" title="'+e+'">':''}
+function fbElIcon(h){const e=FBRegras.BAL.elements[h];return e?'<img class="fbElIcon" src="imagens/elementos/'+h.toLowerCase()+'.png?v=ELE02" alt="'+e+'" title="'+e+'">':''}
 function fbElAffinity(h){const b=FBRegras.BAL,w=b.wins[h],l=Object.keys(b.wins).find(k=>b.wins[k]===h);if(!w||!l)return '';return '<span class="fbElAffinity">'+fbElIcon(h)+'<b>'+b.elements[h]+'</b></span><span class="fbElPair"><span class="fbElPlus">+10% '+b.elements[w]+'</span><span class="fbElMinus">−10% '+b.elements[l]+'</span></span>'}
 function fbElMatch(h,opp){const b=FBRegras.BAL,m=b.element(h,opp),pct=m>1?'+10% DANO':m<1?'−10% DANO':'0% · NEUTRO';return '<span class="fbElAffinity">'+fbElIcon(h)+'<span>'+b.elements[h]+'</span></span><span class="fbElMatch '+(m>1?'fbElPlus':m<1?'fbElMinus':'fbElNeutral')+'">'+pct+'</span>'}
-function fbElQuartel(h){const e=document.getElementById('lbQSub');if(!e||!FBRegras.BAL.elements[h])return;e.innerHTML=fbElAffinity(h)}
-function fbElHud(){for(const [sd,el] of [['player',hudPName],['enemy',hudEName]]){const h=fbBalanceHero(sd),active=fbBalanceActive()&&FBRegras.BAL.elements[h];let img=el.previousElementSibling;if(!img||!img.classList.contains('fbElHudIcon')){if(!active)continue;img=document.createElement('img');img.className='fbElHudIcon';el.before(img)}img.hidden=!active;if(active){const opp=fbBalanceHero(sd==='player'?'enemy':'player'),m=FBRegras.BAL.element(h,opp),t=FBRegras.BAL.elements[h]+' · '+(m>1?'+10% dano':m<1?'−10% dano':'neutro');if(img.dataset.hero!==h){img.src='imagens/elementos/'+h.toLowerCase()+'.png';img.dataset.hero=h}img.alt=t;img.title=t}}}
+function fbElQuartel(h){const e=document.getElementById('lbQSub');if(!e||!FBRegras.BAL.elements[h])return;e.innerHTML=fbElAffinity(h);e.classList.add('fbElQuartel')}
+function fbElHud(){for(const [sd,el] of [['player',hudPName],['enemy',hudEName]]){const h=fbBalanceHero(sd),active=fbBalanceActive()&&FBRegras.BAL.elements[h];let img=el.previousElementSibling;if(!img||!img.classList.contains('fbElHudIcon')){if(!active)continue;img=document.createElement('img');img.className='fbElHudIcon';el.before(img)}img.hidden=!active;if(active){const opp=fbBalanceHero(sd==='player'?'enemy':'player'),m=FBRegras.BAL.element(h,opp),t=FBRegras.BAL.elements[h]+' · '+(m>1?'+10% dano':m<1?'−10% dano':'neutro');if(img.dataset.hero!==h){img.src='imagens/elementos/'+h.toLowerCase()+'.png?v=ELE02';img.dataset.hero=h}img.alt=t;img.title=t}}}
 function fbBalanceHero(side){return fbCryonSide(side)?'Cryon':hpHeroOf(side)}
 let fbFreeze={player:0,enemy:0};
 function fbStepCap(side){return fbBalanceActive()&&fbFreeze[side]>0?6:10}
@@ -274,7 +275,7 @@ function fbBalancePush(side,ix,shotDir){
 function hpStatsOf(side){if(fbBalanceActive())return FBRegras.BAL.stats(MASTERY_MP[side]||0);try{return FBRegras.stats(hpHeroOf(side),MASTERY_MP[side]||0)}catch(_){return{max_hp:800,atk:60,def:60,mov:50}}}
 function hpPctOf(side){return hpR[side]<=0?0:Math.max(1,Math.round(hpR[side]/hpMax[side]*100))}
 function hpSetPct(side){const v=hpPctOf(side);if(side==='player')php=v;else ehp=v}
-function hpInit(){if(!online){MASTERY_MP={player:(fbBalanceActive()?(FB_CRYON_VIS.compare||fbCryonSide('player')):fbCryonTest())?0:heroMp(hero),enemy:0}}
+function hpInit(){if(!online){MASTERY_MP={player:fbTrainingDebug()?0:heroMp(fbBalanceActive()?fbBalanceHero('player'):hero),enemy:0}}
   fbFreeze={player:0,enemy:0};   // partida local: você com maestria, IA sem
   for(const sd of ['player','enemy']){const st=hpStatsOf(sd);hpMax[sd]=st.max_hp;hpR[sd]=st.max_hp;hpSetPct(sd)}en={player:0,enemy:0};poisonLeft={player:0,enemy:0};enSync()}
 function hpApply(side,d){hpR[side]=Math.max(0,hpR[side]-Math.max(0,Math.round(d)));hpSetPct(side)}
@@ -517,7 +518,7 @@ const me=progMe(),quit=surrenderSide===me&&!NET.woSelf,oppQuit=surrenderSide&&su
   const G=((res==='win'||res==='loss')&&active)?PROG_GAIN[mode][res]:{xp:0,mp:0},gain=G.xp;
   let why='';if(res==='surrender')why='Rendição: sem XP';else if(res==='dc')why='Conexão perdida: sem XP';else if(!active)why='Sem XP: participação insuficiente';
   const counted=active||res==='surrender'||res==='dc';   // rendição e queda contam como derrota no histórico
-  const before=progRank(PROG.xp),mh=online?(mySide==='enemy'?enemyHero:hero):hero;
+  const before=progRank(PROG.xp),mh=fbBalanceActive()?fbBalanceHero(me):(online?(mySide==='enemy'?enemyHero:hero):hero);
   const g0=PROG.games|0,w0=PROG.wins|0,trn=(mode==='ai'&&counted);   // V143: treino contra a IA NAO entra nas estatisticas
   PROG.xp+=gain;if(counted){PROG.games++;if(res==='win')PROG.wins++}
   const H=PROG.heroes[mh]||(PROG.heroes[mh]={mp:0,g:0,w:0,b:0});if(counted){H.g++;if(res==='win')H.w++}H.mp+=G.mp;if(PROG_M.best>H.b)H.b=PROG_M.best;
@@ -552,7 +553,7 @@ function showEndScreen(){
     try{peRender(win,playerWon)}catch(e){logErr('pos-batalha',e)}
   endOverlay.className='endOverlay '+(win?'win':'lose')+' show';document.body.classList.add('endOn');endWho.textContent=who;
   if(AUTH.on){try{authEndScreen(win)}catch(e){logErr('p09f-fim',e)}}   // P09F: recompensa SÓ do servidor (sem fb_award do cliente)
-  else if(fbCryonTest()||fbBalanceActive()){PROG_M.done=true;AWARD_P=Promise.resolve({gold:0,note:'Treino de validação · sem recompensas'});document.getElementById('rkEnd').style.display='none';try{peGoldShow(0,'Treino de validação · sem recompensas')}catch(_){}}
+  else if(fbTrainingDebug()){PROG_M.done=true;AWARD_P=Promise.resolve({gold:0,note:'Treino de validação · sem recompensas'});document.getElementById('rkEnd').style.display='none';try{peGoldShow(0,'Treino de validação · sem recompensas')}catch(_){}}
   else{try{progAward(win)}catch(e){logErr('progresso',e)}
   try{econAward(win)}catch(e){logErr('ouro',e)}}
 }
@@ -568,7 +569,7 @@ function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot
   enemyHero=h;fbCryonConfigure();if(hero==='Zephy'||enemyHero==='Zephy')fbZephyWarm();if(hero==='Venex'||enemyHero==='Venex')fbVenexWarm();if(hero==='Ignarok'||enemyHero==='Ignarok')fbIgnarokWarm();if(hero==='Lithorn'||enemyHero==='Lithorn')fbLithornWarm();if(fbCryonSide('player')||fbCryonSide('enemy'))fbCryonWarm();selectTitle.textContent='CARREGANDO BATALHA...';selectSub.textContent='Preparando cenário e personagens.';(fbCryonTest()?Promise.all([preloadAssets(),FB_CRYON_VIS.pending]):preloadAssets()).then(()=>{if(assetFailures.length){selectTitle.textContent='ERRO AO CARREGAR IMAGENS';selectSub.textContent='Arquivos ausentes: '+assetFailures.join(', ');return}selection.classList.add('hidden');startPreBattle()})}
 // V25: entra na arena (depois da pré-batalha)
 function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve()).then(()=>{if(t===pbToken)enterBattleNow()})}   // V35: espera o mapa sorteado terminar de carregar
-function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':fbBalanceActive()?'Treino BAL01 · sem recompensas':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
+function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':fbTrainingDebug()?'Treino de validação · sem recompensas':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
 function backSelect(){FB_CRYON_VIS.sides={player:false,enemy:false};FB_CRYON_VIS.compare=false;if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
 function reset(){try{v46Reset()}catch(_){}turnNo=0;debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=wxMap(135);ex=wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
 function windUI(){   // V77: atualiza o indicador de vento (direção, força, cor, velocidade das rajadas e medidor)
@@ -3441,7 +3442,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  build:'V150-MP10-ELE01',
+  build:'V150-MP11-ELE02',
   ver:'V149'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
@@ -4635,7 +4636,7 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
     if(LB.cryon){
       const pilot=myPilot();img.src=fbCryonPreview(pilot)||stageOf('Cryon',null,pilot);fbUiBind(img,'Cryon',pilot,true,'quartel');
       $lb('lbQName').textContent='CRYON';fbElQuartel('Cryon');
-      if(pill)pill.style.display='none';det.textContent='TROCAR MONTARIA';
+      if(pill)pill.style.display='';const m=mastRank(lbHeroStats('Cryon').mp);$lb('lbMedalS').innerHTML=lbMedalSvg(m.t,m.i,'s');$lb('lbPillTx').textContent='MAESTRIA '+m.name;det.textContent='TROCAR MONTARIA';
       fbCryonWarm(true);Promise.resolve(FB_CRYON_VIS.pending).then(()=>{if(LB.cryon&&myPilot()===pilot){
         const card=fbCryonPreview(pilot);if(card)img.src=card;else $lb('lbQSub').textContent='EXPERIMENTAL · ARTE INDISPONÍVEL';
       }});
@@ -4644,7 +4645,7 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
     if(!mnt){   // só o piloto
       fbUiRemove(img);img.src='imagens/piloto_'+myPilot()+'_corpo.png';
       $lb('lbQName').textContent=(PROG.name||'PILOTO').toUpperCase();
-      if(pill)pill.style.display='none';$lb('lbQSub').textContent='SEM MONTARIA EQUIPADA';
+      if(pill)pill.style.display='none';$lb('lbQSub').classList.remove('fbElQuartel');$lb('lbQSub').textContent='SEM MONTARIA EQUIPADA';
       det.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#3a2306" stroke-width="3" stroke-linecap="round"/></svg>ESCOLHER MONTARIA';
       return;
     }
@@ -4684,7 +4685,7 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
   function mtRender(){
     const cur=LB.cryon?'Cryon':lbMount();
     $lb('lbMtGrid').innerHTML=LB_HEROES.map(h=>{const inf=LB_INFO[h],m=mastRank(lbHeroStats(h).mp),eq=h===cur;
-      return '<button type="button" class="mtC'+(eq?' eq':'')+'" data-h="'+h+'"><div class="im"><img data-mo="'+h+'" src="'+stageOf(h,null,'solo')+'" alt=""></div><b>'+inf.nm+'</b><small>'+'MAESTRIA '+m.name+'</small><span class="bt">'+(eq?'✓ EQUIPADA':'EQUIPAR')+'</span></button>'}).join('')+'<button type="button" class="mtC'+(LB.cryon?' eq':'')+'" data-h="Cryon"><div class="im"><img data-cryon src="'+stageOf('Cryon',null,'solo')+'" alt="Cryon"></div><b>CRYON</b><small>ÁGUA</small><span class="bt">'+(LB.cryon?'✓ SELECIONADA':'SELECIONAR')+'</span></button>';
+      return '<button type="button" class="mtC'+(eq?' eq':'')+'" data-h="'+h+'"><div class="im"><img data-mo="'+h+'" src="'+stageOf(h,null,'solo')+'" alt=""></div><b>'+inf.nm+'</b><small>'+'MAESTRIA '+m.name+'</small><span class="bt">'+(eq?'✓ EQUIPADA':'EQUIPAR')+'</span></button>'}).join('')+'<button type="button" class="mtC'+(LB.cryon?' eq':'')+'" data-h="Cryon"><div class="im"><img data-cryon src="'+stageOf('Cryon',null,'solo')+'" alt="Cryon"></div><b>CRYON</b><small>MAESTRIA '+mastRank(lbHeroStats('Cryon').mp).name+'</small><span class="bt">'+(LB.cryon?'✓ SELECIONADA':'SELECIONAR')+'</span></button>';
     $lb('lbMtGrid').querySelectorAll('.mtC').forEach(c=>{const v=document.createElement('div');v.className='fbElCard';v.innerHTML=fbElAffinity(c.dataset.h);c.querySelector('b').after(v)});
     const cp=$lb('lbMtGrid').querySelector('[data-cryon]'),pilot=myPilot();
     fbUiBind(cp,'Cryon',pilot,false,'selecao');fbCryonWarm(true);Promise.resolve(FB_CRYON_VIS.pending).then(()=>{if(cp&&cp.isConnected){const card=fbCryonPreview(pilot);if(!card)cp.setAttribute('alt','Cryon')}});
@@ -5338,11 +5339,11 @@ window.fbAuthority=(()=>{
 (()=>{
  const button=document.getElementById('fbMasterInfo');
  const dialog=document.createElement('dialog');dialog.id='fbMasterDialog';dialog.setAttribute('aria-labelledby','fbMasterTitle');
- dialog.innerHTML=`<header><h2 id="fbMasterTitle"></h2><button type="button" id="fbMasterClose" aria-label="Fechar detalhes">&#10005;</button></header><p id="fbMasterRank"></p><progress id="fbMasterProgress" aria-label="Progresso da maestria"></progress><p id="fbMasterXp"></p><small id="fbMasterSource" aria-live="polite"></small><table><thead><tr><th>Atributo</th><th>Base</th><th>Maestria</th><th>Total</th></tr></thead><tbody id="fbMasterRows"></tbody></table><div class="next" id="fbMasterNext"></div><p><small>Estes bônus (vida, ataque e defesa) já valem nas partidas: você usa a sua maestria; a IA joga com os valores-base. Movimento não recebe bônus.</small></p>`;
- document.body.appendChild(dialog);const q=id=>dialog.querySelector('#'+id);const base={Ignarok:[800,90,60,50],Lithorn:[800,60,90,50],Venex:[800,65,65,70],Zephy:[800,80,40,80]};let opening=0;
- function masteryValues(hero,xp){const b=base[hero];if(!b)throw Error('Montaria desconhecida');xp=Math.max(0,Math.floor(Number(xp)||0));const m=mastRank(xp),i=m.i,g=[20*Math.floor((i+2)/3),2*Math.floor((i+1)/3),2*Math.floor(i/3),0];return {b,g,m,xp,total:b.map((v,j)=>v+g[j])};}
- function draw(hero,xp,source){const {b,g,m,total}=masteryValues(hero,xp);q('fbMasterTitle').textContent=LB_INFO[hero].nm;q('fbMasterRank').textContent='MAESTRIA '+m.name+' | Nível '+(m.i+1)+'/10';q('fbMasterProgress').max=m.max?1:m.need;q('fbMasterProgress').value=m.max?1:m.into;q('fbMasterXp').textContent=(m.max?'Maestria máxima':m.into+' / '+m.need+' XP | '+(m.into/m.need*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%')+' | XP acumulado: '+xp;q('fbMasterSource').textContent=source;q('fbMasterRows').innerHTML=['Vida','Ataque','Defesa','Movimento'].map((n,i)=>`<tr><th scope="row">${n}</th><td>${b[i]}</td><td class="gain">+${g[i]}</td><td><b>${total[i]}</b></td></tr>`).join('');q('fbMasterNext').textContent=m.max?'Todas as recompensas conquistadas':'Próxima recompensa: '+mastRank(xp+m.need-m.into).name+' | '+['+20 HP','+2 ATQ','+2 DEF'][m.i%3];}
- button.addEventListener('click',async()=>{const hero=lbMount();if(!base[hero])return;const token=++opening;const cached=Math.max(0,Number(lbHeroStats(hero).mp)||0);draw(hero,cached,'XP do perfil carregado; atualização pendente.');dialog.showModal();if(!ACC.server||!ACC.user||!ACC.sb){q('fbMasterSource').textContent='XP local disponível (não confirmado pelo servidor).';return;}try{const {data,error}=await ACC.sb.from('fb_heroes').select('mp').eq('user_id',ACC.user.id).eq('hero',hero).maybeSingle();if(error)throw error;if(token!==opening||!dialog.open)return;draw(hero,Math.max(0,Number(data?.mp)||0),'XP consultado no Supabase.');}catch(e){if(token===opening&&dialog.open)q('fbMasterSource').textContent='Sem confirmação do servidor; exibindo XP do perfil carregado.';}});
+ dialog.innerHTML=`<header><h2 id="fbMasterTitle"></h2><button type="button" id="fbMasterClose" aria-label="Fechar detalhes">&#10005;</button></header><p id="fbMasterRank"></p><progress id="fbMasterProgress" aria-label="Progresso da maestria"></progress><p id="fbMasterXp"></p><small id="fbMasterSource" aria-live="polite"></small><table><thead><tr><th>Atributo</th><th>Base</th><th>Maestria</th><th>Total</th></tr></thead><tbody id="fbMasterRows"></tbody></table><div class="next" id="fbMasterNext"></div><p><small>A maestria evolui os atributos conforme as regras BAL01. No treino, a IA joga com os valores-base.</small></p>`;
+ document.body.appendChild(dialog);const q=id=>dialog.querySelector('#'+id);const base=FBRegras.BAL.elements;let opening=0;
+ function masteryValues(hero,xp){if(!base[hero])throw Error('Montaria desconhecida');xp=Math.max(0,Math.floor(Number(xp)||0));const vals=x=>{const a=FBRegras.BAL.stats(x);return [a.max_hp,a.atk,a.def,a.mov]},b=vals(0),total=vals(xp),m=mastRank(xp),g=total.map((v,j)=>v-b[j]);return {b,g,m,xp,total};}
+ function draw(hero,xp,source){const {b,g,m,total}=masteryValues(hero,xp);q('fbMasterTitle').textContent=heroDisp(hero).toUpperCase();q('fbMasterRank').textContent='MAESTRIA '+m.name+' | Nível '+(m.i+1)+'/10';q('fbMasterProgress').max=m.max?1:m.need;q('fbMasterProgress').value=m.max?1:m.into;q('fbMasterXp').textContent=(m.max?'Maestria máxima':m.into+' / '+m.need+' XP | '+(m.into/m.need*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%')+' | XP acumulado: '+xp;q('fbMasterSource').textContent=source;q('fbMasterRows').innerHTML=['Vida','Ataque','Defesa','Movimento'].map((n,i)=>`<tr><th scope="row">${n}</th><td>${b[i]}</td><td class="gain">+${g[i]}</td><td><b>${total[i]}</b></td></tr>`).join('');q('fbMasterNext').textContent=m.max?'Todas as recompensas conquistadas':'Próxima recompensa: '+mastRank(xp+m.need-m.into).name+' | '+['+20 HP','+2 ATQ','+2 DEF / MOV'][m.i%3];}
+ button.addEventListener('click',async()=>{const hero=LB.cryon?'Cryon':lbMount();if(!base[hero])return;const token=++opening;const cached=Math.max(0,Number(lbHeroStats(hero).mp)||0);draw(hero,cached,'XP do perfil carregado; atualização pendente.');dialog.showModal();if(!ACC.server||!ACC.user||!ACC.sb){q('fbMasterSource').textContent='XP local disponível (não confirmado pelo servidor).';return;}try{const {data,error}=await ACC.sb.from('fb_heroes').select('mp').eq('user_id',ACC.user.id).eq('hero',hero).maybeSingle();if(error)throw error;if(token!==opening||!dialog.open)return;draw(hero,Math.max(0,Number(data?.mp)||0),'XP consultado no Supabase.');}catch(e){if(token===opening&&dialog.open)q('fbMasterSource').textContent='Sem confirmação do servidor; exibindo XP do perfil carregado.';}});
  q('fbMasterClose').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{opening++;button.focus();});
 })();
 
@@ -6410,7 +6411,7 @@ function chatAction(row,a){
 'use strict';
 const W=1170,H=470,N=W*H, HEROES=['Ignarok','Lithorn','Venex','Zephy','Cryon'];
 const $=id=>document.getElementById(id), side=n=>n===1?'player':'enemy', clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const L={active:false,cancelRequested:false,readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,searching:false,searchAt:0,pollAt:0,polling:false,busy:false,pending:null,user:null,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,offset:0,fx:[],initialItems:{},error:'',lastOK:0,timeoutRev:null,selection:null,mode:'casual',room:'',waiting:false};
+const L={active:false,cancelRequested:false,readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,searching:false,searchAt:0,pollAt:0,polling:false,busy:false,pending:null,user:null,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,offset:0,fx:[],initialItems:{},error:'',lastOK:0,timeoutRev:null,selection:null,mode:'casual',room:'',waiting:false,visualState:null,renderFloor:null,presenting:false,ingestChain:Promise.resolve()};
 const original={move:window.authMove,face:window.authFace,fire:window.authFire,surrender:window.authSurrender,leave:window.authLeave,hold:window.authHoldTick,end:window.authEndScreen,can:canAct,drawNfx,drawPlatforms,clock:AUTH.clockStart,qStart,accRenderWin};
 const bar=document.createElement('div');bar.id='fbV2StatusBar';bar.style.cssText='position:fixed;z-index:2147482001;left:8px;bottom:5px;max-width:calc(100vw - 16px);background:#132337ef;color:#ffedc0;border:1px solid #a9894d;border-radius:8px;padding:5px;font:11px Arial;display:none;gap:6px;align-items:center;flex-wrap:wrap';
 bar.innerHTML='<span id="v2Live"></span><button id="v2Leave">Sair</button><button id="v2Retry2">Reenviar</button><button id="v2Sync">Reconectar</button>';
@@ -6423,7 +6424,7 @@ function paint(){
   if(!L.active){bar.style.display='none';return}
   const inGame=L.started||L.pre,needsHelp=!!L.pending||!!L.error||L.pre&&L.readyAt===Infinity;
   bar.style.display=inGame&&(needsHelp||L.phase==='prebattle'||L.phase==='finished'&&!L.started)?'flex':'none';
-  $('v2Leave').style.display=L.phase==='prebattle'||L.phase==='finished'?'':'none';$('v2Leave').disabled=L.busy;
+  $('v2Leave').style.display=L.phase==='prebattle'||L.phase==='finished'&&!L.presenting?'':'none';$('v2Leave').disabled=L.busy;
   $('v2Retry2').style.display=L.pending?'':'none';$('v2Retry2').disabled=L.busy;
   $('v2Sync').style.display=needsHelp&&!L.pending?'':'none';$('v2Sync').disabled=L.busy;
   const label=L.error||(L.pre&&L.readyAt===Infinity?'Cenário indisponível · reconectar':null)||(L.pending?'Comando pendente · reenviar':null)||(L.phase==='prebattle'?(L.preparing?'Carregando cenário…':L.ready?'Aguardando adversário…':'Preparando batalha…'):L.phase==='finished'?'Partida encerrada':'Reconectando…');
@@ -6466,15 +6467,15 @@ function maskCanvas(mask,w,h,color=[87,115,68]){
   g.putImageData(im,0,0);return c;
 }
 window.fbV2Floor=function(g){
-  if(!L.floor)return;
-  const originalFloor=GM;GM=L.floor.slice();for(let x=0;x<W;x++)colTop[x]=scanCol(x);colTop[W]=colTop[W-1];
-  const m=maskCanvas(L.floor,W,H);
+  const floor=L.renderFloor||L.floor;if(!floor)return;
+  const originalFloor=GM;GM=floor.slice();for(let x=0;x<W;x++)colTop[x]=scanCol(x);colTop[W]=colTop[W-1];
+  const m=maskCanvas(floor,W,H);
   g.save();g.globalCompositeOperation='destination-over';g.drawImage(m,0,0);g.globalCompositeOperation='destination-in';g.drawImage(m,0,0);g.restore();
   if(originalFloor){const im=g.getImageData(0,0,W,H),d=im.data;for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x;if(!GM[i])continue;let cut=false;for(const j of [i-1,i+1,i-W,i+W,i-2,i+2,i-2*W,i+2*W])if(originalFloor[j]&&!GM[j]){cut=true;break}if(cut){d[i*4]*=.68;d[i*4+1]*=.58;d[i*4+2]*=.48}}g.putImageData(im,0,0)}
 };
 let obstacleFallback=null;
 function applyTerrain(){
-  initPlatforms();const covered=new Uint8Array(N);
+  L.renderFloor=L.floor;initPlatforms();const covered=new Uint8Array(N);
   for(const p of platforms){
     const m=new Uint8Array(p.w*p.h);let total=0;
     for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++){const i=y*p.w+x,gx=p.x+x,gy=p.y+y;if(gx<0||gx>=W||gy<0||gy>=H)continue;const j=gy*W+gx;if(L.obstacles[j]&&p.alpha[i]>PLATFORM_ALPHA){m[i]=1;covered[j]=1;total++}}
@@ -6532,32 +6533,105 @@ function applyState(s,prev){
   if(gameOver){stopTurnClock();if(s.winner===1||s.winner===2)surrenderSide=side(3-s.winner);if(!endShown)showEndScreen()}
 }
 window.fbV2Hud=function(){
-  const s=L.state;if(!s)return;
+  const s=L.visualState||L.state;if(!s)return;
   for(const p of s.players){const sd=side(p.slot),el=sd==='player'?hudPhp:hudEhp;el.textContent=p.hp+'/'+p.max_hp+(p.poison?' ☠'+p.poison:'')+(p.freeze_turns?' ❄':'')+' · '+p.energy+'% EN'}
   for(const p of s.players){const b=$(p.slot===1?'hudPEn':'hudEEn');if(b?.firstChild){b.firstChild.style.width=p.energy+'%';b.classList.toggle('full',p.energy>=100);b.title='Energia '+p.energy+'/100'}}
-  const p=me();if(p){specialBtn.disabled=p.energy<100||!canAct();if(mSpecial)mSpecial.disabled=specialBtn.disabled}
+  const p=s.players.find(p=>p.slot===L.slot);if(p){specialBtn.disabled=p.energy<100||!canAct();if(mSpecial)mSpecial.disabled=specialBtn.disabled}
 };
-function clock(){if(!AUTH.v2||!L.started||!L.state)return;const ms=Date.parse(L.state.deadline)-Date.now()-L.offset;const n=L.phase==='battle'&&Number.isFinite(ms)?Math.max(0,Math.ceil(ms/1000)):null;arenaTimer.textContent=n===null?'--':String(n);arenaTimer.style.color=n!==null&&n<=3?'#ff7676':'#fff3c4'}
+function clock(){if(!AUTH.v2||!L.started||!L.state)return;if(L.presenting){arenaTimer.textContent='—';return}const ms=Date.parse(L.state.deadline)-Date.now()-L.offset;const n=L.phase==='battle'&&Number.isFinite(ms)?Math.max(0,Math.ceil(ms/1000)):null;arenaTimer.textContent=n===null?'--':String(n);arenaTimer.style.color=n!==null&&n<=3?'#ff7676':'#fff3c4'}
 AUTH.clockStart=function(){if(AUTH.v2)clock();else return original.clock?.apply(this,arguments)};
-function animate(a,windBefore){
-  if(!a.launch||!a.impact||!['normal','special'].includes(a.kind))return;
-  const l=a.launch,im=a.impact;if(![l.x,l.y,l.vx,l.vy,im.x,im.y,im.tick].every(Number.isFinite))return;
-  const sd=side(a.actor);recoilStart=performance.now();recoilShooter=sd;recoilPower=+a.cmd.power;recoilAttack=a.kind;
-  const duration=clamp(im.tick*16.667,150,1600);L.fx.push({l,im,wind:windBefore||0,start:performance.now(),duration,events:a.events||[],done:new Set(),hero:L.state.players.find(p=>p.slot===a.actor)?.hero});
+// MP11: presentation only. The server resolves damage, position, collision and terrain;
+// client flight and hit effects use its launch, impact and targets, never local damage/physics.
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function replayValid(a){return ['normal','special'].includes(a.kind)&&a.launch&&a.impact&&[a.launch.x,a.launch.y,a.launch.vx,a.launch.vy,a.impact.x,a.impact.y,a.impact.tick].every(Number.isFinite)&&a.impact.tick>=0}
+function replayPath(l,im,wind,u){
+ const k=u*im.tick,t=im.tick,raw=Number.isFinite(im.raw_y)?im.raw_y:im.y;
+ const x=l.x+l.vx*k+wind*.004*k*(k-1)/2,y=l.y+l.vy*k+.115*k*(k-1)/2;
+ const endX=l.x+l.vx*t+wind*.004*t*(t-1)/2,endY=l.y+l.vy*t+.115*t*(t-1)/2;
+ // Last partial collision step is authoritative. Correct only the last step.
+ const f=clamp(k-t+1,0,1);
+ return {x:x+(im.x-endX)*f,y:y+(raw-endY)*f,vx:l.vx+wind*.004*k,vy:l.vy+.115*k};
 }
-drawNfx=function(){
-  original.drawNfx();if(!AUTH.v2||!fxCx)return;const g=fxCx,now=performance.now();
-  for(const f of L.fx){const dt=now-f.start,u=clamp(dt/f.duration,0,1),k=u*f.im.tick;
-    if(u<1){const x=f.l.x+f.l.vx*k+f.wind*.004*k*(k-1)/2,y=f.l.y+f.l.vy*k+.115*k*(k-1)/2;g.save();g.fillStyle='#fff4a2';g.shadowColor='#7beaff';g.shadowBlur=12;g.beginPath();g.arc(x,y,4,0,Math.PI*2);g.fill();g.restore()}
-    if(u===1){const ev=f.events.length?f.events:[{...f.im,kind:'main'}];for(let i=0;i<ev.length;i++){const e=ev[i],d=+e.delay_ms||0;if(dt<f.duration+d||f.done.has(i))continue;f.done.add(i);if(e.void||e.impact_kind==='outside'||f.im.kind==='outside'&&!f.events.length)continue;if(!Number.isFinite(e.x)||!Number.isFinite(e.y))continue;hitFx.push({x:e.x,y:e.y,start:now,heavy:e.kind==='ray'||f.hero==='Ignarok',k:1});if(e.kind==='ray'){g.save();g.strokeStyle='#9cf8ff';g.lineWidth=5;g.beginPath();g.moveTo(e.x,-20);g.lineTo(e.x,e.y);g.stroke();g.restore()}}
-    }
-  }
-  L.fx=L.fx.filter(f=>now-f.start<f.duration+2400);
-};
+async function flyVisual(a,im,source,kind,wind){
+ if(![im.x,im.y,im.tick].every(Number.isFinite)||im.tick<0)throw Error('Evento de voo inválido');
+ const l=a.launch,sd=side(a.actor),h=source==='Cryon'?'Lithorn':source,primary=kind==='main',isBomb=kind==='bomb',duration=clamp(im.tick*16.667,120,4000);
+ const p={x:l.x,y:l.y,vx:l.vx,vy:l.vy,hero:h,actualHero:source,attack:primary?a.kind:'normal',kind:primary?'main':kind,player:a.actor===1,dir:l.vx<0?-1:1,sx:l.x,y0:l.y,minY:l.y,tn:turnNo,trail:[],rot:0,auth:true};
+ if(document.hidden)return p;
+ if(primary){shot=p;recoilStart=performance.now();recoilShooter=sd;recoilPower=+a.cmd?.power||0;recoilAttack=a.kind;try{sfxLaunch(p);nfxLaunch(p)}catch(_){}}
+ else{bombs.push(p);try{if(isBomb)sndPlay('bomba_lanca',{pan:sfxPan(p.x)});else{sfxLaunch(p);nfxLaunch(p)}}catch(_){}}
+ const start=performance.now();
+ try{await new Promise(resolve=>{
+  function frame(){if(!AUTH.v2||!L.presenting||document.hidden){resolve();return}const u=clamp((performance.now()-start)/duration,0,1);Object.assign(p,replayPath(l,im,wind,u));p.minY=Math.min(p.minY,p.y);
+   if(isBomb){p.rot+=.2;p.trail.push({x:p.x,y:p.y});if(p.trail.length>14)p.trail.shift()}else try{sfxFlightStart(p)}catch(_){}
+   if(u>=1){resolve();return}setTimeout(frame,16)}
+  frame();
+ })}finally{if(primary&&shot===p)shot=null;else bombs=bombs.filter(v=>v!==p);if(p.sndFlight){try{p.sndFlight.stop(.06)}catch(_){}p.sndFlight=null}}
+ return p;
+}
+function replayStorm(events,source){
+ const rays=events.filter(e=>e.kind==='ray'),x=rays.reduce((sum,e)=>sum+e.x,0)/rays.length,valid=rays.filter(e=>!e.void),gy=valid.length?Math.min(...valid.map(e=>e.y)):300;
+ const st={single:true,T:STORM,x,t0:performance.now(),owner:side(source),hero:'Zephy',bolts:rays.map((e,i)=>({i,x:e.x,gy:e.y,voidCol:!!e.void,at:+e.delay_ms||0,fired:0,pts:null,br:null})),cloudY:Math.max(34,gy-190),puffs:[],Wd:205};
+ for(let i=0;i<16;i++){const u=i/15,edge=Math.abs(u-.5)*2;st.puffs.push({ox:(u-.5)*185,oy:(Math.random()-.5)*18-10,r:(34+Math.random()*22)*(1-edge*.35),ph:Math.random()*6.28})}
+ storms.push(st);if(storms.length>3)storms.shift();return st;
+}
+function eventImpact(a,event,p,source,storm,index){
+ if(event.void||event.impact_kind==='outside'||(event.kind==='main'&&a.impact.kind==='outside'))return;
+ if(!Number.isFinite(event.x)||!Number.isFinite(event.y))return;
+ const type=event.impact_kind||a.impact.kind,sp=a.kind==='special'&&event.kind==='main',dir=p.dir||1,now=performance.now(),x=event.x,y=event.y;
+ if(event.kind==='ray'){if(storm)try{stormStrike(storm,storm.bolts[index])}catch(e){logErr('mp11-raio',e)}}
+ else if(event.kind==='bomb'){try{sndPlay('bomba_impacto',{pan:sfxPan(x)});addHitBurst(x,y,'Ignarok')}catch(_){}hitFx.push({x,y,start:now,heavy:false,k:1.25})}
+ else{
+  try{sfxImpact(p,{x,y},type);nfxOnImpact(p,{x,y},type)}catch(e){logErr('mp11-impacto',e)}
+  if(sp&&source==='Ignarok'){try{addBigExplosion(x,y,dir)}catch(_){}}
+  else if(sp&&source==='Lithorn'){try{addQuakeFx(x,y,false)}catch(_){}}
+  else if(source==='Cryon'){try{addHitBurst(x,y,'Zephy')}catch(_){}}
+  else if(sp&&source==='Venex'){try{addHitBurst(x,y,'Venex')}catch(_){}}
+  hitFx.push({x,y,start:now,heavy:sp,k:source==='Ignarok'?KAELEN_FX:1});
+  if(type==='terrain'||type==='platform')try{spawnTerrainDebris({x,y,r:sp?45:25})}catch(_){}
+ }
+ let hit=false;
+ for(const t of event.targets||[]){
+  const v=L.visualState?.players.find(v=>v.slot===t.slot);if(!v||!Number.isFinite(t.hp))continue;
+  const sd=side(t.slot),tx=sd==='player'?px:ex,d=Math.max(0,+t.damage||0);
+  if(t.shielded&&t.tier!=='miss'){try{addBlockFx(sd,tx)}catch(_){}hit=true}
+  // HP is the authoritative result after this individual impact (including any fall).
+  v.hp=clamp(t.hp,0,v.max_hp);hpR[sd]=v.hp;hpSetPct(sd);
+  if(d>0){hit=true;hpBarUntil[sd]=now+3000;try{addHitFx(tx,ground(tx),d,sp,source==='Ignarok'?KAELEN_FX:1,1,t.tier==='miss'?null:t.tier);addHitReact(sd,dir,source==='Cryon'?'Zephy':source);addHitBurst(tx,ground(tx)-30,source==='Cryon'?'Zephy':source)}catch(_){}}
+  if(t.effects?.poison_hp){v.poison=2;poisonLeft[sd]=2;showToast('POISONED · 40 HP × 2 TURNS',1800)}
+  if(Number.isFinite(t.effects?.push_to)){v.freeze_turns=1;fbFreeze[sd]=1;const nx=t.effects.push_to;walkVis[sd]={from:tx,to:nx,start:now,dur:220,chain:false};v.x=nx;if(sd==='player')px=nx;else ex=nx;showToast('FROZEN · 6 STEPS',1800)}
+ }
+ if(!hit&&event.kind==='main'&&event.targets?.length)try{addMissFx(x,y)}catch(_){}
+ update();
+}
+async function animate(a,prev){
+ if(!replayValid(a))return false;
+ const source=prev.players.find(p=>p.slot===a.actor)?.hero||L.state.players.find(p=>p.slot===a.actor)?.hero;
+ const wind=+prev.wind||0,im=a.impact,events=Array.isArray(a.events)?a.events:[],main=events.find(e=>e.kind==='main'),rays=events.filter(e=>e.kind==='ray'),items=events.filter(e=>e.kind==='extra'||e.kind==='bomb');
+ const p=await flyVisual(a,im,source,'main',wind);
+ if(!AUTH.v2||!L.presenting)return false;
+ if(main)eventImpact(a,main,p,source,null,0);
+ else if(!rays.length&&im.kind!=='outside')eventImpact(a,{...im,kind:'main',impact_kind:im.kind,targets:[]},p,source,null,0);
+ if(rays.length){
+  try{sfxImpact(p,{x:im.x,y:im.y},im.kind)}catch(_){}
+  const st=replayStorm(rays,a.actor),start=performance.now();showToast('LIGHTNING STORM!',1800);
+  for(let i=0;i<rays.length;i++){const e=rays[i];if(!document.hidden)await delay(Math.max(0,(+e.delay_ms||0)-(performance.now()-start)));eventImpact(a,e,p,source,st,i)}
+ }else if(source==='Zephy'&&a.kind==='normal'&&im.kind!=='outside'){
+  // A normal Zephy strike has one cosmetic lightning bolt, no extra damage.
+  const st=replayStorm([{x:im.x,y:im.y,delay_ms:420}],a.actor);st.T=STORM_ONE;
+  if(!document.hidden)await delay(420);try{stormStrike(st,st.bolts[0])}catch(_){}
+ }
+ // Armed bomb/ECO events are replays of the server's own subsequent trajectories.
+ // Schedule launches concurrently, but apply results strictly in server event order.
+ const itemStart=performance.now();
+ const flights=items.map(async e=>{if(!document.hidden)await delay(Math.max(0,(+e.delay_ms||0)-(performance.now()-itemStart)));if(!AUTH.v2||!L.presenting)return null;return flyVisual(a,e,source,e.kind,wind)});
+ for(let i=0;i<items.length;i++){const q=await flights[i];if(q)eventImpact(a,items[i],q,source,null,0)}
+ return true;
+}
 function fresh(){
-  Object.assign(L,{searching:false,waiting:false,room:'',readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,fx:[],initialItems:{},timeoutRev:null});obstacleFallback=null;
+  Object.assign(L,{searching:false,waiting:false,room:'',readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,fx:[],visualState:null,renderFloor:null,presenting:false,initialItems:{},timeoutRev:null});obstacleFallback=null;
 }
-async function ingest(r){
+function ingest(r){const task=L.ingestChain.then(()=>ingestNow(r));L.ingestChain=task.catch(()=>{});return task}
+async function ingestNow(r){
   if(!r)return;if(r.server_time)L.offset=Date.parse(r.server_time)-Date.now();
   if(r.status==='waiting'){L.waiting=true;L.searching=true;L.room=r.code;NET.code=r.code;return}if(['idle','cancelled','searching'].includes(r.status)){L.waiting=false;L.searching=r.status==='searching';return}
   validate(r);const newSession=L.session!==r.session_id;
@@ -6566,9 +6640,19 @@ async function ingest(r){
   const prev=L.state,changed=readTerrain(r);L.slot=r.slot;L.phase=r.phase;L.ready=!!r.ready;L.searching=false;L.waiting=false;L.state=r.state;
   if(L.phase==='prebattle'){if(!L.pre)prebattleShow(r.state);else AUTH.state={...r.state,my_slot:L.slot,phase:'prebattle'}}
   else if(L.phase==='battle'||L.phase==='finished'&&(L.started||r.state.reason!=='prebattle_cancelled'&&r.state.reason!=='prebattle_expired')){
-    const wasStarted=L.started;if(!wasStarted)await begin(r.state);else if(changed)applyTerrain();
-    for(const a of r.actions||[]){if(a.revision<=L.cursor)continue;L.cursor=a.revision;if(wasStarted&&prev&&a.revision>prev.revision)animate(a,prev.wind)}
-    applyState(r.state,prev);
+    const wasStarted=L.started;let shown=prev;
+    if(!wasStarted){L.visualState=r.state;await begin(r.state)}
+    else{
+      const actions=(r.actions||[]).filter(a=>a.revision>L.cursor&&prev&&a.revision>prev.revision);
+      if(actions.some(replayValid)){
+        L.presenting=true;L.visualState={...prev,players:prev.players.map(p=>({...p}))};status.textContent='Reproduzindo ataque…';turnFired=true;aimLock=true;holdState.dir=0;resetAimUI();update();
+        try{for(const a of actions){if(replayValid(a))await animate(a,prev)}}catch(e){logErr('mp11-replay',e)}
+        finally{shot=null;bombs=[];shown=L.visualState;L.presenting=false}
+      }
+      if(changed)applyTerrain();
+    }
+    for(const a of r.actions||[])L.cursor=Math.max(L.cursor,a.revision);
+    L.visualState=r.state;applyState(r.state,shown);
   }else{if(!L.pre)prebattleShow(r.state);L.pre=true;pbSub.textContent='PRÉ-BATALHA ENCERRADA · SAIA PARA TENTAR NOVAMENTE'}
   paint();
 }
@@ -6590,8 +6674,8 @@ async function send(kind,cmd={}){
   if(!L.session||L.phase!=='battle'||!L.state||L.pending)return;
   L.pending={session_id:L.session,request_id:crypto.randomUUID(),revision:L.state.revision,kind,cmd};persist();await retry();
 }
-function command(kind,cmd={},force=false){if(L.busy||L.pending||(!force&&!canAct()))return;return run(()=>send(kind,cmd))}
-canAct=function(){return original.can()&&(!AUTH.v2||(L.phase==='battle'&&!L.busy&&!L.pending&&!expired()&&Date.now()-L.lastOK<7000))};
+function command(kind,cmd={},force=false){if(L.busy||L.pending||L.presenting||(!force&&!canAct()))return;return run(()=>send(kind,cmd))}
+canAct=function(){return original.can()&&(!AUTH.v2||(L.phase==='battle'&&!L.busy&&!L.pending&&!L.presenting&&!expired()&&Date.now()-L.lastOK<7000))};
 window.authMove=d=>AUTH.v2?command('move',{dir:d<0?-1:1}):original.move(d);
 window.authFace=d=>AUTH.v2?command('face',{dir:d<0?-1:1}):original.face(d);
 window.authFire=()=>{if(!AUTH.v2)return original.fire();if(!canAct())return;if(power<3){openAimPanel();return}const kind=attackMode==='special'?'special':'normal',p={angle:clamp(+angle.value,0,120),power:clamp(power,0,100)};if(kind==='special'&&me()?.energy<100)return;command(kind,p);resetAimUI()};
@@ -6602,7 +6686,7 @@ window.authEndScreen=()=>{if(!AUTH.v2)return original.end();PROG_M.done=true;$('
 function home(){
   AUTH.on=false;AUTH.v2=false;AUTH.state=null;AUTH.id=null;online=false;mySide='player';NET.battleOn=false;stopTurnClock();hideEndScreen();pbClear();prebattle.classList.add('hidden');game.classList.add('hidden');document.body.classList.remove('playing');FB_CRYON_VIS.sides={player:false,enemy:false};sndStopAll();gameOver=false;fresh();L.active=false;L.cancelRequested=false; $('onlineLobby').classList.add('hidden');$('lobby')?.classList.remove('hidden');modeScreen.classList.remove('hidden');chClose();CH.from=false;paint();
 }
-window.authLeave=()=>{if(!AUTH.v2)return original.leave();if(L.phase==='finished')home();else if(L.phase==='prebattle')run(async()=>{await ingest(await rpc('leave',{session_id:L.session}));home()});else notice('Use rendição para encerrar esta partida.')};
+window.authLeave=()=>{if(!AUTH.v2)return original.leave();if(L.presenting)return;if(L.phase==='finished')home();else if(L.phase==='prebattle')run(async()=>{await ingest(await rpc('leave',{session_id:L.session}));home()});else notice('Use rendição para encerrar esta partida.')};
 $('v2Leave').onclick=()=>window.authLeave();
 $('v2Sync').onclick=()=>run(async()=>{await sync();if(L.pre&&!L.ready&&L.readyAt===Infinity){await applyMap(L.state.map_id);if(curMapId!==L.state.map_id)throw Error('Mapa indisponível');L.readyAt=Date.now()+700}});
 $('v2Retry2').onclick=()=>run(retry);
@@ -6643,7 +6727,7 @@ setInterval(()=>{
   if(!L.active)return;
   if(L.user&&ACC.user?.id!==L.user){notice('Conta alterada. Reabra a partida online.');return}
   clock();
-  if(L.busy||!L.user||Date.now()-L.pollAt<1200)return;
+  if(L.busy||L.presenting||!L.user||Date.now()-L.pollAt<1200)return;
   L.pollAt=Date.now();
   if(L.cancelRequested){L.cancelRequested=false;run(cancelNow)}
   else if(L.searching)run(async()=>{if(Date.now()-L.searchAt>60000){const r=await rpc('cancel');await ingest(r);if(!L.pre&&!L.started){L.searching=false;L.waiting=false;L.error='Nenhum oponente encontrado. Tente novamente.';throw Error(L.error)}}else if(L.waiting)await ingest(await rpc('wait',{code:L.room}));else await ingest(await rpc('search',{...L.selection,mode:L.mode}))});
@@ -6653,6 +6737,6 @@ setInterval(()=>{
   else if(L.session&&L.phase==='prebattle')run(sync);
   else paint();
 },250);
-window.fbV2Status=()=>({active:L.active,phase:L.phase,session:L.session,slot:L.slot,revision:L.state?.revision,terrain:[L.fHash,L.oHash],pending:!!L.pending,polling:L.polling,error:L.error});
+window.fbV2Status=()=>({active:L.active,phase:L.phase,session:L.session,slot:L.slot,revision:L.state?.revision,terrain:[L.fHash,L.oHash],pending:!!L.pending,polling:L.polling,presenting:L.presenting,error:L.error});
 paint();
 })();

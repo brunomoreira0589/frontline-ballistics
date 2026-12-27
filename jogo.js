@@ -245,6 +245,11 @@ function heroMp(h){try{const v=Math.floor(Number(lbHeroStats(h).mp)||0);return v
 function clampMp(v){v=Math.floor(Number(v));return(isFinite(v)&&v>0)?Math.min(v,10000000):0}
 const FB_BAL_ENABLED=new URLSearchParams(location.search).get('fb_balance')!=='legacy';
 function fbBalanceActive(){return !!AUTH.v2||(FB_BAL_ENABLED&&!online&&!AUTH.on)}
+function fbElIcon(h){const e=FBRegras.BAL.elements[h];return e?'<img class="fbElIcon" src="imagens/elementos/'+h.toLowerCase()+'.png" alt="'+e+'" title="'+e+'">':''}
+function fbElAffinity(h){const b=FBRegras.BAL,w=b.wins[h],l=Object.keys(b.wins).find(k=>b.wins[k]===h);if(!w||!l)return '';return '<span class="fbElAffinity">'+fbElIcon(h)+'<b>'+b.elements[h]+'</b></span><span class="fbElPair"><span class="fbElPlus">+10% '+b.elements[w]+'</span><span class="fbElMinus">−10% '+b.elements[l]+'</span></span>'}
+function fbElMatch(h,opp){const b=FBRegras.BAL,m=b.element(h,opp),pct=m>1?'+10% DANO':m<1?'−10% DANO':'0% · NEUTRO';return '<span class="fbElAffinity">'+fbElIcon(h)+'<span>'+b.elements[h]+'</span></span><span class="fbElMatch '+(m>1?'fbElPlus':m<1?'fbElMinus':'fbElNeutral')+'">'+pct+'</span>'}
+function fbElQuartel(h){const e=document.getElementById('lbQSub');if(!e||!FBRegras.BAL.elements[h])return;e.innerHTML=fbElAffinity(h)}
+function fbElHud(){for(const [sd,el] of [['player',hudPName],['enemy',hudEName]]){const h=fbBalanceHero(sd),active=fbBalanceActive()&&FBRegras.BAL.elements[h];let img=el.previousElementSibling;if(!img||!img.classList.contains('fbElHudIcon')){if(!active)continue;img=document.createElement('img');img.className='fbElHudIcon';el.before(img)}img.hidden=!active;if(active){const opp=fbBalanceHero(sd==='player'?'enemy':'player'),m=FBRegras.BAL.element(h,opp),t=FBRegras.BAL.elements[h]+' · '+(m>1?'+10% dano':m<1?'−10% dano':'neutro');if(img.dataset.hero!==h){img.src='imagens/elementos/'+h.toLowerCase()+'.png';img.dataset.hero=h}img.alt=t;img.title=t}}}
 function fbBalanceHero(side){return fbCryonSide(side)?'Cryon':hpHeroOf(side)}
 let fbFreeze={player:0,enemy:0};
 function fbStepCap(side){return fbBalanceActive()&&fbFreeze[side]>0?6:10}
@@ -386,17 +391,38 @@ const HERO_FILES={"Ignarok":["modular/ignarok_v01_atlas.png","modular/pilotos_v0
 const GM_W=WORLD_W,GM_H=470;   // V146: a mascara do piso cobre o MUNDO inteiro
 let GM=null,colTop=null;
 function scanCol(x){for(let y=0;y<GM_H-2;y++){if(GM[y*GM_W+x]&&GM[(y+1)*GM_W+x]&&GM[(y+2)*GM_W+x])return y}return 470}
-function carveMask(c){
-  if(!GM)return;
+// MP10: remove only pixels next to a new cut that cannot be part of a 3x3 solid patch.
+function fbTrimCut(before,after,w,h,cx,cy,rx,ry){
+ const out=[],x0=Math.max(2,Math.floor(cx-rx-2)),x1=Math.min(w-3,Math.ceil(cx+rx+2)),y0=Math.max(2,Math.floor(cy-ry-2)),y1=Math.min(h-3,Math.ceil(cy+ry+2));
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+  const i=y*w+x;if(!after[i])continue;let near=false,keep=false;
+  for(let dy=-2;dy<=2&&!near;dy++)for(let dx=-2;dx<=2;dx++){const j=(y+dy)*w+x+dx;if(before[j]&&!after[j]){near=true;break}}
+  if(!near)continue;
+  for(let ay=-2;ay<=0&&!keep;ay++)for(let ax=-2;ax<=0;ax++){
+   let ok=true;for(let by=0;by<3&&ok;by++)for(let bx=0;bx<3;bx++){if(!after[(y+ay+by)*w+x+ax+bx]){ok=false;break}}
+   if(ok){keep=true;break}
+  }
+  if(!keep)out.push(i);
+ }
+ return out;
+}
+function fbApplyTrim(c,before,tc){
+ if(!before)return;const rx=c.bowl?Math.max(c.r*1.6,75):c.r,ry=c.bowl?Math.max(c.r,30):c.r;
+ const removed=fbTrimCut(before,GM,GM_W,GM_H,c.x,c.y,rx,ry),cols=new Set();
+ for(const i of removed){GM[i]=0;const x=i%GM_W,y=(i/GM_W)|0;cols.add(x);if(tc)tc.clearRect(x,y,1,1)}
+ for(const x of cols)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];
+}
+function carveMask(c,tc){
+  if(!GM)return;const before=c.bal?GM.slice():null;
   if(c.bowl){
     const B=bowlDims(c),x0=Math.max(0,Math.floor(c.x-B.hw)),x1=Math.min(GM_W-1,Math.ceil(c.x+B.hw));
     for(let x=x0;x<=x1;x++){const u=Math.abs(x+.5-c.x)/B.hw;if(u>=1)continue;const p=Math.sqrt(1-u*u);const y0=Math.max(0,Math.floor(c.y-B.up*p)),y1=Math.min(GM_H-1,Math.ceil(c.y+B.d*p)-1);for(let y=y0;y<=y1;y++)GM[y*GM_W+x]=0}
-    for(let x=x0;x<=x1;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];return;
+    for(let x=x0;x<=x1;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];fbApplyTrim(c,before,tc);return;
   }
   const r=c.r,x0=Math.max(0,Math.floor(c.x-r)),x1=Math.min(GM_W-1,Math.ceil(c.x+r)),y0=Math.max(0,Math.floor(c.y-r)),y1=Math.min(GM_H-1,Math.ceil(c.y+r));
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const dx=x+.5-c.x,dy=y+.5-c.y;if(dx*dx+dy*dy<=r*r)GM[y*GM_W+x]=0}
   for(let x=x0;x<=x1;x++)colTop[x]=scanCol(x);
-  colTop[GM_W]=colTop[GM_W-1];
+  colTop[GM_W]=colTop[GM_W-1];fbApplyTrim(c,before,tc);
 }
 const ground=x=>{if(!terrainLayer)buildTerrainLayer();const xi=Math.max(0,Math.min(GM_W-1,Math.floor(x))),f=Math.max(0,Math.min(1,x-xi));return Math.min(465,colTop[xi]*(1-f)+colTop[xi+1]*f)};
 function solidAt(x,y){const xi=Math.floor(x),yi=Math.floor(y);return xi>=0&&xi<GM_W&&yi>=0&&yi<GM_H&&GM[yi*GM_W+xi]===1}
@@ -556,7 +582,7 @@ function windUI(){   // V77: atualiza o indicador de vento (direção, força, c
   document.getElementById('wgFill').style.width=(Math.min(m,3)/3*50)+'%';
   box.setAttribute('aria-label','Vento '+(w<0?'para a esquerda':w>0?'para a direita':'calmo')+', '+m.toFixed(1)+' metros por segundo');
 }
-function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');if(fbBalanceActive()){if(fbFreeze.player)hudPhp.textContent+=' ❄';if(fbFreeze.enemy)hudEhp.textContent+=' ❄';}hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}try{hudRankSet()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
+function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';fbElHud();hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');if(fbBalanceActive()){if(fbFreeze.player)hudPhp.textContent+=' ❄';if(fbFreeze.enemy)hudEhp.textContent+=' ❄';}hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}try{hudRankSet()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
 // V61: removidas tank(), skinTank() e drawOpponent() (desenho antigo dos heróis no canvas principal; sem nenhuma chamada desde a V54.1).
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
 // V135/V137: CRATERA OVAL. Largura e profundidade fixas POR TIRO (tabela BOWL_SPEC, chave = raio nominal da cratera); o raio de DANO nao muda.
@@ -607,7 +633,7 @@ function buildTerrainLayer(){
   // V56: a máscara da Selva agora é a própria linha de pisada (sem arbustos); o filtro da V55 foi removido.
   for(let x=0;x<GM_W;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];
   try{islandInit()}catch(e){logErr('ilhas',e)}
-  for(const c of craters){if(c.authMask){if(AUTH.v2)window.fbV2Floor(tc);else authReapply(tc);continue}if(c.col||c.chip)islandApplyClear(c,tc);else{carveCrater(tc,c);carveMask(c)}}
+  for(const c of craters){if(c.authMask){if(AUTH.v2)window.fbV2Floor(tc);else authReapply(tc);continue}if(c.col||c.chip)islandApplyClear(c,tc);else{carveCrater(tc,c);carveMask(c,tc)}}
   terrainLayer=layer;terrainLayerHasImage=ready;terrainCutCount=craters.length;
 }
 // ===== V29: FRAGMENTOS NA DESTRUIÇÃO DO CENÁRIO =====
@@ -673,7 +699,7 @@ function addCrater(x,y,power=1,rOverride=0){
   if(r>=8&&(!GM||y>=ground(cx0)-6))c.bowl=true;   // V135: tigela rasa e larga; se o impacto foi ACIMA do chao (barriga de saliencia) mantem o circulo
   spawnTerrainDebris(c);craters.push(c);
   if(!terrainLayer)buildTerrainLayer();
-  else{carveCrater(terrainLayer.getContext('2d'),c);carveMask(c);terrainCutCount=craters.length}
+  else{const tc=terrainLayer.getContext('2d');carveCrater(tc,c);carveMask(c,tc);terrainCutCount=craters.length}
 }
 function drawTerrainLayer(){
   const ready=groundImg.complete&&groundImg.naturalWidth>0;
@@ -3233,7 +3259,7 @@ function pbFillSide(side,heroName,role){
   fbUiBind(img,isCryon?'Cryon':heroName,pilotOf(sd),true,'prebatalha',!L);
   document.getElementById('pbName'+side).textContent=isCryon?(AUTH.v2?'CRYON':'CRYON · TESTE'):heroDisp(heroName).toUpperCase();
   document.getElementById('pbRole'+side).textContent=role;
-  const tag=document.getElementById('pbTag'+side);const roleTxt=isCryon?'Controle · Água':fbBalanceActive()?FBRegras.BAL.elements[heroName]:(HERO_ROLE[heroName]||'Ataque'),isAtk=roleTxt!=='Defesa';tag.textContent=roleTxt.toUpperCase();tag.className='pbTag '+(isAtk?'atk':'def');   // V58: segue a classe da montaria
+  const tag=document.getElementById('pbTag'+side);const roleTxt=isCryon?'Controle · Água':fbBalanceActive()?FBRegras.BAL.elements[heroName]:(HERO_ROLE[heroName]||'Ataque'),isAtk=roleTxt!=='Defesa';if(fbBalanceActive()){const h=fbBalanceHero(sd),opp=fbBalanceHero(L?'enemy':'player');tag.innerHTML=fbElMatch(h,opp);tag.className='pbTag fbElPB'}else{tag.textContent=roleTxt.toUpperCase();tag.className='pbTag '+(isAtk?'atk':'def')};   // V58: segue a classe da montaria
 }
 function pbBuildItemSlots(){   // V37: UM quadro de sorteio no centro (os mesmos itens valem para os dois jogadores)
   const box=document.getElementById('pbSlotsC');box.innerHTML='';
@@ -3415,7 +3441,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  build:'V150-MP08',
+  build:'V150-MP10-ELE01',
   ver:'V149'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
@@ -3740,11 +3766,11 @@ function qMatched(host,code,keepMs){
 }
 
 // ---------- botões do lobby ----------
-$o('olCreate').addEventListener('click',()=>{qStop();olStatus('');netConnect(genRoomCode(),true)});
+$o('olCreate').addEventListener('click',()=>{qStop();olStatus('');window.fbV2Friend('create')});
 $o('olJoin').addEventListener('click',()=>{
   const c=($o('olCode').value||'').trim().toUpperCase();
-  if(!/^[A-Z0-9]{4,8}$/.test(c)){olStatus('Digite o código da sala (6 letras/números).',true);return}
-  qStop();olStatus('');netConnect(c,false);
+  if(!/^[A-F0-9]{8}$/.test(c)){olStatus('Digite o código V2 de 8 caracteres.',true);return}
+  qStop();olStatus('');window.fbV2Friend('join',c);
 });
 $o('olCode').addEventListener('keydown',e=>{if(e.key==='Enter')$o('olJoin').click()});
 $o('olCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
@@ -3755,11 +3781,11 @@ $o('olCopy').addEventListener('click',()=>{
 });
 $o('olBack').addEventListener('click',()=>{if(window.fbV2CancelSearch?.())return;qStop();NET.auto=false;netTeardown(false);online=false;mySide='player';gameRng=Math.random;$o('onlineLobby').classList.add('hidden');chBackTo()});   // V136: volta para a tela CASUAL (se veio dela)
 $o('selLeave').addEventListener('click',e=>{e.preventDefault();backSelect()});
-$o('olToFriend').addEventListener('click',()=>{qStop();olShowMenu('')});          // V34: jogar com amigo (c\u00f3digo)
+$o('olToFriend').addEventListener('click',()=>{qStop();if(window.fbV2CancelSearch?.())return;olShowMenu('')});          // V34: jogar com amigo (c\u00f3digo)
 $o('olToAuto').addEventListener('click',()=>{qStart()});                           // volta para a busca autom\u00e1tica
 $o('olRetry').addEventListener('click',()=>{qStart()});
 // entrar direto pelo link (?sala=CODIGO)
-try{const q=new URLSearchParams(location.search).get('sala');if(q&&/^[A-Za-z0-9]{4,8}$/.test(q)){setTimeout(()=>{chooseMode('online');qStop();olShowMenu('');$o('olCode').value=q.toUpperCase();$o('olJoin').click()},60)}}catch(_){}
+try{const q=new URLSearchParams(location.search).get('sala');if(q&&/^[A-Za-z0-9]{4,8}$/.test(q)){setTimeout(()=>{chStart('friend');$o('olCode').value=q.toUpperCase();$o('olJoin').click()},60)}}catch(_){}
 
 // ===================================================================================================================
 // V43: RESUMO DO ESPECIAL nos cards da seleção. Os números vêm das mesmas constantes do jogo (se você mudar o dano, o card acompanha).
@@ -4608,7 +4634,7 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
     const pill=document.querySelector('#lobby .lbPill'),det=$lb('lbDetBtn');
     if(LB.cryon){
       const pilot=myPilot();img.src=fbCryonPreview(pilot)||stageOf('Cryon',null,pilot);fbUiBind(img,'Cryon',pilot,true,'quartel');
-      $lb('lbQName').textContent='CRYON';$lb('lbQSub').textContent='EXPERIMENTAL · APENAS TREINO';
+      $lb('lbQName').textContent='CRYON';fbElQuartel('Cryon');
       if(pill)pill.style.display='none';det.textContent='TROCAR MONTARIA';
       fbCryonWarm(true);Promise.resolve(FB_CRYON_VIS.pending).then(()=>{if(LB.cryon&&myPilot()===pilot){
         const card=fbCryonPreview(pilot);if(card)img.src=card;else $lb('lbQSub').textContent='EXPERIMENTAL · ARTE INDISPONÍVEL';
@@ -4626,7 +4652,7 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
     const h=mnt,inf=LB_INFO[h],m=mastRank(lbHeroStats(h).mp),role=(HERO_ROLE[h]||'').toUpperCase();
     img.src=stageOf(h);fbUiBind(img,h,myPilot(),true,'quartel');
     $lb('lbQName').textContent=inf.nm;
-    $lb('lbQSub').textContent=role+' · '+inf.tag;
+    fbElQuartel(h);
     $lb('lbMedalS').innerHTML=lbMedalSvg(m.t,m.i,'s');$lb('lbPillTx').textContent='MAESTRIA '+m.name;
     det.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16M9 4l-4 4 4 4M15 12l4 4-4 4" fill="none" stroke="#3a2306" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>TROCAR MONTARIA';
   }
@@ -4646,8 +4672,9 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
     document.head.appendChild(css);
     const d=document.createElement('div');d.className='lbOv';d.id='lbMount';
     d.innerHTML='<div class="lbMtBox lbBrass"><button type="button" class="lbClose" aria-label="Fechar">✕</button><h2>ESCOLHER MONTARIA</h2>'
-      +'<div class="lbMtGrid" id="lbMtGrid"></div><div class="mtFoot"><small>Sem montaria equipada, o JOGAR sorteia uma para você.</small><button type="button" class="mtNone" id="lbMtNone">FICAR SEM MONTARIA</button></div></div>';
+      +'<div class="lbMtGrid" id="lbMtGrid"></div><div class="fbElCycle" id="fbElCycle"></div><div class="mtFoot"><small>Sem montaria equipada, o JOGAR sorteia uma para você.</small><button type="button" class="mtNone" id="lbMtNone">FICAR SEM MONTARIA</button></div></div>';
     $lb('lbStage').appendChild(d);
+    const cycle=['Ignarok','Venex','Lithorn','Zephy','Cryon','Ignarok'];$lb('fbElCycle').innerHTML='<span>Vantagem elemental:</span>'+cycle.map(h=>fbElIcon(h)).join('<span class="fbElArrow">›</span>')+'<span>+10% dano · inverso −10% · demais neutros</span>';
     d.addEventListener('click',e=>{if(e.target===d)lbClose('lbMount')});d.querySelector('.lbClose').addEventListener('click',()=>lbClose('lbMount'));
     $lb('lbMtNone').addEventListener('click',()=>{mtEquip('')});
     $lb('lbMtGrid').addEventListener('click',e=>{const c=e.target.closest('.mtC');if(c)mtEquip(c.dataset.h)});
@@ -4657,17 +4684,18 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
   function mtRender(){
     const cur=LB.cryon?'Cryon':lbMount();
     $lb('lbMtGrid').innerHTML=LB_HEROES.map(h=>{const inf=LB_INFO[h],m=mastRank(lbHeroStats(h).mp),eq=h===cur;
-      return '<button type="button" class="mtC'+(eq?' eq':'')+'" data-h="'+h+'"><div class="im"><img data-mo="'+h+'" src="'+stageOf(h,null,'solo')+'" alt=""></div><b>'+inf.nm+'</b><small>'+(HERO_ROLE[h]||'').toUpperCase()+' · MAESTRIA '+m.name+'</small><span class="bt">'+(eq?'✓ EQUIPADA':'EQUIPAR')+'</span></button>'}).join('')+'<button type="button" class="mtC'+(LB.cryon?' eq':'')+'" data-h="Cryon"><div class="im"><img data-cryon src="'+stageOf('Cryon',null,'solo')+'" alt="Cryon"></div><b>CRYON</b><small>EXPERIMENTAL · APENAS TREINO</small><span class="bt">'+(LB.cryon?'✓ SELECIONADA':'SELECIONAR')+'</span></button>';
+      return '<button type="button" class="mtC'+(eq?' eq':'')+'" data-h="'+h+'"><div class="im"><img data-mo="'+h+'" src="'+stageOf(h,null,'solo')+'" alt=""></div><b>'+inf.nm+'</b><small>'+'MAESTRIA '+m.name+'</small><span class="bt">'+(eq?'✓ EQUIPADA':'EQUIPAR')+'</span></button>'}).join('')+'<button type="button" class="mtC'+(LB.cryon?' eq':'')+'" data-h="Cryon"><div class="im"><img data-cryon src="'+stageOf('Cryon',null,'solo')+'" alt="Cryon"></div><b>CRYON</b><small>ÁGUA</small><span class="bt">'+(LB.cryon?'✓ SELECIONADA':'SELECIONAR')+'</span></button>';
+    $lb('lbMtGrid').querySelectorAll('.mtC').forEach(c=>{const v=document.createElement('div');v.className='fbElCard';v.innerHTML=fbElAffinity(c.dataset.h);c.querySelector('b').after(v)});
     const cp=$lb('lbMtGrid').querySelector('[data-cryon]'),pilot=myPilot();
     fbUiBind(cp,'Cryon',pilot,false,'selecao');fbCryonWarm(true);Promise.resolve(FB_CRYON_VIS.pending).then(()=>{if(cp&&cp.isConnected){const card=fbCryonPreview(pilot);if(!card)cp.setAttribute('alt','Cryon')}});
     $lb('lbMtGrid').querySelectorAll('img[data-mo]').forEach(im=>{const h=im.dataset.mo;fbUiBind(im,h,pilot,false,'selecao');});   // V106
     $lb('lbMtNone').style.display=cur?'':'none';
-    $lb('lbMount').querySelector('.mtFoot small').textContent=LB.cryon?'Cryon é temporário: use JOGAR no treino.':'Sem montaria equipada, o JOGAR sorteia uma para você.';
+    $lb('lbMount').querySelector('.mtFoot small').textContent=LB.cryon?'Cryon disponível no treino e multiplayer V2.':'Sem montaria equipada, o JOGAR sorteia uma para você.';
   }
   function mtEquip(h){
     if(h==='Cryon'){
       if(FB_ZEPHY_VIS.disabled||AUTH.on){lbToast('Cryon indisponível nesta sessão');return}
-      LB.cryon=true;LB.mode='ai';LB.play='';lbClose('lbMount');lbRenderHero(1);lbRenderMode();lbToast('Cryon selecionado · treino ou casual V2');return;
+      LB.cryon=true;LB.play='';lbClose('lbMount');lbRenderHero(1);lbRenderMode();lbToast('Cryon selecionado');return;
     }
     if(h!==''&&!LB_HEROES.includes(h))return;
     LB.cryon=false;
@@ -4709,7 +4737,7 @@ function lbSaveName(inp,msg,after){const v=$lb(inp).value.replace(/\s+/g,' ').tr
 function lbPlay(){
   if(LB.cryon){
     if(LB.mode==='online'){chOpen();return}
-    if(LB.mode!=='ai'){lbToast('Cryon disponível no treino ou no casual V2');return}
+    if(LB.mode==='ranked'){rkSelOpen();return}if(LB.mode!=='ai'){return}
     if(FB_ZEPHY_VIS.disabled||AUTH.on){lbToast('Cryon indisponível nesta sessão');return}
     if(!FB_CRYON_VIS.runtime){fbCryonWarm(true);lbToast(FB_CRYON_VIS.failed?'Arte do Cryon indisponível':'Carregando Cryon. Tente jogar novamente.');return}
     LB.play='';FB_CRYON_VIS.menuRequested=true;chooseMode('ai');selectionPhase='player';selectHero('Lithorn');return;
@@ -4727,7 +4755,7 @@ function lbPlay(){
   
   $lb('lbDetBtn').addEventListener('click',()=>mtOpen());
   $lb('lbStatsBtn').addEventListener('click',()=>lbOpen('lbStatsOv'));
-  document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}if(LB.cryon&&!['ai','online'].includes(e.dataset.mode)){lbToast('Cryon disponível no treino ou no casual V2');return}LB.mode=e.dataset.mode;lbRenderMode()};
+  document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}LB.mode=e.dataset.mode;lbRenderMode()};
     e.addEventListener('click',pick);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pick()}})});
   $lb('lbPlay').addEventListener('click',lbPlay);
   $lb('lbMailBtn').addEventListener('click',()=>lbOpen('lbMail'));
@@ -5877,7 +5905,6 @@ function chClose(){const h=document.getElementById('casualHub');if(h)h.classList
 function chBackTo(){if(RK.from){rkSelBack();return}if(CH.from){document.getElementById('casualHub').classList.remove('hidden');document.body.classList.add('chOn');chFit();chHint();return}modeScreen.classList.remove('hidden')}
 function chStart(kind){
   Q.ranked=false;RK.from=false;   // V139: casual / amigo nao valem ELO
-  if(kind==='friend'&&LB.cryon){lbToast('Cryon exige o multiplayer V2. Escolha Partida online.');return}
   const hPick=LB.cryon?'Cryon':lbPickMount();LB.play=hPick;CH.from=true;chClose();
   document.getElementById('olTitle').textContent=kind==='friend'?'CONTRA UM AMIGO':'PARTIDA ONLINE';
   document.getElementById('olSub').textContent=kind==='friend'?'Crie uma sala ou entre com o código de um amigo':'1 contra 1 · busca automática de adversário';
@@ -6072,7 +6099,7 @@ function rkStart(){
   if(!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes)){warn(RK.msg||'Ranqueado indisponível.');return}
   if(!PROG.name||!PROG.pilot){warn('Escolha seu piloto e nome antes de jogar o Ranqueado.');return}
   const m1=d.modes['1v1'],L=lgInfo(m1.pts);
-  const hPick=lbPickMount();LB.play=hPick;RK.from=true;RK.back='sel';rkHide();
+  const hPick=LB.cryon?'Cryon':lbPickMount();LB.play=hPick;RK.from=true;RK.back='sel';rkHide();
   document.getElementById('olTitle').textContent='PARTIDA RANQUEADA 1 CONTRA 1';document.getElementById('olSub').textContent=d.season.name+' · '+L.name+' · '+lbFmt(m1.pts)+' pontos';
   Q.ranked=true;Q.pts=m1.pts|0;
   chooseMode('online')}
@@ -6383,7 +6410,7 @@ function chatAction(row,a){
 'use strict';
 const W=1170,H=470,N=W*H, HEROES=['Ignarok','Lithorn','Venex','Zephy','Cryon'];
 const $=id=>document.getElementById(id), side=n=>n===1?'player':'enemy', clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const L={active:false,cancelRequested:false,readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,searching:false,searchAt:0,pollAt:0,polling:false,busy:false,pending:null,user:null,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,offset:0,fx:[],initialItems:{},error:'',lastOK:0,timeoutRev:null,selection:null};
+const L={active:false,cancelRequested:false,readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,searching:false,searchAt:0,pollAt:0,polling:false,busy:false,pending:null,user:null,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,offset:0,fx:[],initialItems:{},error:'',lastOK:0,timeoutRev:null,selection:null,mode:'casual',room:'',waiting:false};
 const original={move:window.authMove,face:window.authFace,fire:window.authFire,surrender:window.authSurrender,leave:window.authLeave,hold:window.authHoldTick,end:window.authEndScreen,can:canAct,drawNfx,drawPlatforms,clock:AUTH.clockStart,qStart,accRenderWin};
 const bar=document.createElement('div');bar.id='fbV2StatusBar';bar.style.cssText='position:fixed;z-index:2147482001;left:8px;bottom:5px;max-width:calc(100vw - 16px);background:#132337ef;color:#ffedc0;border:1px solid #a9894d;border-radius:8px;padding:5px;font:11px Arial;display:none;gap:6px;align-items:center;flex-wrap:wrap';
 bar.innerHTML='<span id="v2Live"></span><button id="v2Leave">Sair</button><button id="v2Retry2">Reenviar</button><button id="v2Sync">Reconectar</button>';
@@ -6402,17 +6429,18 @@ function paint(){
   const label=L.error||(L.pre&&L.readyAt===Infinity?'Cenário indisponível · reconectar':null)||(L.pending?'Comando pendente · reenviar':null)||(L.phase==='prebattle'?(L.preparing?'Carregando cenário…':L.ready?'Aguardando adversário…':'Preparando batalha…'):L.phase==='finished'?'Partida encerrada':'Reconectando…');
   $('v2Live').textContent=label;
   if(!inGame){
-    const e=$('olCD'),qn=$('olQN');if(qn)qn.textContent='Partida de validação V2 · sem recompensas';
+    if(L.waiting&&!L.error){NET.code=L.room;olShowRoom('V2 · aguardando seu amigo · sem recompensas');return}
+    const e=$('olCD'),qn=$('olQN');if(qn)qn.textContent=(L.mode==='ranked'?'Ranqueado de homologação · sem pontos':'Partida de validação V2 · sem recompensas');
     if(e)e.textContent=L.searching?Math.max(0,Math.ceil((L.searchAt+60000-Date.now())/1000))+' s restantes':'';
-    if(L.error)olShowAuto(L.error,true);else if(L.searching)olStatus('Procurando oponente…');
+    if(L.error){if(L.mode==='friend'&&!L.waiting){olShowMenu(L.error,true)}else olShowAuto(L.error,true)}else if(L.searching)olStatus('Procurando oponente…');
   }
 }
 function persist(){try{const k='fb-mp07b-pending';if(L.pending)sessionStorage.setItem(k,JSON.stringify({user:L.user,payload:L.pending}));else sessionStorage.removeItem(k)}catch(_){}}
 function restore(){try{const x=JSON.parse(sessionStorage.getItem('fb-mp07b-pending')||'null');if(x?.user===L.user)L.pending=x.payload}catch(_){}}
 async function rpc(action,payload={}){
   if(!ACC.sb||!ACC.user||ACC.user.id!==L.user)throw Error('Sessão indisponível ou conta alterada. Recarregue.');
-  const r=await ACC.sb.rpc('fb_v2_test',{p_action:action,p_payload:payload});
-  if(r.error){const e=Error(r.error.message);e.code=r.error.code;throw e}L.lastOK=Date.now();return r.data;
+  const r=await ACC.sb.rpc('fb_v2_mp09',{p_action:action,p_payload:payload});
+  if(r.error){const e=Error(/Conta nao autorizada|Sessao nao autorizada/.test(r.error.message)?'Período de desenvolvimento V2 encerrado ou conta não autorizada. Nenhuma partida legada foi iniciada.':r.error.message);e.code=r.error.code;throw e}L.lastOK=Date.now();return r.data;
 }
 async function run(fn){
   if(L.busy)return;L.busy=true;AUTH.sending=!!AUTH.v2;paint();
@@ -6439,9 +6467,10 @@ function maskCanvas(mask,w,h,color=[87,115,68]){
 }
 window.fbV2Floor=function(g){
   if(!L.floor)return;
-  GM=L.floor.slice();for(let x=0;x<W;x++)colTop[x]=scanCol(x);colTop[W]=colTop[W-1];
+  const originalFloor=GM;GM=L.floor.slice();for(let x=0;x<W;x++)colTop[x]=scanCol(x);colTop[W]=colTop[W-1];
   const m=maskCanvas(L.floor,W,H);
   g.save();g.globalCompositeOperation='destination-over';g.drawImage(m,0,0);g.globalCompositeOperation='destination-in';g.drawImage(m,0,0);g.restore();
+  if(originalFloor){const im=g.getImageData(0,0,W,H),d=im.data;for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x;if(!GM[i])continue;let cut=false;for(const j of [i-1,i+1,i-W,i+W,i-2,i+2,i-2*W,i+2*W])if(originalFloor[j]&&!GM[j]){cut=true;break}if(cut){d[i*4]*=.68;d[i*4+1]*=.58;d[i*4+2]*=.48}}g.putImageData(im,0,0)}
 };
 let obstacleFallback=null;
 function applyTerrain(){
@@ -6526,15 +6555,15 @@ drawNfx=function(){
   L.fx=L.fx.filter(f=>now-f.start<f.duration+2400);
 };
 function fresh(){
-  Object.assign(L,{searching:false,readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,fx:[],initialItems:{},timeoutRev:null});obstacleFallback=null;
+  Object.assign(L,{searching:false,waiting:false,room:'',readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,fx:[],initialItems:{},timeoutRev:null});obstacleFallback=null;
 }
 async function ingest(r){
   if(!r)return;if(r.server_time)L.offset=Date.parse(r.server_time)-Date.now();
-  if(['idle','cancelled','searching'].includes(r.status)){L.searching=r.status==='searching';return}
+  if(r.status==='waiting'){L.waiting=true;L.searching=true;L.room=r.code;NET.code=r.code;return}if(['idle','cancelled','searching'].includes(r.status)){L.waiting=false;L.searching=r.status==='searching';return}
   validate(r);const newSession=L.session!==r.session_id;
   if(newSession){if(L.started||L.pre)throw Error('Outra sessão encontrada; saia antes de alternar');fresh();L.session=r.session_id}
   if(L.state&&r.state.revision<L.state.revision)return;
-  const prev=L.state,changed=readTerrain(r);L.slot=r.slot;L.phase=r.phase;L.ready=!!r.ready;L.searching=false;L.state=r.state;
+  const prev=L.state,changed=readTerrain(r);L.slot=r.slot;L.phase=r.phase;L.ready=!!r.ready;L.searching=false;L.waiting=false;L.state=r.state;
   if(L.phase==='prebattle'){if(!L.pre)prebattleShow(r.state);else AUTH.state={...r.state,my_slot:L.slot,phase:'prebattle'}}
   else if(L.phase==='battle'||L.phase==='finished'&&(L.started||r.state.reason!=='prebattle_cancelled'&&r.state.reason!=='prebattle_expired')){
     const wasStarted=L.started;if(!wasStarted)await begin(r.state);else if(changed)applyTerrain();
@@ -6584,11 +6613,6 @@ async function account(){
   if(!ACC.sb||!ACC.user)throw Error('Entre na sua conta e tente novamente.');
   if(L.user!==ACC.user.id){L.user=ACC.user.id;L.pending=null;restore()}
 }
-function v1Fallback(msg){
-  const cryon=L.selection?.hero==='Cryon';fresh();L.active=false;L.cancelRequested=false;paint();
-  if(cryon){olShowAuto('Cryon não está disponível na V1. Autorize esta conta para V2 ou escolha outra montaria.',true);return}
-  original.qStart(msg||'Procurando oponente…');
-}
 async function cancelNow(){
   if(!L.user&&!L.searching&&!L.session){home();return}
   if(L.pre||L.started){if(L.pre&&!L.started){await rpc('leave',{session_id:L.session});home()}else notice('Partida iniciada. Use rendição.');return}
@@ -6599,20 +6623,22 @@ window.fbV2CancelSearch=function(){
   if(!L.active||L.started||L.pre)return false;
   L.cancelRequested=true;if(!L.busy)run(cancelNow);return true;
 };
-function startNative(msg){
-  if(L.busy)return;fresh();L.active=true;L.cancelRequested=false;L.error='';L.searchAt=Date.now();L.selection={hero:LB.cryon?'Cryon':(LB.play||lbPickMount()),pilot:myPilot()};
-  online=true;mySide='player';NET.battleOn=false;olOnlyLobby();olShowAuto('Conectando ao servidor…',false);
+function startNative(msg,mode=Q.ranked?'ranked':'casual',action='search',code=''){
+  if(L.busy||L.started||L.pre)return;
+  fresh();L.active=true;L.cancelRequested=false;L.error='';L.searchAt=Date.now();L.mode=mode;L.selection={hero:LB.cryon?'Cryon':(LB.play||lbPickMount()),pilot:myPilot()};
+  online=true;mySide='player';NET.battleOn=false;NET.ranked=false;olOnlyLobby();olShowAuto('Conectando ao motor V2 · homologação…',false);
+  if(mode==='ranked')$('olSub').textContent='Homologação V2 · sem alteração de ELO ou recompensas';
   return run(async()=>{
-    await account();let r;
-    try{r=await rpc('resume',{after:0,floor:null,obstacles:null})}
-    catch(e){if(e.code==='P0001'&&/Bancada V2 nao autorizada/i.test(e.message)){if(L.cancelRequested){home();return}v1Fallback('Partida online V1 · procurando oponente…');return}throw e}
+    await account();const r=await rpc('resume',{after:0,floor:null,obstacles:null});
     if(r?.status==='matched'){await ingest(r);if(L.cancelRequested)await cancelNow();else if(L.pending)await retry();return}
     if(L.pending){await retry();if(L.started||L.pre)return}
-    if(L.cancelRequested){await cancelNow();return}
-    await ingest(await rpc('search',L.selection));if(L.cancelRequested)await cancelNow();
+    if(L.cancelRequested){home();return}
+    const payload={...L.selection};if(action==='search')payload.mode=mode;if(action==='join')payload.code=code;
+    await ingest(await rpc(action,payload));if(L.cancelRequested)await cancelNow();
   });
 }
-qStart=function(msg){if(Q.ranked||!CH.from)return original.qStart(msg);if(new URLSearchParams(location.search).get('fb_v1')==='1'){if(LB.cryon){olShowAuto('Cryon requer V2. Escolha outra montaria para V1.',true);return}return original.qStart(msg)}return startNative(msg)};
+window.fbV2Friend=(action,code='')=>{Q.ranked=false;RK.from=false;CH.from=true;return startNative('', 'friend',action,code)};
+qStart=function(msg){return startNative(msg,Q.ranked?'ranked':'casual')};
 setInterval(()=>{
   if(!L.active)return;
   if(L.user&&ACC.user?.id!==L.user){notice('Conta alterada. Reabra a partida online.');return}
@@ -6620,7 +6646,7 @@ setInterval(()=>{
   if(L.busy||!L.user||Date.now()-L.pollAt<1200)return;
   L.pollAt=Date.now();
   if(L.cancelRequested){L.cancelRequested=false;run(cancelNow)}
-  else if(L.searching)run(async()=>{if(Date.now()-L.searchAt>60000){const r=await rpc('cancel');await ingest(r);if(!L.pre&&!L.started){L.searching=false;olShowAuto('Nenhum oponente encontrado. Tente novamente.',true)}}else await ingest(await rpc('search',L.selection))});
+  else if(L.searching)run(async()=>{if(Date.now()-L.searchAt>60000){const r=await rpc('cancel');await ingest(r);if(!L.pre&&!L.started){L.searching=false;L.waiting=false;L.error='Nenhum oponente encontrado. Tente novamente.';throw Error(L.error)}}else if(L.waiting)await ingest(await rpc('wait',{code:L.room}));else await ingest(await rpc('search',{...L.selection,mode:L.mode}))});
   else if(L.session&&L.phase==='battle'&&expired()&&!L.pending&&(L.state.turn_slot===L.slot||Date.now()+L.offset>=Date.parse(L.state.deadline)+2000)&&L.timeoutRev!==L.state.revision){L.timeoutRev=L.state.revision;command('timeout',{},true)}
   else if(L.session&&L.phase==='battle'&&L.started)pollBattle();
   else if(L.session&&L.phase==='prebattle'&&!L.ready&&!L.preparing&&Date.now()>=L.readyAt)run(async()=>ingest(await rpc('ready',{session_id:L.session})));

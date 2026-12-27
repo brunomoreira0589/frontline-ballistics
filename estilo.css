@@ -1140,3 +1140,21 @@ body.rhOn #menuSnd{display:none!important}
 .chMountPair.four img{width:34%;margin:0 -5%}
 .chMountPair.four img:nth-child(2){transform:none}
 .peImg>.fbIdleCanvas{width:100%;height:100%;object-fit:contain}
+
+/* ELE01 – indicador de afinidade derivado de FBRegras.BAL */
+.fbElIcon{width:22px;height:22px;object-fit:contain;vertical-align:middle;flex:none}
+.fbElAffinity{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.fbElPair{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font:700 9px Arial;letter-spacing:0}
+.fbElPlus{color:#99f6ae!important}.fbElMinus{color:#ff9e9e!important}.fbElNeutral{color:#e1e8f1!important}
+.fbElMatch{font:900 clamp(9px,1.7vh,13px) Arial;letter-spacing:.035em}
+.pbTag.fbElPB{display:inline-flex;flex-direction:column;align-items:center;gap:3px;padding:4px 12px;background:#142437e8;border:1px solid #b59558;color:#ffebba;letter-spacing:0}
+.pbTag.fbElPB img{width:clamp(18px,3.3vh,28px);height:clamp(18px,3.3vh,28px)}
+#lobby .fbElCard{line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%}
+#lobby .fbElCard b{font:800 10px Arial;letter-spacing:0}
+#lobby .mtC .fbElCard .fbElIcon{width:20px;height:20px;filter:none}
+#lobby .fbElCard .fbElPair{flex-direction:column;gap:2px;font-size:9px}
+#lobby .lbQSub .fbElPair{display:inline-flex;margin-left:6px}
+#lobby .fbElCycle{display:flex;align-items:center;justify-content:center;gap:4px;font:700 10px Arial;color:#ead9b5;flex-wrap:wrap}
+#lobby .fbElCycle .fbElIcon{width:19px;height:19px}.fbElArrow{color:#eacb82;font-size:16px}
+.fbElHudIcon{width:clamp(15px,2.6vh,24px);height:clamp(15px,2.6vh,24px);vertical-align:middle;object-fit:contain;margin:0 3px}
+.fbElHudIcon[hidden]{display:none!important}

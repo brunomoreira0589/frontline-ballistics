@@ -136,7 +136,7 @@ function rowsOf(img){return(img&&img._rows)||4}   // V105: a folha montada do pi
 function heroKey(h){return h==='Lithorn'?'dolmen':(h==='Venex'?'vespera':(h==='Zephy'?'zephyron':'kaelen'))}   // ícones dos ataques (ic_normal_/ic_especial_)
 function heroDisp(h){return h==='Venex'?'Venex':(h==='Ignarok'?'Ignarok':(h==='Lithorn'?'Lithorn':(h==='Zephy'?'Zephy':h)))}
 function stageOf(h,side){const M=MOUNTS[h]||MOUNTS.Ignarok;return 'imagens/'+M.key+'_'+(side?pilotOf(side):myPilot())+'_card.png'}
-function muzOff(name,side){const m=sprOf(name,side).muz;return{dx:m[0]*CHAR_SCALE*BATTLE_VIS,dy:m[1]*CHAR_SCALE*BATTLE_VIS}}   // V105: a boca do canhao acompanha o desenho 10% maior
+function muzOff(name,side){if(name==='Zephy'&&fbZephyActive(side))return{dx:FB_ZEPHY_GEO.dx,dy:FB_ZEPHY_GEO.dy};if(name==='Lithorn'&&fbCryonActive(side))return{dx:FB_CRYON_GEO.dx,dy:FB_CRYON_GEO.dy};if(name==='Lithorn'&&fbLithornActive(side))return{dx:FB_LITHORN_GEO.dx,dy:FB_LITHORN_GEO.dy};if(name==='Ignarok'&&fbIgnarokActive(side))return{dx:FB_IGNAROK_GEO.dx,dy:FB_IGNAROK_GEO.dy};if(name==='Venex'&&fbVenexActive(side))return{dx:FB_VENEX_GEO.dx,dy:FB_VENEX_GEO.dy};const m=sprOf(name,side).muz;return{dx:m[0]*CHAR_SCALE*BATTLE_VIS,dy:m[1]*CHAR_SCALE*BATTLE_VIS}}   // V105: a boca do canhao acompanha o desenho 10% maior
 document.addEventListener('contextmenu',e=>{if(document.body.classList.contains('playing'))e.preventDefault()});
 let shotEventId=0,lastSpecialAward={player:-1,enemy:-1};
 let debrisFx=[],dustFx=[],debrisLast=0;   // V29: fragmentos e poeira da destruição do cenário
@@ -298,7 +298,25 @@ let debrisFx=[],dustFx=[],debrisLast=0;   // V29: fragmentos e poeira da destrui
   }
   function masteryLevel(xp) { let l = 1; for (let i = 0; i < MASTERY_MIN_XP.length; i++) if (xp >= MASTERY_MIN_XP[i]) l = i + 1; return l; }
 
-  const API = { RULES, ITEMS, MOUNTS, SKILLS, MASTERY_MIN_XP, defense, height, hit, damage, bomb, heal, energy, stepPx, poisonTick, refreshPoison, turnEnd, stats, masteryLevel, MASTERY, FEEDBACK, hitTier };
+  // V150-BAL01: rules isolated from the official P09F / legacy snapshot.
+  const BAL_ELEMENTS=Object.freeze({Ignarok:'Fogo',Lithorn:'Terra',Venex:'Veneno',Zephy:'Raio',Cryon:'Água'});
+  const BAL_WINS=Object.freeze({Lithorn:'Zephy',Zephy:'Cryon',Cryon:'Ignarok',Ignarok:'Venex',Venex:'Lithorn'});
+  const BAL_NORMAL=Object.freeze({mult:1,damage_radius_px:25,crater_radius_px:24.84,perfect_bonus:true,distance_falloff:true,height_bonus:true});
+  const BAL_SPECIAL=Object.freeze(Object.fromEntries(Object.entries({
+    Ignarok:{mult:1.65,damage_radius_px:55,crater_radius_px:40},
+    Lithorn:{mult:1.5,damage_radius_px:57.5,crater_radius_px:48},
+    Venex:{mult:1.5*.8,damage_radius_px:50,crater_radius_px:0,poison:40,turns:2},
+    Zephy:{mult:1.5/4*1.05,damage_radius_px:25,crater_radius_px:10,occurrences:4},
+    Cryon:{mult:1.5,damage_radius_px:50,crater_radius_px:38,push:22,steps:6}
+  }).map(([k,v])=>[k,Object.freeze({...BAL_NORMAL,...v})])));
+  function balElement(a,b){return BAL_WINS[a]===b?1.1:BAL_WINS[b]===a?.9:1}
+  function balStats(mp, masteryTable=MASTERY){
+    const st=stats('Ignarok',mp,masteryTable);
+    return {max_hp:st.max_hp,atk:20+st.atk-90,def:20+st.def-60,mov:20+st.def-60,mastery_level:st.mastery_level};
+  }
+  function balDamage(a,b,atk,def,direct,dist,h,sk,k=1){return damage(atk,def,direct,dist,h,{...sk,mult:sk.mult*balElement(a,b)*k})}
+  const BAL=Object.freeze({elements:BAL_ELEMENTS,wins:BAL_WINS,normal:BAL_NORMAL,special:BAL_SPECIAL,element:balElement,stats:balStats,damage:balDamage,step:mov=>8.6+.12*mov,qualified:(tier,dmg)=>dmg>0&&(tier==='perfect'||tier==='excellent')});
+  const API = { BAL, RULES, ITEMS, MOUNTS, SKILLS, MASTERY_MIN_XP, defense, height, hit, damage, bomb, heal, energy, stepPx, poisonTick, refreshPoison, turnEnd, stats, masteryLevel, MASTERY, FEEDBACK, hitTier };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.FBRegras = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -313,17 +331,41 @@ function hpHeroOf(side){return side==='player'?hero:enemyHero}
 let MASTERY_MP={player:0,enemy:0};
 function heroMp(h){try{const v=Math.floor(Number(lbHeroStats(h).mp)||0);return v>0?Math.min(v,10000000):0}catch(_){return 0}}
 function clampMp(v){v=Math.floor(Number(v));return(isFinite(v)&&v>0)?Math.min(v,10000000):0}
-function hpStatsOf(side){try{return FBRegras.stats(hpHeroOf(side),MASTERY_MP[side]||0)}catch(_){return{max_hp:800,atk:60,def:60,mov:50}}}
+const FB_BAL_ENABLED=new URLSearchParams(location.search).get('fb_balance')!=='legacy';
+function fbBalanceActive(){return FB_BAL_ENABLED&&!online&&!AUTH.on}
+function fbBalanceHero(side){return fbCryonSide(side)?'Cryon':hpHeroOf(side)}
+let fbFreeze={player:0,enemy:0};
+function fbStepCap(side){return fbBalanceActive()&&fbFreeze[side]>0?6:10}
+function fbBalanceSkill(side,kind){return kind==='normal'?FBRegras.BAL.normal:FBRegras.BAL.special[fbBalanceHero(side)]}
+function fbBalancePoison(side){poisonLeft[side]=2;showToast('POISONED · 40 HP × 2 TURNS',2200)}
+function fbBalancePush(side,ix,shotDir){
+  if(hpR[side]<=0||fellSide)return;
+  const x=side==='player'?px:ex,dir=Math.sign(x-ix)||Math.sign(shotDir)||1;
+  const lo=side==='player'?MAPW.lo:px+130,hi=side==='player'?ex-130:MAPW.hi;
+  let nx=x;
+  // Sweep in 1 px increments, using the existing wall, obstacle and ledge rules.
+  for(let i=0;i<22;i++){
+    const next=walkReach(nx,dir,1,lo,hi);
+    if(next===nx)break;
+    nx=next;
+    if(slippingOffLedge(nx,dir))break;
+  }
+  if(side==='player')px=nx;else ex=nx;
+  if(nx!==x)walkVis[side]={from:x,to:nx,start:performance.now(),dur:220};
+  if(slippingOffLedge(nx,dir))startFall(side);
+}
+function hpStatsOf(side){if(fbBalanceActive())return FBRegras.BAL.stats(MASTERY_MP[side]||0);try{return FBRegras.stats(hpHeroOf(side),MASTERY_MP[side]||0)}catch(_){return{max_hp:800,atk:60,def:60,mov:50}}}
 function hpPctOf(side){return hpR[side]<=0?0:Math.max(1,Math.round(hpR[side]/hpMax[side]*100))}
 function hpSetPct(side){const v=hpPctOf(side);if(side==='player')php=v;else ehp=v}
-function hpInit(){if(!online){MASTERY_MP={player:heroMp(hero),enemy:0}}   // partida local: você com maestria, IA sem
+function hpInit(){if(!online){MASTERY_MP={player:(fbBalanceActive()?(FB_CRYON_VIS.compare||fbCryonSide('player')):fbCryonTest())?0:heroMp(hero),enemy:0}}
+  fbFreeze={player:0,enemy:0};   // partida local: você com maestria, IA sem
   for(const sd of ['player','enemy']){const st=hpStatsOf(sd);hpMax[sd]=st.max_hp;hpR[sd]=st.max_hp;hpSetPct(sd)}en={player:0,enemy:0};poisonLeft={player:0,enemy:0};enSync()}
 function hpApply(side,d){hpR[side]=Math.max(0,hpR[side]-Math.max(0,Math.round(d)));hpSetPct(side)}
 function hpHeal(side,g){hpR[side]=Math.min(hpMax[side],hpR[side]+Math.max(0,Math.round(g)));hpSetPct(side)}
 function hpKill(side){hpR[side]=0;hpSetPct(side)}
 // distância (px do jogo) do ponto (x,y) até o ponto mais próximo do corpo do alvo (máscara de acerto; sem máscara, usa os retângulos)
 function distToChar(defSide,x,y,rMax){
-  const tx=defSide==='player'?px:ex,gy=ground(tx),th=hpHeroOf(defSide),S=CHAR_SCALE,flipT=(defSide==='enemy'?enemyFacing:facing)*sprOf(th).art<0,m=HITM[th+'/'+pilotOf(defSide)]||HITM[th];
+  const tx=defSide==='player'?px:ex,gy=ground(tx),th=hpHeroOf(defSide),S=CHAR_SCALE,flipT=(defSide==='enemy'?enemyFacing:facing)*sprOf(th).art<0,m=fbHitMask(th,defSide);
   if(!m){let best=Infinity;for(const b of getCharacterHitboxes(tx,gy,th,flipT)){const dx=Math.max(b.x-x,0,x-(b.x+b.w)),dy=Math.max(b.y-y,0,y-(b.y+b.h));best=Math.min(best,Math.hypot(dx,dy))}return best}
   let lx=(x-tx)/S;if(flipT)lx=-lx;const ly=(y-gy)/S,R=rMax/S+1.5,i0=Math.max(0,Math.floor((lx-R-m.ox)/m.cw)),i1=Math.min(m.W-1,Math.floor((lx+R-m.ox)/m.cw)),j0=Math.max(0,Math.floor((ly-R-m.oy)/m.ch)),j1=Math.min(m.H-1,Math.floor((ly+R-m.oy)/m.ch));
   let best=Infinity;
@@ -332,7 +374,7 @@ function distToChar(defSide,x,y,rMax){
 }
 // distância HORIZONTAL (px do jogo) da coluna x=bx até a silhueta do alvo, em qualquer altura (raios caem de cima para baixo)
 function distToCol(defSide,bx,rMax){
-  const tx=defSide==='player'?px:ex,gy=ground(tx),th=hpHeroOf(defSide),S=CHAR_SCALE,flipT=(defSide==='enemy'?enemyFacing:facing)*sprOf(th).art<0,m=HITM[th+'/'+pilotOf(defSide)]||HITM[th];
+  const tx=defSide==='player'?px:ex,gy=ground(tx),th=hpHeroOf(defSide),S=CHAR_SCALE,flipT=(defSide==='enemy'?enemyFacing:facing)*sprOf(th).art<0,m=fbHitMask(th,defSide);
   if(!m){let best=Infinity;for(const b of getCharacterHitboxes(tx,gy,th,flipT))best=Math.min(best,Math.max(b.x-bx,0,bx-(b.x+b.w)));return best}
   let lx=(bx-tx)/S;if(flipT)lx=-lx;
   const R=rMax/S+1.5,i0=Math.max(0,Math.floor((lx-R-m.ox)/m.cw)),i1=Math.min(m.W-1,Math.floor((lx+R-m.ox)/m.cw));let best=Infinity;
@@ -342,17 +384,18 @@ function distToCol(defSide,bx,rMax){
 // ataque PADRÃO e especiais de IMPACTO (Ignarok e Lithorn): acerto direto/indireto + altura + ATQ/DEF (regras aprovadas). Devolve dano em HP REAL.
 // null = sem regra aqui (Venex e Zephy têm cálculo próprio: névoa e raios) ou herói desconhecido.
 function attackResult(wasPlayer,shHero,kind,ix,iy,direct,reachH,kMult){
-  if(kind==='special'&&(shHero==='Venex'||shHero==='Zephy'))return null;
-  const sk=FBRegras.SKILLS[kind]&&FBRegras.SKILLS[kind][shHero];if(!sk)return null;
-  const atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',dist=direct?0:distToChar(defSide,ix,iy,sk.damage_radius_px),hit=direct||dist<=sk.damage_radius_px,blocked=itemFx[defSide].shield>0;
+  if(kind==='special'&&(shHero==='Zephy'||(!fbBalanceActive()&&shHero==='Venex')))return null;
+  const atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',bal=fbBalanceActive();
+  const sk=bal?fbBalanceSkill(atkSide,kind):FBRegras.SKILLS[kind]&&FBRegras.SKILLS[kind][shHero];if(!sk)return null;
+  const dist=direct?0:distToChar(defSide,ix,iy,sk.damage_radius_px),hit=direct||dist<=sk.damage_radius_px,blocked=itemFx[defSide].shield>0;
   if(!hit)return{hit:false,dmg:0,blocked,hm:1,dist,tier:'miss'};
   const tier=FBRegras.hitTier(direct,direct?0:dist,sk.damage_radius_px,!!sk.perfect_bonus,!!sk.distance_falloff);   // V124
-  const aS=hpStatsOf(atkSide),dS=hpStatsOf(defSide),raw=FBRegras.damage(aS.atk,dS.def,direct,direct?0:dist,reachH,(kMult&&kMult!==1)?Object.assign({},sk,{mult:sk.mult*kMult}):sk),chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1;
+  const aS=hpStatsOf(atkSide),dS=hpStatsOf(defSide),raw=bal?FBRegras.BAL.damage(fbBalanceHero(atkSide),fbBalanceHero(defSide),aS.atk,dS.def,direct,direct?0:dist,reachH,sk,kMult||1):FBRegras.damage(aS.atk,dS.def,direct,direct?0:dist,reachH,(kMult&&kMult!==1)?Object.assign({},sk,{mult:sk.mult*kMult}):sk),chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1;
   return{hit:true,dmg:blocked?0:Math.max(1,Math.round(raw*chipA*chipD)),blocked,hm:sk.height_bonus?FBRegras.height(reachH,true):1,dist,tier};
 }
 // Bomba (item): dano fixo por proximidade; o raio é o do ataque padrão de quem atira. Sem ATQ/DEF/altura/tiro perfeito. Escudo bloqueia; Chip de Defesa continua valendo.
 function bombResult(wasP,ix,iy,direct){
-  const sh=wasP?hero:enemyHero,sk=FBRegras.SKILLS.normal[sh],rad=sk?sk.damage_radius_px:24.84,defSide=wasP?'enemy':'player',blocked=itemFx[defSide].shield>0;
+  const sh=wasP?hero:enemyHero,sk=fbBalanceActive()?FBRegras.BAL.normal:FBRegras.SKILLS.normal[sh],rad=sk?sk.damage_radius_px:24.84,defSide=wasP?'enemy':'player',blocked=itemFx[defSide].shield>0;
   const dist=direct?0:distToChar(defSide,ix,iy,rad),hit=direct||dist<=rad;
   if(!hit)return{hit:false,dmg:0,blocked,dist};
   const raw=FBRegras.bomb(direct,dist,rad),chipD=itemFx[defSide].def>0?ITEM_CFG.def:1;
@@ -576,10 +619,11 @@ function showEndScreen(){
     try{peRender(win,playerWon)}catch(e){logErr('pos-batalha',e)}
   endOverlay.className='endOverlay '+(win?'win':'lose')+' show';document.body.classList.add('endOn');endWho.textContent=who;
   if(AUTH.on){try{authEndScreen(win)}catch(e){logErr('p09f-fim',e)}}   // P09F: recompensa SÓ do servidor (sem fb_award do cliente)
+  else if(fbCryonTest()||fbBalanceActive()){PROG_M.done=true;AWARD_P=Promise.resolve({gold:0,note:'Treino de validação · sem recompensas'});document.getElementById('rkEnd').style.display='none';try{peGoldShow(0,'Treino de validação · sem recompensas')}catch(_){}}
   else{try{progAward(win)}catch(e){logErr('progresso',e)}
   try{econAward(win)}catch(e){logErr('ouro',e)}}
 }
-function hideEndScreen(){try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
+function hideEndScreen(){const rb=document.getElementById('rkEnd');if(rb)rb.style.removeProperty('display');try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
 endAgain.addEventListener('click',()=>{if(AUTH.on){authLeave();return}if(online){rmRequest();return}hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
 endChange.addEventListener('click',()=>{hideEndScreen();backSelect()});
 const TURN_SECONDS=25;   // V25: duração de cada turno (segundos). Antes: 15
@@ -588,11 +632,11 @@ function startTurnClock(side){stopTurnClock();if(AUTH.on){AUTH.clockStart();retu
 function timeoutTurn(side){if(shot||turn!==side)return;resetAimUI();const wasCharging=charging;{const fr=turnEnded(side);if(fr&&fr.killed){turnFired=false;charging=false;chargePid=null;return}}turnFired=false;charging=false;chargePid=null;if(wasCharging){mFire.classList.remove('active');showToast('Tempo esgotado \u00b7 disparo cancelado',1800)}cancelAnimationFrame(raf);fire.classList.remove('active');attackMode='normal';stepsThisTurn=0;if(side==='player'){turn='enemy';update();if(online){status.textContent='Tempo esgotado';showTurnIntro('enemy')}else{status.textContent='Tempo esgotado · turno da IA';setTimeout(aiTurnBegin,700)}}else{turn='player';wind=+((gameRng()*6)-3).toFixed(1);update();status.textContent='Tempo esgotado';showTurnIntro('player')}}
 function chooseMode(mode){if(mode==='online'){openOnlineLobby();return}online=false;mySide='player';gameRng=Math.random;NET.battleOn=false;selectionPhase='player';modeScreen.classList.add('hidden');selection.classList.remove('hidden');selectTitle.textContent='PREPARANDO A BATALHA';selectSub.textContent='A IA terá uma montaria sorteada.'}
 function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot();PIL.enemy=Math.random()<.5?'m':'f'}if(online){onlinePickHero(h);return}if(selectionPhase==='player'){hero=h;selectionPhase='opponent';h=LB_HEROES[Math.floor(Math.random()*LB_HEROES.length)]}   // V83/V93: a IA usa uma montaria sorteada
-  enemyHero=h;selectTitle.textContent='CARREGANDO BATALHA...';selectSub.textContent='Preparando cenário e personagens.';preloadAssets().then(()=>{if(assetFailures.length){selectTitle.textContent='ERRO AO CARREGAR IMAGENS';selectSub.textContent='Arquivos ausentes: '+assetFailures.join(', ');return}selection.classList.add('hidden');startPreBattle()})}
+  enemyHero=h;fbCryonConfigure();if(hero==='Zephy'||enemyHero==='Zephy')fbZephyWarm();if(hero==='Venex'||enemyHero==='Venex')fbVenexWarm();if(hero==='Ignarok'||enemyHero==='Ignarok')fbIgnarokWarm();if(hero==='Lithorn'||enemyHero==='Lithorn')fbLithornWarm();if(fbCryonSide('player')||fbCryonSide('enemy'))fbCryonWarm();selectTitle.textContent='CARREGANDO BATALHA...';selectSub.textContent='Preparando cenário e personagens.';(fbCryonTest()?Promise.all([preloadAssets(),FB_CRYON_VIS.pending]):preloadAssets()).then(()=>{if(assetFailures.length){selectTitle.textContent='ERRO AO CARREGAR IMAGENS';selectSub.textContent='Arquivos ausentes: '+assetFailures.join(', ');return}selection.classList.add('hidden');startPreBattle()})}
 // V25: entra na arena (depois da pré-batalha)
 function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve()).then(()=>{if(t===pbToken)enterBattleNow()})}   // V35: espera o mapa sorteado terminar de carregar
-function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
-function backSelect(){if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
+function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':fbBalanceActive()?'Treino BAL01 · sem recompensas':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
+function backSelect(){FB_CRYON_VIS.sides={player:false,enemy:false};FB_CRYON_VIS.compare=false;if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
 function reset(){try{v46Reset()}catch(_){}turnNo=0;debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=wxMap(135);ex=wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
 function windUI(){   // V77: atualiza o indicador de vento (direção, força, cor, velocidade das rajadas e medidor)
   const w=+wind||0,m=Math.abs(w),box=document.getElementById('hudWind');if(!box)return;
@@ -605,19 +649,20 @@ function windUI(){   // V77: atualiza o indicador de vento (direção, força, c
   document.getElementById('wgFill').style.width=(Math.min(m,3)/3*50)+'%';
   box.setAttribute('aria-label','Vento '+(w<0?'para a esquerda':w>0?'para a direita':'calmo')+', '+m.toFixed(1)+' metros por segundo');
 }
-function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}try{hudRankSet()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
+function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');if(fbBalanceActive()){if(fbFreeze.player)hudPhp.textContent+=' ❄';if(fbFreeze.enemy)hudEhp.textContent+=' ❄';}hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}try{hudRankSet()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
 // V61: removidas tank(), skinTank() e drawOpponent() (desenho antigo dos heróis no canvas principal; sem nenhuma chamada desde a V54.1).
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
 // V135/V137: CRATERA OVAL. Largura e profundidade fixas POR TIRO (tabela BOWL_SPEC, chave = raio nominal da cratera); o raio de DANO nao muda.
 // V137: o contorno agora e uma ELIPSE (antes: fundo reto + laterais inclinadas = parecia trapezio/triangulo). Meia-elipse para baixo (profundidade d) e para cima (up).
 //   Padrao Ignarok (r 24,84): 80 x 15 | Padrao Lithorn (r 31,05): 80 x 15 | Especial Ignarok (r 45): 140 x 15 | Especial Lithorn (r 55): 170 x 25 | Raio do Zephy (r 10): 30 x 11
 // Qualquer outro raio (ex.: terremoto antigo do Dolmen) usa a formula: largura = 2 x r x 1,6 e profundidade = min(14, r).
+const BAL_BOWL_SPEC=[{r:40,w:100,d:25},{r:48,w:150,d:30},{r:38,w:120,d:15}];
 const BOWL_SPEC=[{r:24.84,w:80,d:15},{r:31.05,w:80,d:15},{r:45,w:140,d:15},{r:55,w:170,d:25},{r:10,w:30,d:11}];
 const CRATER_W=1.6,CRATER_DEPTH=14;
 function bowlDims(c){
   if(c.bw)return c.bw;
   let hw=c.r*CRATER_W,d=Math.min(CRATER_DEPTH,c.r);
-  for(const e of BOWL_SPEC){if(Math.abs(c.r-e.r)<.05){hw=e.w/2;d=e.d;break}}
+  for(const e of (c.bal?BAL_BOWL_SPEC.concat(BOWL_SPEC):BOWL_SPEC)){if(Math.abs(c.r-e.r)<.05){hw=e.w/2;d=e.d;break}}
   return c.bw={hw,d,up:Math.max(d,c.r*.8)};
 }
 function bowlPath(g,c,grow){   // contorno oval (grow = px a mais em volta, para a borda escura)
@@ -717,7 +762,7 @@ function drawDebrisFx(){
 }
 function addCrater(x,y,power=1,rOverride=0){
   const r=rOverride>0?rOverride:Math.max(26*CHAR_SCALE,Math.min(66*CHAR_SCALE,36*CHAR_SCALE*power)),cx0=Math.max(r*.5,Math.min(WORLD_W-r*.5,x));
-  const c={x:cx0,y:Math.min(470,y),r};
+  const c={x:cx0,y:Math.min(470,y),r};if(fbBalanceActive())c.bal=true;
   if(r>=8&&(!GM||y>=ground(cx0)-6))c.bowl=true;   // V135: tigela rasa e larga; se o impacto foi ACIMA do chao (barriga de saliencia) mantem o circulo
   spawnTerrainDebris(c);craters.push(c);
   if(!terrainLayer)buildTerrainLayer();
@@ -888,7 +933,7 @@ const SPECIAL_PER_TURN=1;
 function gainSpecialTurn(side){}   // V116: a energia agora vem do DISPARO padrão (enGain), não do turno
 // fim de turno de "side": +1 de especial para ele e passa 1 turno dos efeitos de item do OUTRO lado
 function turnEnded(side){
-  const fr=fogTurnEnd(side);fogNextTurn();   // V63: a névoa causa o dano do especial AO FIM do turno de quem está nela
+  const fr=fogTurnEnd(side);if(fbBalanceActive())fbFreeze[side]=0;fogNextTurn();   // V63: a névoa causa o dano do especial AO FIM do turno de quem está nela
   gainSpecialTurn(side);tickItemFx(side==='player'?'enemy':'player');
   return fr;
 }
@@ -1168,7 +1213,7 @@ function fogTurnEnd(side){
   if(!res.killed&&poisonLeft[side]>0&&hpR[side]>0){
     poisonLeft[side]--;try{update()}catch(_){}
     if(itemFx[side].shield>0){addBlockFx(side,tx)}
-    else{const pd=Math.min(hpR[side],FBRegras.poisonTick(FBRegras.SKILLS.normal.Venex));hpApply(side,pd);hpBarUntil[side]=now+3000;damageFx.push({x:tx,y:ground(tx)-(132*CHAR_SCALE+26),dmg:pd,label:'-'+pd,kind:'poison',heavy:false,mult:1,start:now});res.hit=true;if(hpR[side]<=0)res.killed=true}
+    else{const pd=Math.min(hpR[side],(fbBalanceActive()?40:FBRegras.poisonTick(FBRegras.SKILLS.normal.Venex)));hpApply(side,pd);hpBarUntil[side]=now+3000;damageFx.push({x:tx,y:ground(tx)-(132*CHAR_SCALE+26),dmg:pd,label:'-'+pd,kind:'poison',heavy:false,mult:1,start:now});res.hit=true;if(hpR[side]<=0)res.killed=true}
   }
   if(!res.killed)for(const c of poisonClouds)if(!c.dying&&c.owner!==side&&c.turnsLeft>0)c.turnsLeft--;   // envelhece só nos turnos do ALVO
   if(!res.killed)for(const c of poisonClouds)if(!c.dying&&c.owner!==side&&c.turnsLeft<=0)c.dying=now;   // já deu os 3 danos -> começa a se dissipar
@@ -1405,7 +1450,7 @@ function aiPickMove(){
   const stayScore=-stayRisk-(noShot?70:0);
   if(stayRisk<20&&!noShot)return{steps:0,target:ex};   // seguro e com tiro: fica parada e ataca
   let best={steps:0,target:ex,score:stayScore};
-  for(const toward of [-1,1])for(let steps=1;steps<=MAX_STEPS;steps++){
+  for(const toward of [-1,1])for(let steps=1;steps<=fbStepCap('enemy');steps++){
     const target=walkReach(ex,toward,steps*stride,px+145,MAPW.hi-5);
     if(Math.abs(target-ex)<steps*stride*.85)continue;
     let safe=true;
@@ -1470,9 +1515,42 @@ function hitmErode(m,k){   // erosão por distância (disco de raio k): só fica
 }
 const HITM={};
 (function(){for(const k of Object.keys(HIT_MASKS)){const m=HIT_MASKS[k],bin=atob(m.b64),d=new Uint8Array(m.W*m.H);for(let i=0;i<d.length;i++)d[i]=(bin.charCodeAt(i>>3)>>(7-(i&7)))&1;HITM[k]={W:m.W,H:m.H,ox:m.ox,oy:m.oy,cw:m.cw,ch:m.ch,d:hitmErode({W:m.W,H:m.H,d},HITBOX_SHRINK_PX)}}})();
+// SH01: máscara fixa da pose de mira, recalculada e compactada, somente no treino.
+const FB_ZEPHY_MASKS=Object.fromEntries(Object.entries({"m":{"W":144,"H":104,"ox":-67,"oy":-114,"cw":1,"ch":1,"b64":"AcAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAAAPgAAAAAAAAAAAAAAAAAAAAAAP4AABgAAAAAwAAAAAAAAAAAAP+AABwAAAAA8AAAAAAAAAAAAP/gAB8AAAAA+AAAAAAAAAAAAH/4AB+AAAAA/gAcAAAAAAAAAH/+AB/gAAAA/wAfAAAAAAAAAH//gB/wAAAA/8APgAAAAAAAAD//4A/8AAAAf/AP4AwAAAAAAD//+A//AAAAf/wP+A4AAAAAAD///g//gAAAf/8P/g8AAAAAAB///4//4AAAP//P/w/AAAAAwB//////+AAwf//////gAAAA8A///////AB////////4AAAA/Af//////wB////////8AAAA/wf//////8B////////+AAAAf4f//////+B/////////gAAAf/////////H/////////wAAAf///////////////////8AAAP////////////////////4AAP////////////////////8AAH/////////////////////AAH/////////////////////gAD/////////////////////wAB/////////////////////4AB/////////////////////8AA/////////////////////+AAf/////////////////////AAP/////////////////////AAH/////////////////////gAD/////////////////////gAB/////////////////////gYA/////////////////////wfx/////////////////////4P//////////////////////4H//////////////////////4H//////////////////////4D//////////////////////8B//////////////////////8A//////////////////////8Af/////////////////////8AP/////////////////////8AH/////////////////////+AD/////////////////////+AA//////////////////////AAP/////////////////////AAH/////////////////////AAP/////////////////////AH//////////////////////AH//////////////////////AD///////////////////4D/AB///////////////////AAeAAf/////////////////+AAOAAP/////////////////sAAMAAD////////////////+AAAEAAA////////////////+AAAAAAAH///////////////8AAAAAAAAf//////////////8AAAAAAAAf//////////////+AAAAAAAAf//////////////+AAAAAAAB///////////////+AAAAAAAB///////////////+AAAAAAAAP//////////////8AAAAAAAAAA/////////////8AAAAAAAAAAf////////////8AAAAAAAAAA/////////////4AAAAAAAAAD/////////////4AAAAAAAAAP/////////////wAAAAAAAAA//////////////gAAAAAAAAD//////////////gAAAAAAAAP//////////////gAAAAAAAA///////////////AAAAAAAAB//////////////+AAAAAAAAH//////////////+AAAAAAAAH//////////////+AAAAAAAAD//////////////+AAAAAAAAD//////////////+AAAAAAAAD//////////////8AAAAAAAAP//////////////4AAAAAAAAf//////////////wAAAAAAAB///////+f/+P/+AAAAAAAAAD///////8f/8A/4AAAAAAAAAH///////gf+AAfwAAAAAAAAAP//////+A/8AAf4AAAAAAAAAfw/////+A/8AA/4AAAAAAAAA+Af////8A/8AA/4AAAAAAAABwA/////wA/8AA/4AAAAAAAACAD/////gAf4AAfwAAAAAAAAAAH/////AAH4AAHwAAAAAAAAAAP/////AAH4AAD4AAAAAAAAAAf////+AAD8AAD4AAAAAAAAAA/////8AAD/EED+c4AAAAAAAD/////4AAH///H//+AAAAAAAH///H/wAA////////AAAAAAAP//8D/AAB////////gAAAAAAP//wH+AABn//////xgAAAAAAf//AH4AACB/8+YBwwAAAAAAA//8APwAAAAA4MIAQAAAAAAAB//gAPAAAAAAYEAAAAAAAAAAD/8AAcAAAAAAIAAAAAAAAAAAD/gAAAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAA"},"f":{"W":144,"H":104,"ox":-67,"oy":-114,"cw":1,"ch":1,"b64":"AcAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAAAPgAAAAAAAAAAAAAAAAAAAAAAP4AABgAAAAAwAAAAAAAAAAAAP+AABwAAAAA8AAAAAAAAAAAAP/gAB8AAAAA+AAAAAAAAAAAAH/4AB+AAAAA/gAcAAAAAAAAAH/+AB/gAAAA/wAfAAAAAAAAAH//gB/wAAAA/8APgAAAAAAAAD//4A/8AAAAf/AP4AwAAAAAAD//+A//AADAf/wP+A4AAAAAAD///g//gA/8f/8P/g8AAAAAAB///4//4D/////P/w/AAAAAwB//////+H/////////gAAAA8A///////P/////////4AAAA/Af////////////////8AAAA/wf////////////////+AAAAf4f/////////////////gAAAf///////////////////wAAAf///////////////////8AAAP////////////////////4AAP////////////////////8AAH/////////////////////AAH/////////////////////gAD/////////////////////wAB/////////////////////4AB/////////////////////8AA/////////////////////+AAf/////////////////////AAP/////////////////////AAH/////////////////////gAD/////////////////////gAB/////////////////////gYA/////////////////////wfx/////////////////////4P//////////////////////4H//////////////////////4H//////////////////////4D//////////////////////8B//////////////////////8A//////////////////////8Af/////////////////////8AP/////////////////////8AH/////////////////////+AD/////////////////////+AA//////////////////////AAP/////////////////////AAH/////////////////////AAP/////////////////////AH//////////////////////AH//////////////////////AD///////////////////4D/AB///////////////////AAeAAf/////////////////+AAOAAP/////////////////sAAMAAD////////////////+AAAEAAA////////////////+AAAAAAAH///////////////8AAAAAAAAf//////////////8AAAAAAAAf//////////////+AAAAAAAAf//////////////+AAAAAAAB///////////////+AAAAAAAB///////////////+AAAAAAAAP//////////////8AAAAAAAAAA/////////////8AAAAAAAAAAf////////////8AAAAAAAAAA/////////////4AAAAAAAAAD/////////////4AAAAAAAAAP/////////////wAAAAAAAAA//////////////gAAAAAAAAD//////////////gAAAAAAAAP//////////////gAAAAAAAA///////////////AAAAAAAAB//////////////+AAAAAAAAH//////////////+AAAAAAAAH//////////////+AAAAAAAAD//////////////+AAAAAAAAD//////////////+AAAAAAAAD//////////////8AAAAAAAAP//////////////4AAAAAAAAf//////////////wAAAAAAAB///////+f/+P/+AAAAAAAAAD///////8f/8A/4AAAAAAAAAH///////gf+AAfwAAAAAAAAAP//////+A/8AAf4AAAAAAAAAfw/////+A/8AA/4AAAAAAAAA+Af////8A/8AA/4AAAAAAAABwA/////wA/8AA/4AAAAAAAACAD/////gAf4AAfwAAAAAAAAAAH/////AAH4AAHwAAAAAAAAAAP/////AAH4AAD4AAAAAAAAAAf////+AAD8AAD4AAAAAAAAAA/////8AAD/EED+c4AAAAAAAD/////4AAH///H//+AAAAAAAH///H/wAA////////AAAAAAAP//8D/AAB////////gAAAAAAP//wH+AABn//////xgAAAAAAf//AH4AACB/8+YBwwAAAAAAA//8APwAAAAA4MIAQAAAAAAAB//gAPAAAAAAYEAAAAAAAAAAD/8AAcAAAAAAIAAAAAAAAAAAD/gAAAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAA"}}).map(([k,m])=>{const b=atob(m.b64),d=new Uint8Array(m.W*m.H);for(let i=0;i<d.length;i++)d[i]=(b.charCodeAt(i>>3)>>(7-(i&7)))&1;return [k,{...m,d}]}));
+// SH01: máscara fixa da pose de mira, recalculada e compactada, somente no treino.
+const FB_VENEX_MASKS=Object.fromEntries(Object.entries({"m":{"W":149,"H":114,"ox":-74,"oy":-116,"cw":1,"ch":1,"b64":"AAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAA//wAAAAAAAAAAAAAAAAABwAAf//4AAAAAAAAAAAAAAAAB//gH///4AAAAAAAAAAAAAAAAf//w////4AAAAAAAAAAAAAAAD////////4AAAAAAAAAAAAAAAH////////4AAAAAAAAAAAAAAAD////////wAAAAAAAAAAAAAAAH////////wAAAAAAAAAAAAAAD/////////wAAAAAAAAAAAAAAf/////////gAAAAAAAAAAAAAD//////////gAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAA//////4Bwf+AAAAAAAAAAAAAD//////AAAH+AAAAAAAAAAAAAO/////+AAAD8AAAAAAAAAAAAAA/////4AAAD4AAAAAAAAAAAAAD////fgAAABwAAAAAAAAAAAAAP//8AAAAAADgAAAAAAAAAAAAA///wAAAAAADAAAAAAAAAAAAAD///gAAAAAACAAAAAAAAAAAAAP//+AAAAAAAEAAAAAAAAAAAAAf//4AAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAA///gAAAAAAAAAAAAAAAAAAAAD//+AAAAAAAAAAAAAAAAAAAAAf//4AAAAAAAAAAAAAAAAAAAAB///gAAAAAAAAAAAAAAAAAAAAD//+AAAAAAAAAAAAAAAAAAAAAP//4AAAAAAAAAAAAAAAAAAAAA///wAAAAAAAAAAAAAAAAAAAAB///gAAAAAAACAAAAAAAAAAAAD///AAAAAAAAHAAAAAAAAAAAAP//8AAAAAABwPwQAAAAAAAAAAf//4AAAAAAD//5wAAAAAAAAAA3//wAAAAAAD///wAAAAAAAAABH/+AAAAAAAH///wAAAAAAAAAAP/8AAAAAAAf///wAAAAAAAAAAf/8AAAAAAD////gAAAAAAAAAA//4AAAAAB/////gAAAAAAAAAI//4AAAAAB/////AAAAAAAAAAR//4AAAAAD////+AAAAAAAAAAz//4AAAAAD////8AAAAAAAAAB///4AAAAAH////4gAAAAAAAAD///4AAAAAP////7AAAAAAAAAH///8AAAAA/////8AAAAAAAAAP///8AAAAB/////4AAAAAAAAAf///8AQAAB/////wAAAAAAAAA////8BwAAB/////4AAAAAAAAA////4DgAAD////+QAgAAAAAAB////4HgAAH////8AA4AAAAAAB////4fAAAP////4AB8AAAAAAD////8/AB4P////8AB8AAAAAAD//////AP8P/////gB+AAAAAAD//////A/8//////8D+AAAAAAD//////B/////////n+AAAAAAH//////h//////z///+AAAAAAP//////3/////4H///+AAAAAAP////////////gH///+AAAAAAf///////////wAH///+AAAAAA////////////gcH///+AAAAAA////////////A+////8AAAAAA///////////8D/////8AAAAAAf//////////wP/////8AAAAAAf//////////w//////4AAAAAAf/////////////////4AAAAAAf/////////////////wAAAAAACP////////////////wAAAAAAAP////////////////gAAAAAAAf////////////////gAAAAAAAf////////////////AAAAAAAAf///////////////+AAAAAAAAf///////////////+AAAAAAAAf///////////////8AAAAAAAA////////////////4AAAAAAAB////////////////wD+AAAAAD////////////////0f/AAAAAD///////////////////gAAAAH///////////////////gAAAAP///////////////////AAAA/////////////////////AAAA/////////////////////AAAA////////////////////+AAAA////////////////////8AAAA////////////////////8AAAA////////////////////wAAAAf////////////////+D/AAAAAH////////////////8A+AAAAAH////////////////8A8AAAAAH////////////////+AYAAAAAH////////////////+AwAAAAAf////////////////+AgAAAAP/////////////////+AAAAAB//////////////////8AAAAAH//////////////////8AAAAAf//////////////////8AAAAA///////////////////8AAAAD////////////j//////4AAAAH///////////8D//////4AAAAf///////////gD/////HwAAAB/////n/////8AH////8AwAAAD/5+/+P//n8PAAH///8AAAAAAH/z4/wfH+HwAAAD///4AAAAAAf4Dj/A+P4PAAAAB///wAAAAAA/gHH8A4fgeAAAAB///wAAAAAB+AMPwBw/AcAAAAB///4AAAAADwAYfADh8A4AAAAB///8AAAAAHgAQ+AHB4AwAAAAA////8AAAAOAAB4AEDwAgAAAAA////wAAAAYAABgAAHAAAAAAAAf//+AAAAAwAADAAAGAAAAAAAAD//gAAAABAAAGAAAMAAAAAAAAAPAAAAAAAAAAAAAAIAAAAAAAAAAAAAA"},"f":{"W":149,"H":114,"ox":-74,"oy":-116,"cw":1,"ch":1,"b64":"AAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAA//wAAAAAAAAAAAAAAAAABwAAf//4AAAAAAAAAAAAAAAAB//gH///4AAAAAAAAAAAAAAAAf//w////4AAAAAAAAAAAAAAAD////////4AAAAAAAAAAAAAAAH////////4AAAAAAAAAAAAAAAD////////wAAAAAAAAAAAAAAAH////////wAAAAAAAAAAAAAAD/////////wAAAAAAAAAAAAAAf/////////gAAAAAAAAAAAAAD//////////gAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAA//////4Bwf+AAAAAAAAAAAAAD//////AAAH+AAAAAAAAAAAAAO/////+AAAD8AAAAAAAAAAAAAA/////4AAAD4AAAAAAAAAAAAAD////fgAAABwAAAAAAAAAAAAAP//8AAAAAADgAAAAAAAAAAAAA///wAAAAAADAAAAAAAAAAAAAD///gAAAAAACAAAAAAAAAAAAAP//+AAAAAAAEAAAAAAAAAAAAAf//4AAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAA///gAAAAAAAAAAAAAAAAAAAAD//+AAAAAAAAAAAAAAAAAAAAAf//4AAAAAAAAAAAAAAAAAAAAB///gAAAAAAAAAAAAAAAAAAAAD//+AAAAAAAAAAAAAAAAAAAAAP//4AAAAAAAAAAAAAAAAAAAAA///wAAAAAAYAAAAAAAAAAAAAB///gAAAAAP/AAAAAAAAAAAAAD///AAAAAB//gAAAAAAAAAAAAP//8AAAAAH//sAAAAAAAAAAAAf//4AAAAAf//8AAAAAAAAAAAA3//wAAAAB///4AAAAAAAAAAABH/+AAAAAH///4AAAAAAAAAAAAP/8AAAAAP///wAAAAAAAAAAAAf/8AAAAAf///4AAAAAAAAAAAA//4AAAAB////+AAAAAAAAAAAI//4AAAAB////+QAAAAAAAAAAR//4AAAAD/////wAAAAAAAAAAz//4AAAAH/////wAAAAAAAAAB///4AAAAf/////wAAAAAAAAAD///4AAAA//////wAAAAAAAAAH///8AAAj//////gAAAAAAAAAP///8AAB///////gAAAAAAAAAf///8AQB///////AAAAAAAAAA////8BwB//////+AAAAAAAAAA////4DgD//////+AAgAAAAAAB////4Hgf/7////+AA4AAAAAAB////4fB//j////8AB8AAAAAAD////8/HwIH////8AB8AAAAAAD//////MAAH/////gB+AAAAAAD//////wAAH/////8D+AAAAAAD//////gAAH//////n+AAAAAAH//////n4Af//5////+AAAAAAP////////D///jH///+AAAAAAP////////v//+EH///+AAAAAAf///////////8YH///+AAAAAA////////////4cH///+AAAAAA////////////A+////8AAAAAA///////////wH/////8AAAAAAf//////////gf/////8AAAAAAf//////////B//////4AAAAAAf/////////////////4AAAAAAf/////////////////wAAAAAACP////////////////wAAAAAAAP////////////////gAAAAAAAf////////////////gAAAAAAAf////////////////AAAAAAAAf///////////////+AAAAAAAAf///////////////+AAAAAAAAf///////////////8AAAAAAAA////////////////4AAAAAAAB////////////////wD+AAAAAD////////////////0f/AAAAAD///////////////////gAAAAH///////////////////gAAAAP///////////////////AAAA/////////////////////AAAA/////////////////////AAAA////////////////////+AAAA////////////////////8AAAA////////////////////8AAAA////////////////////wAAAAf////////////////+D/AAAAAH////////////////8A+AAAAAH////////////////8A8AAAAAH////////////////+AYAAAAAH////////////////+AwAAAAAf////////////////+AgAAAAP/////////////////+AAAAAB//////////////////8AAAAAH//////////////////8AAAAAf//////////////////8AAAAA///////////////////8AAAAD////////////j//////4AAAAH///////////8D//////4AAAAf///////////gD/////HwAAAB/////n/////8AH////8AwAAAD/5+/+P//n8PAAH///8AAAAAAH/z4/wfH+HwAAAD///4AAAAAAf4Dj/A+P4PAAAAB///wAAAAAA/gHH8A4fgeAAAAB///wAAAAAB+AMPwBw/AcAAAAB///4AAAAADwAYfADh8A4AAAAB///8AAAAAHgAQ+AHB4AwAAAAA////8AAAAOAAB4AEDwAgAAAAA////wAAAAYAABgAAHAAAAAAAAf//+AAAAAwAADAAAGAAAAAAAAD//gAAAABAAAGAAAMAAAAAAAAAPAAAAAAAAAAAAAAIAAAAAAAAAAAAAA"}}).map(([k,m])=>{const b=atob(m.b64),d=new Uint8Array(m.W*m.H);for(let i=0;i<d.length;i++)d[i]=(b.charCodeAt(i>>3)>>(7-(i&7)))&1;return [k,{...m,d}]}));
+// IG01: pose de mira, chama da cauda e FX excluídos, treino apenas.
+const FB_IGNAROK_MASKS=Object.fromEntries(Object.entries({"m":{"W":142,"H":97,"ox":-71,"oy":-98,"cw":1,"ch":1,"b64":"AAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAACAAAYAAAAAAAAAAAAAAAAAAAPAABwAAAAAAAAAAAAAAAAAD9/hAHgAAAAAAAAAAAAAAAAAP//uAfAAAAAAAAAAAAAAAAAA///8B+AAAAAAAAAAAAAAAAAD///4D8ACAAAAAAAAAAAAAAA////wP8AOAAAAAAAAAAAAAA/////A/8AeAAAAAAAAAAAAAD////+B/+B/AAAAAAAAAAAAAP////4H/+H/AAAAAAAAAAAAAf////gP/+f+AAAAAAAAAAAAB////+Af///+AAAAAAAAAAAAD////4g////8AAAAAAAAAAAAf////8B////4AAAAAAAAAAAB/////wB////gAAAAAAAAAAAH/////AD////AAAAAAAAAAAAP////+AP///8AAAAAAAAAAAA/////EA////4AAAAAAAAAAAD////8Pj////4AAAAAAAAAAAH////wf/////wAAAAAAAAAAAf////g//////wAAAAAAAAAfh////+B//////gAAAAAAAAD/P////4B//////AAAAAAAAAf//////AH/////+AAAAAAAAA//////4Af/////4AAAAAAAAD/////4AH//////wAAGAAAAAd/////AB///////AABwAAAAAD////AAH//////8AAPAAAAAAf///8AAP//////wAD4AAAAAB////4AAf//////AAfAAAAAOP/////+A//////+AD8AAAAA///////8A//////+AfwAAAAB///////8D//////8D+AAAAAD///////4P//////wf4AAAAAH///////w///////D/gAAAAAf///////3//////8P8AAADAB///////////////x/wAAAHgP//////////5////P/AAAAf////////////B///8/8AAAB/////////////H//Pn/wAAAD///////////////4cf/EAAAP///////////////gj//wAAAf//////////////+AP//AAAA///////////////4A//+AAAB///////////////gD//4AAAH//////////////AAP//gAAAf/////////////8AA///AAAD//////////////wQD//8EAAP///////////////AP//4YA5/////////////h/4A///x4D/////////////8B/gD////wH/////////////wD8AH////gf/////////////APgAf////h/////////////4AcAB///////////////////gAAAD//////////////////+AAAAP//////////////////4AAAAf//////////////////gAAAB//////////////////+AAAAD//////////////////4AAAAH//////////////////gAAAAf//////////////////AAAAA//////////////////+AAAAB//////////////////8AAAAD//////////////////wAAAAH//////////////////AAAAAP/////////////////+AAAAAP/////////////////4AAAAAf/////////////////gAAAAAf////////////////8AAAAAAf////////////////wAAAAAAf////////////////AAAAAAAP///////////////8AAAAAAAD//gP///////////wAAAAAAAAAAA////////////gAAAAAAAAAAD///////////8AAAAAAAAAAAf///////////wAAAAAAAAAAD////////////AAAAAAAAAAAf////////////AAAAAAAAAAB//4///wH/////wAAAAAAAAAP//D//+AP/////wAAAAAAAAA//8P//8AP/////4AAAAAAAAD//w///4Af/////wAAAAAAAAP//z///4A//////gAAAAAAAAf//////wD//////AAAAAAAAB///////AP/////+AAAAAAAAD//////+A//////4AAAAAAAAP//////4D//////gAAAAAAAA//////8gP////xgAAAAAAAAD/////wgA////+AAAAAAAAAAP////2AAD////4AAAAAAAAAA////+AAAH////gAAAAAAAAAD////4AAAP///iAAAAAAAAAAH//PggAAAAfwcAAAAAAAAAAAAA8GAAAAAAGAAAAAAAAAAAAAAAgAAAAAAAAAAAAA"},"f":{"W":142,"H":97,"ox":-71,"oy":-98,"cw":1,"ch":1,"b64":"AAAAAAAAAA/AAAAGAAAAAAAAAAAAAAAAAf/gAAAYAAAAAAAAAAAAAAAAD//AAABwAAAAAAAAAAAAAAAAf//wAAHgAAAAAAAAAAAAAAAD///gAAfAAAAAAAAAAAAAAAAf//+AAB+AAAAAAAAAAAAAAAD///8AAD8ACAAAAAAAAAAAAAP///wAAP8AOAAAAAAAAAAAAA////4AA/8AeAAAAAAAAAAAAD////4AB/+B/AAAAAAAAAAAAP////+AH/+H/AAAAAAAAAAAA/////8AP/+f+AAAAAAAAAAAD/////4Af///+AAAAAAAAAAAf/////wA////8AAAAAAAAAAB//////gB////4AAAAAAAAAD//////+AB////gAAAAAAAAAH//////4AD////AAAAAAAAAAP//////wAP///8AAAAAAAAAA///////AA////4AAAAAAAAAH//////+Pj////4AAAAAAAAB//j////4f/////wAAAAAAAAHw4P////w//////wAAAAAAAAQAA/////B//////gAAAAAAAAAAP////8B//////AAAAAAAAAAD/////gH/////+AAAAAAAAAA////88Af/////4AAAAAAAAP/////hAH//////wAAGAAAABP////8AB///////AABwAAAAAH////wAH//////8AAPAAAAAAf////AAP//////wAD4AAAAAB////8AAf//////AAfAAAAAOP/////8A//////+AD8AAAAA///////4A//////+AfwAAAAB///////8D//////8D+AAAAAD///////4P//////wf4AAAAAH///////w///////D/gAAAAAf///////3//////8P8AAADAB///////////////x/wAAAHgP//////////5////P/AAAAf////////////B///8/8AAAB/////////////H//Pn/wAAAD///////////////4cf/EAAAP///////////////gj//wAAAf//////////////+AP//AAAA///////////////4A//+AAAB///////////////gD//4AAAH//////////////AAP//gAAAf/////////////8AA///AAAD//////////////wQD//8EAAP///////////////AP//4YA5/////////////h/4A///x4D/////////////8B/gD////wH/////////////wD8AH////gf/////////////APgAf////h/////////////4AcAB///////////////////gAAAD//////////////////+AAAAP//////////////////4AAAAf//////////////////gAAAB//////////////////+AAAAD//////////////////4AAAAH//////////////////gAAAAf//////////////////AAAAA//////////////////+AAAAB//////////////////8AAAAD//////////////////wAAAAH//////////////////AAAAAP/////////////////+AAAAAP/////////////////4AAAAAf/////////////////gAAAAAf////////////////8AAAAAAf////////////////wAAAAAAf////////////////AAAAAAAP///////////////8AAAAAAAD//gP///////////wAAAAAAAAAAA////////////gAAAAAAAAAAD///////////8AAAAAAAAAAAf///////////wAAAAAAAAAAD////////////AAAAAAAAAAAf////////////AAAAAAAAAAB//4///wH/////wAAAAAAAAAP//D//+AP/////wAAAAAAAAA//8P//8AP/////4AAAAAAAAD//w///4Af/////wAAAAAAAAP//z///4A//////gAAAAAAAAf//////wD//////AAAAAAAAB///////AP/////+AAAAAAAAD//////+A//////4AAAAAAAAP//////4D//////gAAAAAAAA//////8gP////xgAAAAAAAAD/////wgA////+AAAAAAAAAAP////2AAD////4AAAAAAAAAA////+AAAH////gAAAAAAAAAD////4AAAP///iAAAAAAAAAAH//PggAAAAfwcAAAAAAAAAAAAA8GAAAAAAGAAAAAAAAAAAAAAAgAAAAAAAAAAAAA"}}).map(([k,m])=>{const b=atob(m.b64),d=new Uint8Array(m.W*m.H);for(let i=0;i<d.length;i++)d[i]=(b.charCodeAt(i>>3)>>(7-(i&7)))&1;return [k,{...m,d}]}));
+// LT01: pose de mira sem pedra e FX, exclusivamente treino.
+const FB_LITHORN_MASKS=Object.fromEntries(Object.entries({"m":{"W":128,"H":107,"ox":-64,"oy":-109,"cw":1,"ch":1,"b64":"AAAAAAAAcAAAAAAAAAAAAAAAAAAAfP4AAAAAAAAAAAAAAAAAAH//mAAAAAAAAAAAAAAAAAB///wAAAAAAAAAAAAAAAAAf//+AAAAAAAAAAAAAAAAAf///wAAAAAAAAAAAAAAwAf///8AAAAAAAAAAAAAAOAf////gAwAAAAAAAAAAADwD////4AfAAAAAAAAAAAB+A////+AH4AAAAAAAAAAAfwH////gB/gAAAAAAAADgH/B////8A/8AAAAAAAAA+D/4/////4P/AAAAAAAAAf9////////n/4AAAAAAAAH///////////+AAAAAAAAB/////////////gAAAAAAAf////////////+AAAAAAAH/////////////wAAAAAAD/////////////+AAAAAAA//////////////4AAAAAAP//////////////wAAAAAD//////////////+AAAAAA///////////////wAAAAAH///////////////AAAAAB///////////////4AAAAAf///////////////AAAB4H///////////////4AAAf/////////////////AAAH/////////////////wAAB/////////////////+AAAf/////////////////gAAH/////////////////8AAB//////////////////AAAf/////////////////wAAH/////////////////+AAB//////////////////gAAP/////////////////4AAB/////////////////+AAAP/////////////////wAAD/////////////////4AAAf////////////////+AAAD/////////////////AAAA/////////////////gAAAH////////////////4AAAB/////////////////AAAA/////////////////4AAA//////////////////AAAP/////////////////74AD///////////////////AB///////////////////4Af///////////////////AH///////////////////4B////////////////////Af///////////////////4D////////////////////AP///////////////////wD///////////////////8Af///////////////////AH///////////////////wD///////////////////+B////////////////////g////////////////////4f///////////////////+H////////////////////z////////////////////9////////////////////+f////////////////////n////////////////////7////////////////////8f////////////////////H////////////////////5////////////////////8P////////////////////D////////////////////wf///////////////////4D///////////////////8AP//////////////////+AA///////////////////AAP//////////////////gAB//////////////////wAA//////////////////4AAP///////8f////////+AAH///////+H/////////AAB///////+A/////////gAA///////wAH////////4AAf//////4AA///g/////AAH///4//8AAD//wP////4AD///AH/+AAAP/4B/////AA///AB//gAAB/8Af////4AH//gAf/4AAAf+AD/////gB//4AP/+AAAH/AAP////8Af/+AH//AAAA/gAB/////AP//gB//wAAAHgAAP////4H//wAf/8AAAAAAAB////+B//+AP//gAAAAAAAf////g///gD///wAAAAAAB////8P///g////wAAAAAAP////j////f///+AAAAAAD////4/////////wAAAAAAf////P////////+AAAAAAH////z/////////gAAAAAB////8/////////4AAAAAAf///+f////////wAAAAAAH////n/////wP4AAAAAAAB////7/////4AAAAAAAAAAP///4f////8AAAAAAAAAAAD+eAA///+AAAAAAAAAAAAAAAAA="},"f":{"W":128,"H":109,"ox":-64,"oy":-111,"cw":1,"ch":1,"b64":"AAAAAAfgAAAAAAAAAAAAAAAAAAA/+AAAAAAAAAAAAAAAAAAAf/wAAAAAAAAAAAAAAAAAAf//wAAAAAAAAAAAAAAAAAP//+AAAAAAAAAAAAAAAAAD///gAAAAAAAAAAAAAAAAB///8AAAAAAAAAAAAAAAAAf///gAAAAAAAAAAAAAAADP///+AAAAAAAAAAAAAAAA/////4AADAAAAAAAAAAAAP/////oAB8AAAAAAAAAAAH//////AAfgAAAAAAAAAAB//////4AH+AAAAAAAAAOAf//////AD/wAAAAAAAAD4P///////A/8AAAAAAAAB/3///////+f/gAAAAAAAAf///////////4AAAAAAAAH////////////+AAAAAAAB/////////////4AAAAAAAf/////////////AAAAAAAP/////////////4AAAAAAD//////////////gAAAAAA///////////////AAAAAAP//////////////4AAAAAD///////////////AAAAAAf//////////////8AAAAAH///////////////gAAAAB///////////////8AAAHgf///////////////gAAB/////////////////8AAAf/////////////////AAAH/////////////////4AAB/////////////////+AAAf/////////////////wAAH/////////////////8AAB//////////////////AAAf/////////////////4AAH/////////////////+AAA//////////////////gAAH/////////////////4AAA//////////////////AAAP/////////////////gAAB/////////////////4AAAP////////////////8AAAD////////////////+AAAAf////////////////gAAAH////////////////8AAAD/////////////////gAAD/////////////////8AAA//////////////////vgAP//////////////////8AH///////////////////gB///////////////////8Af///////////////////gH///////////////////8B////////////////////gP///////////////////8A////////////////////AP///////////////////wB///////////////////8Af///////////////////AP///////////////////4H///////////////////+D////////////////////h////////////////////4f////////////////////P////////////////////3////////////////////5////////////////////+f////////////////////v////////////////////x////////////////////8f////////////////////n////////////////////w////////////////////8P////////////////////B////////////////////gP///////////////////wA///////////////////4AD//////////////////8AA//////////////////+AAH//////////////////AAD//////////////////gAA////////x/////////4AAf///////4f////////8AAH///////4D////////+AAD///////AAf////////gAB///////gAD//+D////8AAf///j//wAAP//A/////gAP//8Af/4AAA//gH////8AD//8AH/+AAAH/wB/////gAf/+AB//gAAB/4AP////+AH//gA//4AAAf8AA/////wB//4Af/8AAAD+AAH////8A//+AH//AAAAeAAA/////gf//AB//wAAAAAAAH////4H//4A//+AAAAAAAB////+D//+AP///AAAAAAAH////w///+D////AAAAAAA////+P///9////4AAAAAAP////j/////////AAAAAAB////8/////////4AAAAAAf////P////////+AAAAAAH////z/////////gAAAAAB////5/////////AAAAAAAf///+f/////A/gAAAAAAAH////v/////gAAAAAAAAAA////h/////wAAAAAAAAAAAP54AD///4AAAAAAAAAAAAAAAAA=="}}).map(([k,m])=>{const b=atob(m.b64),d=new Uint8Array(m.W*m.H);for(let i=0;i<d.length;i++)d[i]=(b.charCodeAt(i>>3)>>(7-(i&7)))&1;return [k,{...m,d}]}));
+// CY01: Cryon protótipo visual de Lithorn; máscara exclusiva do treino optativo.
+const FB_CRYON_MASKS=Object.fromEntries(Object.entries({"m":{"W":135,"H":106,"ox":-69,"oy":-107,"cw":1,"ch":1,"b64":"AAAAAAAAPAAAAAAAAAAAAAAAAAAAAH7/CAAAAAAAAAAAAAAAAAAA//+QAAAAAAAAAAAAAAAAAAH///gAAAAAAAAAAAAAAAAAA///+AAAAAAAAAAAAAAAAAAf///wAAAAAAAAAAAAAAAAA/////AAAAAAAAAAAAAAAAAH////4AAAAAAAAAAAAAAAAA/////gAAAAAAAAAAAAAAAAD////8AAAAAAAAAAAAAAAAAP////gAAAAAAAAAAAAAAAAB////8AAAAAAAAAAAAAAAAAP////0AAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAAAP////4AAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAH/////AAAAAAAAAAAAAAAAB/////+OAAAAAAAAAAAAAAAH//////4AAAAAAAAAAAAAAAf//////wAAAAAAAAAAAAB+D///////AAAAAAAAAAAAAf4f//////8AAAAAAAeAAAAH/n///////wAAAAAAHwAAAA//////////wAAAAAD+AAAAP//////////gAAAAB/wAAAB///////////AAAAAf+AAAAP//////////8AAAAH/4AAAD///////////wAAAB/+AAAAf///////////AAAAP/gAAAD///////////4AAAD/gAABg////////////gAAAf4AAAP////////////8AAAD+AAAB/////////////gAAA/wAAAP////////////8AAAP8AAAB/////////////gAAD/gAAAf////////////8AAAf8AAAD/////////////wAAH/gAAAP/////////////gAB/8AAAB/////////////8AAf/AAAAP/////////////wAH/wAAAD/////////////+AAf+AAAH//////////////wAH/gAAB//////////////8AA/8AAAH//////////////AAf/gAAA//////////////8BH/4AAAD//////////////gf/+AAAAf/////////////////wAAAB/////////////////8AAAAP/////////////////gAAAB/////////////////4AAAAf////////////////+AAAAD/////////////////gAAAA/////////////////4AAAAP////////////////+AAAAB/////////////////wAAAAP////////////////+AAAAD/////////////////4AAAAf///////////////+HAAAAD///////////////3w4AAAA//////////////8IeHgAAAf//////////////gDx8AAAH//////////////8A/fgAAB///////////////wH/8AAAP///////////////B//AAAB//////////////////4AAAf//////////////////AAAP//////////////////wAAB//////////////////8AAAP//////////////////AAAD//////////////////wAAAf/////////////////8AAAD/////////////////+AAAAf////////////////gAAAAD////////////////gAAAAAf//////////////+AAAAAAD///////////////wAAAAAAf//////////////+AAAAAAH///////////////gAAAAAA///////////////8AAAAAAH//////+/m//////AAAAAAAf//////D4D/////4AAAAAAB//////4MAf/////AAAAAAAP//////AAD/////8AAAAAAB//////4AAf/////wAAAAAAP//////gAB/////+AAAAAAB//////+AAH/////4AAAAAAH//////4AA//////AAAAAAA///////AAH/////8AAAAAAH//////8AA//////gAAAAAB///////gAH/////8AAAAAAP//////8AB//////gAAAAAB///////gAP/////8AAAAAAf//////8AB//////wAAAAAD///////gAP//////AAAAAAP//////+AB//////4AAAAAB///////4AP//////gAAAAAH///////gB//////8AAAAAA///////8AP//////wAAAAAH///////wB//////8AAAAAB///////+Af/////wAAAAAAP///////wD////4AAAAAAAB//////+AAf////AAAAAAAAf////AAAAD////4AAAAAAAB////4AAAAP////AAAAAAAAA///+AAAAAf///4AAAAAAAAAAAAAAAAAAB48AAAAAAAAAA=="},"f":{"W":135,"H":108,"ox":-69,"oy":-109,"cw":1,"ch":1,"b64":"AAAAAAPwAAAAAAAAAAAAAAAAAAAAP/gAAAAAAAAAAAAAAAAAAAD//AAAAAAAAAAAAAAAAAAAA///gAAAAAAAAAAAAAAAAAAP//+AAAAAAAAAAAAAAAAAAD///wAAAAAAAAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAH///4AAAAAAAAAAAAAAAAAA////4AAAAAAAAAAAAAAAAAH////wAAAAAAAAAAAAAAAAA/////4AAAAAAAAAAAAAAAAH/////gAAAAAAAAAAAAAAAA/////+AAAAAAAAAAAAAAAAH/////4AAAAAAAAAAAAAAAB//////AAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAf//////gAAAAAAAAAAAAAAB//////+AAAAAAAAAAAAAAAP//////+AAAAAAAAAAAAAAD/+f////+OAAAAAAAAAAAAB//D//////4AAAAAAAAAAAAOAAP//////wAAAAAAAAAAABAAB///////AAAAAAAAAAAAAAAH//////8AAAAAAAeAAAAAAAf//////wAAAAAAHwAAAAwAD///////wAAAAAD+AAAAPwA////////gAAAAB/wAAAD/gf////////AAAAAf+AAAAf//////////8AAAAH/4AAAD///////////wAAAB/+AAAAf///////////AAAAP/gAAAD///////////4AAAD/gAABg////////////gAAAf4AAAP////////////8AAAD+AAAB/////////////gAAA/wAAAP////////////8AAAP8AAAB/////////////gAAD/gAAAf////////////8AAAf8AAAD/////////////wAAH/gAAAP/////////////gAB/8AAAB/////////////8AAf/AAAAP/////////////wAH/wAAAD/////////////+AAf+AAAH//////////////wAH/gAAB//////////////8AA/8AAAH//////////////AAf/gAAA//////////////8BH/4AAAD//////////////gf/+AAAAf/////////////////wAAAB/////////////////8AAAAP/////////////////gAAAB/////////////////4AAAAf////////////////+AAAAD/////////////////gAAAA/////////////////4AAAAP////////////////+AAAAB/////////////////wAAAAP////////////////+AAAAD/////////////////4AAAAf///////////////+HAAAAD///////////////3w4AAAA//////////////8IeHgAAAf//////////////gDx8AAAH//////////////8A/fgAAB///////////////wH/8AAAP///////////////B//AAAB//////////////////4AAAf//////////////////AAAP//////////////////wAAB//////////////////8AAAP//////////////////AAAD//////////////////wAAAf/////////////////8AAAD/////////////////+AAAAf////////////////gAAAAD////////////////gAAAAAf//////////////+AAAAAAD///////////////wAAAAAAf//////////////+AAAAAAH///////////////gAAAAAA///////////////8AAAAAAH//////+/m//////AAAAAAAf//////D4D/////4AAAAAAB//////4MAf/////AAAAAAAP//////AAD/////8AAAAAAB//////4AAf/////wAAAAAAP//////gAB/////+AAAAAAB//////+AAH/////4AAAAAAH//////4AA//////AAAAAAA///////AAH/////8AAAAAAH//////8AA//////gAAAAAB///////gAH/////8AAAAAAP//////8AB//////gAAAAAB///////gAP/////8AAAAAAf//////8AB//////wAAAAAD///////gAP//////AAAAAAP//////+AB//////4AAAAAB///////4AP//////gAAAAAH///////gB//////8AAAAAA///////8AP//////wAAAAAH///////wB//////8AAAAAB///////+Af/////wAAAAAAP///////wD////4AAAAAAAB//////+AAf////AAAAAAAAf////AAAAD////4AAAAAAAB////4AAAAP////AAAAAAAAA///+AAAAAf///4AAAAAAAAAAAAAAAAAAB48AAAAAAAAAA="}}).map(([k,m])=>{const b=atob(m.b64),d=new Uint8Array(m.W*m.H);for(let i=0;i<d.length;i++)d[i]=(b.charCodeAt(i>>3)>>(7-(i&7)))&1;return [k,{...m,d}]}));
+// VAL01: só no laboratório de comparação local, sem recompensa; máscara nominal
+// girada com a pose visual. Não altera o motor nem habilita no multiplayer.
+const FB_VAL_ROTATE=new URLSearchParams(location.search).get('fb_rotated_hitboxes')==='1';
+const FB_VAL_ROTATED_CACHE=new WeakMap();
+function fbRotateNominal(m,angle){
+ if(!angle)return m;
+ let cache=FB_VAL_ROTATED_CACHE.get(m);if(!cache){cache=new Map();FB_VAL_ROTATED_CACHE.set(m,cache)}
+ if(cache.has(angle)){const q=cache.get(angle);cache.delete(angle);cache.set(angle,q);return q}
+ const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t),xs=[],ys=[];
+ for(const x of [m.ox,m.ox+m.W*m.cw])for(const y of [m.oy,m.oy+m.H*m.ch]){xs.push(c*x-s*y);ys.push(s*x+c*y)}
+ const ox=Math.floor(Math.min(...xs)),oy=Math.floor(Math.min(...ys)),W=Math.ceil(Math.max(...xs))-ox,H=Math.ceil(Math.max(...ys))-oy,d=new Uint8Array(W*H);
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const x=ox+i+.5,y=oy+j+.5,ix=Math.floor((c*x+s*y-m.ox)/m.cw),iy=Math.floor((-s*x+c*y-m.oy)/m.ch);if(ix>=0&&iy>=0&&ix<m.W&&iy<m.H)d[j*W+i]=m.d[iy*m.W+ix]}
+ const out={W,H,ox,oy,cw:1,ch:1,d};cache.set(angle,out);
+ if(cache.size>8)cache.delete(cache.keys().next().value);
+ return out;
+}
+function fbValMask(m,h,side){
+ if(!fbZephyAllowed()||(!(typeof fbBalanceActive==='function'&&fbBalanceActive())&&(!FB_VAL_ROTATE||!FB_CRYON_VIS.compare)))return m;
+ const hv=HERO_CV[side==='player'?'p':'e'],f=(side==='player'?facing:enemyFacing)*sprOf(h).art<0?-1:1;
+ const angle=Math.round((Number(hv._fbTilt)||0)*f);
+ return fbRotateNominal(m,angle);
+}
+function fbHitMask(h,side){const p=pilotOf(side);if(h==='Lithorn'&&fbCryonActive(side))return fbValMask(FB_CRYON_MASKS[p],h,side);if(h==='Lithorn'&&fbLithornActive(side))return fbValMask(FB_LITHORN_MASKS[p],h,side);if(h==='Ignarok'&&fbIgnarokActive(side))return fbValMask(FB_IGNAROK_MASKS[p],h,side);if(h==='Venex'&&fbVenexActive(side))return fbValMask(FB_VENEX_MASKS[p],h,side);if(h==='Zephy'&&fbZephyActive(side))return fbValMask(FB_ZEPHY_MASKS[p],h,side);return HITM[h+'/'+p]||HITM[h]}
 function hitmSolid(m,lx,ly){const i=Math.floor((lx-m.ox)/m.cw),j=Math.floor((ly-m.oy)/m.ch);return i>=0&&j>=0&&i<m.W&&j<m.H&&m.d[j*m.W+i]===1}
 function projectileCharacterImpact(p,x0,y0,x1,y1){
-  const tx=p.player?ex:px,gy=ground(tx),targetHero=p.player?enemyHero:hero,flipT=(p.player?enemyFacing:facing)*sprOf(targetHero).art<0,m=HITM[targetHero+'/'+pilotOf(p.player?'enemy':'player')]||HITM[targetHero];
+  const tx=p.player?ex:px,gy=ground(tx),targetHero=p.player?enemyHero:hero,flipT=(p.player?enemyFacing:facing)*sprOf(targetHero).art<0,m=fbHitMask(targetHero,p.player?'enemy':'player');
   if(!m){let best=null;for(const box of getCharacterHitboxes(tx,gy,targetHero,flipT)){const hit=segmentHitsRect(x0,y0,x1,y1,box);if(hit&&(!best||hit.t<best.t))best=hit}return best}
   const S=CHAR_SCALE,wl=m.W*m.cw,hl=m.H*m.ch,lxMin=flipT?-(m.ox+wl):m.ox;
   const env=segmentHitsRect(x0,y0,x1,y1,{x:tx+lxMin*S,y:gy+m.oy*S,w:wl*S,h:hl*S});
@@ -1588,6 +1666,373 @@ function hmStep(h,state,now,mdir,side,name){   // devolve {tx,rot,sx,sy} (tx em 
   const sq=Math.max(-.08,Math.min(.06,h.sq));
   return{tx:h.kick*mdir,rot:h.lean*mdir,sx:1-sq*.55,sy:1+sq};
 }
+// V149-ZT01 — piloto/montaria modular, APENAS no treino local.
+// Nenhuma alteração em SPR, muzzle(), HITM, HP, dano, energia, turnos ou rede.
+const FB_ZEPHY_GEO=Object.freeze({W:140,H:110,OX:70,OY:92,K:.081,AX:1232.9992,AY:524.6216,dx:44.946,dy:37.752});
+const FB_ZEPHY_VIS={runtime:null,pending:null,failed:false,disabled:new URLSearchParams(location.search).get('fb_modular')==='0'};
+function fbZephyAllowed(){return !online&&!AUTH.on&&!FB_ZEPHY_VIS.disabled}
+function fbZephyActive(side){return !!(FB_ZEPHY_VIS.runtime&&(side==='player'||side==='enemy')&&fbZephyAllowed()&&!DEFS[side]&&document.body.classList.contains('playing')&&HERO_CV[side==='player'?'p':'e'].dataset.fbModular==='Zephy')}
+function fbZephyWarm(){
+ if(!fbZephyAllowed()||FB_ZEPHY_VIS.pending||FB_ZEPHY_VIS.runtime||FB_ZEPHY_VIS.failed)return;
+ const api=window.FrontlineMontarias;
+ if(!api||typeof api.loadZephyAtlases!=='function'){FB_ZEPHY_VIS.failed=true;return}
+ FB_ZEPHY_VIS.pending=Promise.resolve().then(()=>api.loadZephyAtlases()).then(r=>{FB_ZEPHY_VIS.runtime=r}).catch(e=>{FB_ZEPHY_VIS.failed=true;logErr('Zephy modular',e)});
+}
+// A escala e a âncora são puramente visuais: bico alinhado a muzOff na pose de mira.
+// ZT02: máscara modular exclusiva do treino; multiplayer mantém HITM V149.
+function fbZephyPaint(hv,el,info){
+ const {x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop}=info;
+ if(!fbZephyAllowed()||name!=='Zephy'||DEFS[side]||!document.body.classList.contains('playing')){
+  if(hv.dataset.fbModular)delete hv.dataset.fbModular;
+  return false;
+ }
+ if(!FB_ZEPHY_VIS.runtime){if(hv.dataset.fbModular)delete hv.dataset.fbModular;fbZephyWarm();return false}
+ if(shot&&hv.dataset.fbModular!=='Zephy')return false;
+ const r=FB_ZEPHY_VIS.runtime,A=HA[tkey];
+ const fireAge=(now-recoilStart)/1000,firing=recoilShooter===side&&fireAge>=0&&fireAge<.83;
+ const hr=hitReact,hurtAge=hr&&hr.side===side?(now-hr.start)/1000:-1;
+ const hurt=hurtAge>=0&&hurtAge<.7;
+ const aiAim=side==='enemy'&&turn==='enemy'&&!shot&&status.textContent==='IA mirando...';
+ const aiming=turn===side&&(side==='player'?(aimPanel||charging):aiAim);
+ const key=firing?'fire':hurt?'damage':moving?'fly':aiming?'aim':'idle';
+ if(A.fbMode!==key){A.fbMode=key;A.fbModeAt=now}
+ const charge=side==='player'?power:(aiAim?(aiStrength-1.8)/.078:0);
+ const clampP=v=>Math.max(0,Math.min(100,Number(v)||0));
+ // Canvas dedicado da V149: agora com margem para asas/FX, pivot no chão real.
+ const {W,H,OX,OY,K,AX,AY,dx,dy}=FB_ZEPHY_GEO;
+ const dp=Math.min(window.devicePixelRatio||1,3),pw=Math.max(16,Math.round(W*sx*dp)),ph=Math.max(16,Math.round(H*sy*dp));
+ const bx=offsetLeft+(x-CAM.x)*sx,by=offsetTop+(y-5*CHAR_SCALE-CAM.y)*sy;
+ try{
+  if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
+  FB_RENDER_CACHE.delete(hv);
+  const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.save();
+  try{
+   g.scale(pw/W,ph/H);
+   r.draw('Zephy',g,{x:OX+dx-AX*K,y:OY-dy-AY*K,scale:K,
+    mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbModeAt)/1000),
+    fireElapsed:firing?fireAge+.12:null,gender:pilotOf(side)==='f'?'F':'M',
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+  }finally{g.restore()}
+  hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
+  // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
+  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
+  if(hv._def){hv.style.filter='';hv._def=false}
+  if(hv._defImg)hv._defImg.style.visibility='hidden';
+  hv.dataset.fbModular='Zephy';hv.style.visibility='visible';el.style.visibility='hidden';
+  return true;
+ }catch(e){
+  FB_ZEPHY_VIS.runtime=null;FB_ZEPHY_VIS.failed=true;delete hv.dataset.fbModular;
+  logErr('Zephy modular render',e);return false;
+ }
+}
+// V149-VN01 — geometria do atlas aprovado. Escala comum dos pilotos, base do corpo no chão.
+const FB_VENEX_GEO=Object.freeze({W:140,H:116,OX:70,OY:91,K:.095,AX:799.5,AY:909,dx:2.6707478838728207,dy:55.88823580328564});
+const FB_VENEX_VIS={runtime:null,pending:null,failed:false};
+function fbVenexActive(side){
+ return !!(FB_VENEX_VIS.runtime&&(side==='player'||side==='enemy')&&fbZephyAllowed()&&!DEFS[side]&&document.body.classList.contains('playing')&&HERO_CV[side==='player'?'p':'e'].dataset.fbModular==='Venex');
+}
+function fbVenexWarm(){
+ if(!fbZephyAllowed()||FB_VENEX_VIS.pending||FB_VENEX_VIS.runtime||FB_VENEX_VIS.failed)return;
+ const api=window.FrontlineMontarias;
+ if(!api||typeof api.loadVenexAtlases!=='function'){FB_VENEX_VIS.failed=true;return}
+ FB_VENEX_VIS.pending=Promise.resolve().then(()=>api.loadVenexAtlases()).then(r=>{FB_VENEX_VIS.runtime=r}).catch(e=>{FB_VENEX_VIS.failed=true;logErr('Venex modular',e)});
+}
+function fbVenexPaint(hv,el,info){
+ const {x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop}=info;
+ if(!fbZephyAllowed()||name!=='Venex'||DEFS[side]||!document.body.classList.contains('playing')){
+  if(hv.dataset.fbModular==='Venex')delete hv.dataset.fbModular;
+  return false;
+ }
+ if(!FB_VENEX_VIS.runtime){if(hv.dataset.fbModular==='Venex')delete hv.dataset.fbModular;fbVenexWarm();return false}
+ // Não alternar a origem física do disparo durante um projétil já em voo.
+ if(shot&&hv.dataset.fbModular!=='Venex')return false;
+ const r=FB_VENEX_VIS.runtime,A=HA[tkey];
+ const fireAge=(now-recoilStart)/1000,firing=recoilShooter===side&&fireAge>=0&&fireAge<1;
+ const hr=hitReact,hurtAge=hr&&hr.side===side?(now-hr.start)/1000:-1;
+ const hurt=hurtAge>=0&&hurtAge<.7;
+ const aiAim=side==='enemy'&&turn==='enemy'&&!shot&&status.textContent==='IA mirando...';
+ const aiming=turn===side&&(side==='player'?(aimPanel||charging):aiAim);
+ const key=firing?'fire':hurt?'damage':moving?'walk':aiming?'aim':'idle';
+ if(A.fbVenexMode!==key){A.fbVenexMode=key;A.fbVenexModeAt=now}
+ const charge=side==='player'?power:(aiAim?(aiStrength-1.8)/.078:0);
+ const clampP=v=>Math.max(0,Math.min(100,Number(v)||0));
+ // Canvas com margem para carga verde e recuo; pivô no chão real.
+ const {W,H,OX,OY,K,AX,AY}=FB_VENEX_GEO;
+ const dp=Math.min(window.devicePixelRatio||1,3),pw=Math.max(16,Math.round(W*sx*dp)),ph=Math.max(16,Math.round(H*sy*dp));
+ const bx=offsetLeft+(x-CAM.x)*sx,by=offsetTop+(y-5*CHAR_SCALE-CAM.y)*sy;
+ try{
+  if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
+  FB_RENDER_CACHE.delete(hv);
+  const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.save();
+  try{
+   g.scale(pw/W,ph/H);
+   r.draw('Venex',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
+    mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbVenexModeAt)/1000),
+    fireElapsed:firing?fireAge:null,gender:pilotOf(side)==='f'?'F':'M',
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+  }finally{g.restore()}
+  hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
+  // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
+  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
+  if(hv._def){hv.style.filter='';hv._def=false}
+  if(hv._defImg)hv._defImg.style.visibility='hidden';
+  hv.dataset.fbModular='Venex';hv.style.visibility='visible';el.style.visibility='hidden';
+  return true;
+ }catch(e){
+  FB_VENEX_VIS.runtime=null;FB_VENEX_VIS.failed=true;delete hv.dataset.fbModular;
+  logErr('Venex modular render',e);return false;
+ }
+}
+// V149-IG01 — geometria do atlas aprovado. Escala comum dos pilotos, base do corpo no chão.
+const FB_IGNAROK_GEO=Object.freeze({W:140,H:116,OX:70,OY:91,K:.10175,AX:722,AY:854,dx:36.97676898479464,dy:32.02235173881053,pilotCompensation:0.9090909090909091});
+const FB_IGNAROK_VIS={runtime:null,pending:null,failed:false};
+function fbIgnarokActive(side){
+ return !!(FB_IGNAROK_VIS.runtime&&(side==='player'||side==='enemy')&&fbZephyAllowed()&&!DEFS[side]&&document.body.classList.contains('playing')&&HERO_CV[side==='player'?'p':'e'].dataset.fbModular==='Ignarok');
+}
+function fbIgnarokWarm(){
+ if(!fbZephyAllowed()||FB_IGNAROK_VIS.pending||FB_IGNAROK_VIS.runtime||FB_IGNAROK_VIS.failed)return;
+ const api=window.FrontlineMontarias;
+ if(!api||typeof api.loadIgnarokAtlases!=='function'){FB_IGNAROK_VIS.failed=true;return}
+ FB_IGNAROK_VIS.pending=Promise.resolve().then(()=>api.loadIgnarokAtlases()).then(r=>{FB_IGNAROK_VIS.runtime=r}).catch(e=>{FB_IGNAROK_VIS.failed=true;logErr('Ignarok modular',e)});
+}
+function fbIgnarokPaint(hv,el,info){
+ const {x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop}=info;
+ if(!fbZephyAllowed()||name!=='Ignarok'||DEFS[side]||!document.body.classList.contains('playing')){
+  if(hv.dataset.fbModular==='Ignarok')delete hv.dataset.fbModular;
+  return false;
+ }
+ if(!FB_IGNAROK_VIS.runtime){if(hv.dataset.fbModular==='Ignarok')delete hv.dataset.fbModular;fbIgnarokWarm();return false}
+ // Não alternar a origem física do disparo durante um projétil já em voo.
+ if(shot&&hv.dataset.fbModular!=='Ignarok')return false;
+ const r=FB_IGNAROK_VIS.runtime,A=HA[tkey];
+ const fireAge=(now-recoilStart)/1000,firing=recoilShooter===side&&fireAge>=0&&fireAge<.83;
+ const hr=hitReact,hurtAge=hr&&hr.side===side?(now-hr.start)/1000:-1;
+ const hurt=hurtAge>=0&&hurtAge<.7;
+ const aiAim=side==='enemy'&&turn==='enemy'&&!shot&&status.textContent==='IA mirando...';
+ const aiming=turn===side&&(side==='player'?(aimPanel||charging):aiAim);
+ const key=firing?'fire':hurt?'damage':moving?'walk':aiming?'aim':'idle';
+ if(A.fbIgnarokMode!==key){A.fbIgnarokMode=key;A.fbIgnarokModeAt=now}
+ const charge=side==='player'?power:(aiAim?(aiStrength-1.8)/.078:0);
+ const clampP=v=>Math.max(0,Math.min(100,Number(v)||0));
+ // Canvas com margem para carga de fogo e recuo; pivô no chão real.
+ const {W,H,OX,OY,K,AX,AY,pilotCompensation}=FB_IGNAROK_GEO;
+ const dp=Math.min(window.devicePixelRatio||1,3),pw=Math.max(16,Math.round(W*sx*dp)),ph=Math.max(16,Math.round(H*sy*dp));
+ const bx=offsetLeft+(x-CAM.x)*sx,by=offsetTop+(y-5*CHAR_SCALE-CAM.y)*sy;
+ try{
+  if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
+  FB_RENDER_CACHE.delete(hv);
+  const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.save();
+  try{
+   g.scale(pw/W,ph/H);
+   r.draw('Ignarok',g,{x:OX-AX*K,y:OY-AY*K,scale:K,pilotCompensation,
+    mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbIgnarokModeAt)/1000),
+    fireElapsed:firing?fireAge+.12:null,gender:pilotOf(side)==='f'?'F':'M',
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+  }finally{g.restore()}
+  hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
+  // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
+  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
+  if(hv._def){hv.style.filter='';hv._def=false}
+  if(hv._defImg)hv._defImg.style.visibility='hidden';
+  hv.dataset.fbModular='Ignarok';hv.style.visibility='visible';el.style.visibility='hidden';
+  return true;
+ }catch(e){
+  FB_IGNAROK_VIS.runtime=null;FB_IGNAROK_VIS.failed=true;delete hv.dataset.fbModular;
+  logErr('Ignarok modular render',e);return false;
+ }
+}
+// V149-LT01 — geometria do atlas aprovado. Escala comum dos pilotos, base do corpo no chão.
+const FB_LITHORN_GEO=Object.freeze({W:140,H:116,OX:70,OY:91,K:.101,AX:800,AY:914,dx:30.534089801283727,dy:44.99487025083505});
+const FB_LITHORN_VIS={runtime:null,pending:null,failed:false};
+function fbLithornActive(side){
+ return !!(FB_LITHORN_VIS.runtime&&(side==='player'||side==='enemy')&&fbZephyAllowed()&&!DEFS[side]&&document.body.classList.contains('playing')&&HERO_CV[side==='player'?'p':'e'].dataset.fbModular==='Lithorn');
+}
+function fbLithornWarm(){
+ if(!fbZephyAllowed()||FB_LITHORN_VIS.pending||FB_LITHORN_VIS.runtime||FB_LITHORN_VIS.failed)return;
+ const api=window.FrontlineMontarias;
+ if(!api||typeof api.loadLithornAtlases!=='function'){FB_LITHORN_VIS.failed=true;return}
+ FB_LITHORN_VIS.pending=Promise.resolve().then(()=>api.loadLithornAtlases()).then(r=>{FB_LITHORN_VIS.runtime=r}).catch(e=>{FB_LITHORN_VIS.failed=true;logErr('Lithorn modular',e)});
+}
+function fbLithornPaint(hv,el,info){
+ const {x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop}=info;
+ if(!fbZephyAllowed()||name!=='Lithorn'||DEFS[side]||!document.body.classList.contains('playing')){
+  if(hv.dataset.fbModular==='Lithorn')delete hv.dataset.fbModular;
+  return false;
+ }
+ if(!FB_LITHORN_VIS.runtime){if(hv.dataset.fbModular==='Lithorn')delete hv.dataset.fbModular;fbLithornWarm();return false}
+ // Não alternar a origem física do disparo durante um projétil já em voo.
+ if(shot&&hv.dataset.fbModular!=='Lithorn')return false;
+ const r=FB_LITHORN_VIS.runtime,A=HA[tkey];
+ const fireAge=(now-recoilStart)/1000,firing=recoilShooter===side&&fireAge>=0&&fireAge<.69;
+ const hr=hitReact,hurtAge=hr&&hr.side===side?(now-hr.start)/1000:-1;
+ const hurt=hurtAge>=0&&hurtAge<.7;
+ const aiAim=side==='enemy'&&turn==='enemy'&&!shot&&status.textContent==='IA mirando...';
+ const aiming=turn===side&&(side==='player'?(aimPanel||charging):aiAim);
+ const key=firing?'fire':hurt?'damage':moving?'walk':aiming?'aim':'idle';
+ if(A.fbLithornMode!==key){A.fbLithornMode=key;A.fbLithornModeAt=now}
+ const charge=side==='player'?power:(aiAim?(aiStrength-1.8)/.078:0);
+ const clampP=v=>Math.max(0,Math.min(100,Number(v)||0));
+ // Canvas com margem para preparação da pedra e arremesso; pivô no chão real.
+ const {W,H,OX,OY,K,AX,AY}=FB_LITHORN_GEO;
+ const dp=Math.min(window.devicePixelRatio||1,3),pw=Math.max(16,Math.round(W*sx*dp)),ph=Math.max(16,Math.round(H*sy*dp));
+ const bx=offsetLeft+(x-CAM.x)*sx,by=offsetTop+(y-5*CHAR_SCALE-CAM.y)*sy;
+ try{
+  if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
+  FB_RENDER_CACHE.delete(hv);
+  const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.save();
+  try{
+   g.scale(pw/W,ph/H);
+   r.draw('Lithorn',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
+    mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbLithornModeAt)/1000),
+    fireElapsed:firing?fireAge+.26:null,gender:pilotOf(side)==='f'?'F':'M',
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+  }finally{g.restore()}
+  hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
+  // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
+  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
+  if(hv._def){hv.style.filter='';hv._def=false}
+  if(hv._defImg)hv._defImg.style.visibility='hidden';
+  hv.dataset.fbModular='Lithorn';hv.style.visibility='visible';el.style.visibility='hidden';
+  return true;
+ }catch(e){
+  FB_LITHORN_VIS.runtime=null;FB_LITHORN_VIS.failed=true;delete hv.dataset.fbModular;
+  logErr('Lithorn modular render',e);return false;
+ }
+}
+// V149-CY01 — geometria do atlas aprovado. Escala comum dos pilotos, base do corpo no chão.
+const FB_CRYON_GEO=Object.freeze({W:140,H:116,OX:70,OY:91,K:.102,AX:812,AY:857,dx:41.62161757128642,dy:45.799362097299586});
+const FB_CRYON_VIS={runtime:null,pending:null,failed:false,sides:{player:false,enemy:false},compare:false,portraits:{},menuRequested:false};
+// Prototipo visual optativo: nunca registrar Cryon no catálogo/servidor.
+function fbCryonTest(){return fbZephyAllowed()&&(FB_CRYON_VIS.compare||FB_CRYON_VIS.sides.player||FB_CRYON_VIS.sides.enemy)}
+function fbCryonSide(side){return !!(fbCryonTest()&&FB_CRYON_VIS.sides[side]&&(side==='player'?hero:enemyHero)==='Lithorn')}
+function fbCryonConfigure(){
+ FB_CRYON_VIS.sides={player:false,enemy:false};FB_CRYON_VIS.compare=false;
+ const fromMenu=FB_CRYON_VIS.menuRequested;FB_CRYON_VIS.menuRequested=false;
+ if(!fbZephyAllowed())return;
+ if(fromMenu){FB_CRYON_VIS.sides.player=true;hero='Lithorn';if(fbBalanceActive()&&Math.random()<.2){FB_CRYON_VIS.sides.enemy=true;enemyHero='Lithorn'}return;}
+ const q=new URLSearchParams(location.search),mode=q.get('fb_cryon'),pair=(q.get('fb_compare')||'').split(',');
+ const valid=h=>h==='Cryon'||LB_HEROES.includes(h);
+ if(pair.length===2&&pair.every(valid)){
+  FB_CRYON_VIS.compare=true;
+  FB_CRYON_VIS.sides={player:pair[0]==='Cryon',enemy:pair[1]==='Cryon'};
+  hero=FB_CRYON_VIS.sides.player?'Lithorn':pair[0];enemyHero=FB_CRYON_VIS.sides.enemy?'Lithorn':pair[1];
+ }else{
+  if(!['player','enemy','both'].includes(mode)){if(typeof fbBalanceActive==='function'&&fbBalanceActive()&&Math.random()<.2){FB_CRYON_VIS.sides.enemy=true;enemyHero='Lithorn'}return;}
+  FB_CRYON_VIS.sides={player:mode==='player'||mode==='both',enemy:mode==='enemy'||mode==='both'};
+  if(FB_CRYON_VIS.sides.player)hero='Lithorn';
+  if(FB_CRYON_VIS.sides.enemy)enemyHero='Lithorn';
+  else if(LB_HEROES.includes(q.get('fb_opponent')))enemyHero=q.get('fb_opponent');
+ }
+ for(const [sd,key] of [['player','fb_pilot_p'],['enemy','fb_pilot_e']])if(['m','f'].includes(q.get(key)))PIL[sd]=q.get(key);
+}
+// SH01: sobreposição apenas na comparação local, usando a própria máscara do motor.
+const FB_SH01_DEBUG=new URLSearchParams(location.search).get('fb_hitboxes')==='1';
+const FB_SH01_MASK_IMAGES=new WeakMap();
+function fbDrawHitboxes(g){
+ if(!FB_SH01_DEBUG||!g||!fbZephyAllowed()||!FB_CRYON_VIS.compare||!document.body.classList.contains('playing'))return;
+ for(const [side,h,x,dir] of [['player',hero,px,facing],['enemy',enemyHero,ex,enemyFacing]]){
+  if(DEFS[side])continue;
+  const m=fbHitMask(h,side);if(!m)continue;
+  let img=FB_SH01_MASK_IMAGES.get(m);
+  if(!img){img=document.createElement('canvas');img.width=m.W;img.height=m.H;const c=img.getContext('2d'),im=c.createImageData(m.W,m.H);
+   for(let i=0;i<m.d.length;i++)if(m.d[i]){const k=i*4;im.data[k]=36;im.data[k+1]=240;im.data[k+2]=122;im.data[k+3]=125}
+   c.putImageData(im,0,0);FB_SH01_MASK_IMAGES.set(m,img);
+  }
+  const flip=dir*sprOf(h).art<0;g.save();try{g.translate(x,ground(x));g.scale(flip?-1:1,1);g.imageSmoothingEnabled=false;g.drawImage(img,m.ox*CHAR_SCALE,m.oy*CHAR_SCALE,m.W*m.cw*CHAR_SCALE,m.H*m.ch*CHAR_SCALE)}finally{g.restore()}
+ }
+}
+function fbCryonPortrait(side){
+ if(!fbCryonSide(side))return null;
+ return fbCryonPreview(pilotOf(side));
+}
+function fbCryonPreview(p){
+ if(!FB_CRYON_VIS.runtime)return null;
+ if(FB_CRYON_VIS.portraits[p])return FB_CRYON_VIS.portraits[p];
+ try{const c=document.createElement('canvas');c.width=320;c.height=260;const g=c.getContext('2d'),k=FB_CRYON_GEO.K*3.5;
+  FB_CRYON_VIS.runtime.draw('Cryon',g,{mode:'idle',time:0,gender:p==='f'?'F':'M',x:160-FB_CRYON_GEO.AX*k,y:245-FB_CRYON_GEO.AY*k,scale:k,power:0,showFX:false,demoProjectile:false});
+  return FB_CRYON_VIS.portraits[p]=c.toDataURL('image/png');
+ }catch(e){logErr('Cryon card',e);return null}
+}
+function fbCryonActive(side){
+ return !!(FB_CRYON_VIS.runtime&&fbCryonSide(side)&&!DEFS[side]&&document.body.classList.contains('playing')&&HERO_CV[side==='player'?'p':'e'].dataset.fbModular==='Cryon');
+}
+function fbCryonWarm(preview=false){
+ if((preview?(AUTH.on||FB_ZEPHY_VIS.disabled):!fbZephyAllowed())||FB_CRYON_VIS.pending||FB_CRYON_VIS.runtime||FB_CRYON_VIS.failed)return;
+ const api=window.FrontlineMontarias;
+ if(!api||typeof api.loadCryonAtlases!=='function'){FB_CRYON_VIS.failed=true;return}
+ FB_CRYON_VIS.pending=Promise.resolve().then(()=>api.loadCryonAtlases()).then(r=>{FB_CRYON_VIS.runtime=r}).catch(e=>{FB_CRYON_VIS.failed=true;logErr('Cryon modular',e)});
+}
+function fbCryonPaint(hv,el,info){
+ const {x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop}=info;
+ if(!fbCryonSide(side)||name!=='Lithorn'||DEFS[side]||!document.body.classList.contains('playing')){
+  if(hv.dataset.fbModular==='Cryon')delete hv.dataset.fbModular;
+  return false;
+ }
+ if(!FB_CRYON_VIS.runtime){if(hv.dataset.fbModular==='Cryon')delete hv.dataset.fbModular;fbCryonWarm();return false}
+ // Não alternar a origem física do disparo durante um projétil já em voo.
+ if(shot&&hv.dataset.fbModular!=='Cryon')return false;
+ const r=FB_CRYON_VIS.runtime,A=HA[tkey];
+ const fireAge=(now-recoilStart)/1000,firing=recoilShooter===side&&fireAge>=0&&fireAge<.69;
+ const hr=hitReact,hurtAge=hr&&hr.side===side?(now-hr.start)/1000:-1;
+ const hurt=hurtAge>=0&&hurtAge<.7;
+ const aiAim=side==='enemy'&&turn==='enemy'&&!shot&&status.textContent==='IA mirando...';
+ const aiming=turn===side&&(side==='player'?(aimPanel||charging):aiAim);
+ const key=firing?'fire':hurt?'damage':moving?'walk':aiming?'aim':'idle';
+ if(A.fbCryonMode!==key){A.fbCryonMode=key;A.fbCryonModeAt=now}
+ const charge=side==='player'?power:(aiAim?(aiStrength-1.8)/.078:0);
+ const clampP=v=>Math.max(0,Math.min(100,Number(v)||0));
+ // Canvas com margem para carga glacial e recuo; pivô no chão real.
+ const {W,H,OX,OY,K,AX,AY}=FB_CRYON_GEO;
+ const dp=Math.min(window.devicePixelRatio||1,3),pw=Math.max(16,Math.round(W*sx*dp)),ph=Math.max(16,Math.round(H*sy*dp));
+ const bx=offsetLeft+(x-CAM.x)*sx,by=offsetTop+(y-5*CHAR_SCALE-CAM.y)*sy;
+ try{
+  if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
+  FB_RENDER_CACHE.delete(hv);
+  const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.save();
+  try{
+   g.scale(pw/W,ph/H);
+   r.draw('Cryon',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
+    mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbCryonModeAt)/1000),
+    fireElapsed:firing?fireAge+.26:null,gender:pilotOf(side)==='f'?'F':'M',
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+  }finally{g.restore()}
+  hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
+  // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
+  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
+  if(hv._def){hv.style.filter='';hv._def=false}
+  if(hv._defImg)hv._defImg.style.visibility='hidden';
+  hv.dataset.fbModular='Cryon';hv.style.visibility='visible';el.style.visibility='hidden';
+  return true;
+ }catch(e){
+  FB_CRYON_VIS.runtime=null;FB_CRYON_VIS.failed=true;delete hv.dataset.fbModular;
+  logErr('Cryon modular render',e);return false;
+ }
+}
 function syncDomCharacters(){
  const offsetLeft=cv.offsetLeft,offsetTop=cv.offsetTop,rect=cv.getBoundingClientRect(),sx=rect.width/900,sy=rect.height/470,S=CHAR_SCALE,now=performance.now();
  const setSrc=(el,file)=>{if(!el.src.endsWith(file))el.src=file};
@@ -1598,6 +2043,11 @@ function syncDomCharacters(){
     if(el.className!==cn)el.className=cn;if(hv.className!==cn)hv.className=cn;
     const w=sp.w*S*sx*BATTLE_VIS,h=sp.h*S*sy*BATTLE_VIS,yb=y+sp.pb*S;
     const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
+    if(fbCryonPaint(hv,el,{x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop})){if(moving)gaitFrame(tkey,x,true,name);return;}
+    if(fbLithornPaint(hv,el,{x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop})){if(moving)gaitFrame(tkey,x,true,name);return;}
+    if(fbIgnarokPaint(hv,el,{x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop})){if(moving)gaitFrame(tkey,x,true,name);return;}
+    if(fbVenexPaint(hv,el,{x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop})){if(moving)gaitFrame(tkey,x,true,name);return;}
+    if(fbZephyPaint(hv,el,{x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop}))return;
     let P=null;   // P = o que desenhar neste quadro: {key, L (camada da folha)}
     if(mountOk(name,side)){   // V88/V91: folha única por piloto
       const vs=mountSheet(name,side),MM=MOUNTS[name];let fi=0,row=0,key='idle',fb=-1,fa=0;
@@ -1785,11 +2235,11 @@ function drawSky(g){
   if(vh>0){if(SKYB&&SKYB.src===skyImg.src)g.drawImage(SKYB.cv,sx0*SKYB.sx,(topW+extU)*sy*SKYB.sy,sxw*SKYB.sx,vh*sy*SKYB.sy,CAM.x,topW,VIEW_W,vh);else g.drawImage(skyImg,sx0,(topW+extU)*sy,sxw,vh*sy,CAM.x,topW,VIEW_W,vh)}
 }
 function draw(){try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}}
-function draw0(){{const tn=performance.now();perfTick(tn);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}}syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();cx.clearRect(0,0,900,470);camBegin(cx);drawSky(cx);drawPlatforms(true);drawTerrainLayer();drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}drawBombs();camEnd(cx);ensureFxCanvas();if(fxCx){fxCx.clearRect(0,0,900,470);camBegin(fxCx)}drawPoisonClouds();try{drawStorms()}catch(e){logErr('tempestade',e)}drawDebrisFx();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawRockFx();try{drawNfx()}catch(e){logErr('nfx',e)}drawAimOverlay();drawEmoFx();drawHitFx();camEnd(fxCx);if(aimCx){aimCx.clearRect(0,0,900,470);camBegin(aimCx);drawSling();camEnd(aimCx)}applyShake();requestAnimationFrame(draw)}
+function draw0(){{const tn=performance.now();perfTick(tn);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}}syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();cx.clearRect(0,0,900,470);camBegin(cx);drawSky(cx);drawPlatforms(true);drawTerrainLayer();drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}drawBombs();camEnd(cx);ensureFxCanvas();if(fxCx){fxCx.clearRect(0,0,900,470);camBegin(fxCx)}drawPoisonClouds();try{drawStorms()}catch(e){logErr('tempestade',e)}drawDebrisFx();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawRockFx();try{drawNfx()}catch(e){logErr('nfx',e)}drawAimOverlay();drawEmoFx();drawHitFx();fbDrawHitboxes(fxCx);camEnd(fxCx);if(aimCx){aimCx.clearRect(0,0,900,470);camBegin(aimCx);drawSling();camEnd(aimCx)}applyShake();requestAnimationFrame(draw)}
 // ===== Walking: wider stride, max steps per turn, and the pit rule =====
 const CHAR_K=CHAR_SCALE/0.8;   // fator em relação ao tamanho da V16: a passada e a altura máxima de subida acompanham o tamanho do personagem
 const MAX_STEPS=10;   // V57: passos vêm da tabela HERO_STEP_BASE (início do script). 10 passos por turno
-function stepPx(side){return heroStepPx(side==='player'?hero:enemyHero)}
+function stepPx(side){if(fbBalanceActive())return FBRegras.BAL.step(hpStatsOf(side).mov);return heroStepPx(side==='player'?hero:enemyHero)}
 const CLIMB_MAX=30*CHAR_K,CLIMB_LOOK=Math.round(16*CHAR_K);   // altura máxima de subida e alcance da "olhada à frente" acompanham o tamanho do personagem        // a wall taller than CLIMB_MAX within CLIMB_LOOK px ahead cannot be climbed
 let walkVis={player:null,enemy:null},toastTimer=0;const WALL_MSG='Preso! Destrua a borda do buraco para abrir uma rampa';
 function showToast(msg,ms){arenaToast.textContent=msg;arenaToast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>arenaToast.classList.remove('show'),ms||2400)}
@@ -1809,7 +2259,7 @@ function move(d,chain,startAt){
   if(AUTH.on){authMove(d);return}   // P09F: comando ao servidor, sem simular localmente
   if(gameOver||shot||turnIntro||turnFired)return;
   if(online?(turn!==mySide&&!NET.applying):turn!=='player')return;   // V111: ação REMOTA (NET.applying) passa; só bloqueia toque local fora da vez
-  if(stepsThisTurn>=MAX_STEPS){showToast('Máximo de '+MAX_STEPS+' passos por turno');return}
+  if(stepsThisTurn>=fbStepCap(turn)){showToast('Máximo de '+fbStepCap(turn)+' passos por turno');return}
   const side=turn==='player'?'player':'enemy',x0=side==='player'?px:ex,lo=side==='player'?MAPW.lo:px+130,hi=side==='player'?ex-130:MAPW.hi;
   const sp=stepPx(side),x1=walkReach(x0,d,sp,lo,hi);
   if(Math.abs(x1-x0)<2){showToast(wallAhead(x1,d)>CLIMB_MAX?WALL_MSG:'Não dá para avançar mais por aqui');return}
@@ -1818,8 +2268,8 @@ function move(d,chain,startAt){
   stepsThisTurn++;walkVis[side]={from:visX(side,x0),to:x1,start:t0,dur:520,chain:!!chain};walkEnd[side]=t0+520;
   // V18: andar vira o personagem para o lado em que anda (mira, régua e tiro acompanham). Para virar SEM andar, toque na seta contrária (grátis).
   aimDir[side]=d;const extra=(holdState.dir===d)?70:0;   // segurando: o sprite continua em "andando" entre um passo e o próximo (sem piscar)
-  if(side==='player'){moveStart=t0;moveFxUntil=moveStart+520+extra;facing=d;px=x1;status.textContent='Passos '+stepsThisTurn+'/'+MAX_STEPS}
-  else{enemyMoveStart=t0;enemyMoveFxUntil=enemyMoveStart+520+extra;enemyFacing=d;ex=x1;status.textContent='Passos '+stepsThisTurn+'/'+MAX_STEPS}
+  if(side==='player'){moveStart=t0;moveFxUntil=moveStart+520+extra;facing=d;px=x1;status.textContent='Passos '+stepsThisTurn+'/'+fbStepCap(side)}
+  else{enemyMoveStart=t0;enemyMoveFxUntil=enemyMoveStart+520+extra;enemyFacing=d;ex=x1;status.textContent='Passos '+stepsThisTurn+'/'+fbStepCap(side)}
   applyFaceUI();
   if(online)netAct({t:'move',d:d,c:chain?1:0});if(slippingOffLedge(x1,d)){gameOver=true;stopTurnClock();setTimeout(()=>{if(game.classList.contains('hidden'))return;startFall(side);endTimer=setTimeout(showEndScreen,1900)},540)}
 }
@@ -2234,7 +2684,7 @@ function applyAttackUI(){
   for(const el of [specialBtn,mSpecial])if(el){el.classList.toggle('sel',selS);el.classList.toggle('ready',ready)}
   try{spfEnsure()}catch(e){logErr('fogo-icone',e)}
   // V117: os 3 cristais do botão do especial saíram; a energia (0-100) aparece na barra do HUD, abaixo da vida
-  {const sm=specialBtn&&specialBtn.querySelector('small');if(sm){const t=specialLabel(h);if(sm.textContent!==t)sm.textContent=t}}   // V116: mostra o multiplicador do especial
+  {const sm=specialBtn&&specialBtn.querySelector('small');if(sm){const t=fbBalanceActive()?({Ignarok:'×1,65',Lithorn:'×1,50',Venex:'VENENO',Zephy:'4 RAIOS',Cryon:'GEADA'}[fbBalanceHero(side)]||'×1,50'):specialLabel(h);if(sm.textContent!==t)sm.textContent=t}}   // V116: mostra o multiplicador do especial
 }
 function selectNormal(){if(gameOver)return;attackMode='normal';applyAttackUI()}
 function selectSpecial(){if(gameOver)return;const available=uiSide()==='enemy'?enemySpecial:special;if(available<3)return;attackMode='special';applyAttackUI()}
@@ -2285,28 +2735,29 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   sfxImpact(shot,impact,impactType);nfxOnImpact(shot,impact,impactType);
   const reachH=Math.max(0,(shot.y0!==undefined?shot.y0:shot.y)-(shot.minY!==undefined?shot.minY:shot.y)),hMult=heightMult(reachH),wasPlayer=shot.player,shotAttack=shot.attack,shotHero=shot.hero,fxK=shotHero==='Ignarok'?KAELEN_FX:1;
   const tx=wasPlayer?ex:px,ty=ground(tx)-48*CHAR_SCALE,impactX=impact?impact.x:shot.x,impactY=impact?impact.y:shot.y;
-  const kSpecial=(shotAttack==='special'&&shotHero==='Ignarok'),dSpecial=(shotAttack==='special'&&shotHero==='Lithorn'),impactRadius=kSpecial?KAELEN_SPECIAL_AREA:(dSpecial?DOLMEN_SPECIAL_AREA:50*CHAR_SCALE),craterReach=(kSpecial||dSpecial)?72*CHAR_SCALE:50*CHAR_SCALE,craterR0=kSpecial?FBRegras.SKILLS.special.Ignarok.crater_radius_px:((shotHero==='Lithorn'&&!dSpecial)?DOLMEN_NORMAL_CRATER:0),craterR=(shotAttack==='special')?craterR0:(craterR0>0?craterR0:36*CHAR_SCALE)*NORMAL_CRATER_K;
-  const directHit=impactType==='character',vSpecial=(shotAttack==='special'&&shotHero==='Venex'),zSpecial=(shotAttack==='special'&&shotHero==='Zephy');   // V99: zSpecial = Tempestade de Raios: o projetil nao causa dano nem destroi o cenario   // V57: vSpecial = especial da Véspera: sem dano de impacto e sem destruir o cenário
-  const nrm=(shotAttack==='normal'||kSpecial||dSpecial)?attackResult(wasPlayer,shotHero,shotAttack,impactX,impactY,directHit,reachH):null;   // V115/V116: ataque padrão e especiais de impacto pelas regras aprovadas
-  const hit=nrm?nrm.hit:(directHit||Math.hypot(impactX-tx,impactY-ty)<impactRadius);
+  const bal=fbBalanceActive(),srcSide=wasPlayer?'player':'enemy',realHero=bal?fbBalanceHero(srcSide):shotHero,crySpecial=bal&&realHero==='Cryon'&&shotAttack==='special',balSk=bal?fbBalanceSkill(srcSide,shotAttack):null;
+  const kSpecial=(shotAttack==='special'&&shotHero==='Ignarok'),dSpecial=(shotAttack==='special'&&shotHero==='Lithorn'&&!crySpecial),impactRadius=kSpecial?KAELEN_SPECIAL_AREA:(dSpecial?DOLMEN_SPECIAL_AREA:50*CHAR_SCALE),craterReach=(kSpecial||dSpecial)?72*CHAR_SCALE:50*CHAR_SCALE,craterR0=kSpecial?FBRegras.SKILLS.special.Ignarok.crater_radius_px:((shotHero==='Lithorn'&&!dSpecial)?DOLMEN_NORMAL_CRATER:0),craterR=bal?balSk.crater_radius_px:((shotAttack==='special')?craterR0:(craterR0>0?craterR0:36*CHAR_SCALE)*NORMAL_CRATER_K);
+  const directHit=impactType==='character',vSpecial=(!bal&&shotAttack==='special'&&shotHero==='Venex'),zSpecial=(shotAttack==='special'&&shotHero==='Zephy');   // V99: zSpecial = Tempestade de Raios: o projetil nao causa dano nem destroi o cenario   // V57: vSpecial = especial da Véspera: sem dano de impacto e sem destruir o cenário
+  const nrm=(bal&&!zSpecial||shotAttack==='normal'||kSpecial||dSpecial)?attackResult(wasPlayer,shotHero,shotAttack,impactX,impactY,directHit,reachH):null;   // V115/V116: ataque padrão e especiais de impacto pelas regras aprovadas
+  const hit=bal&&impactType==='outside'?false:(nrm?nrm.hit:(directHit||Math.hypot(impactX-tx,impactY-ty)<impactRadius));
   const floorAtImpact=impactX>=0&&impactX<=WORLD_W?ground(impactX):9999;
   const underHit=!!(impact&&impact.under&&impactType==='terrain'),craterY=underHit?impactY:floorAtImpact,fxY=underHit?impactY:Math.min(impactY,floorAtImpact);   // V45: tiro pela barriga: cratera e efeito no ponto real do impacto
-  if(vSpecial||zSpecial){}
-  else if(impactType==='terrain'){hitFx.push({x:impactX,y:fxY-4,start:performance.now(),heavy:shotAttack==='special',k:fxK});if(dSpecial){lithornSpecialCrater(impactX,underHit?impactY:undefined);addQuakeFx(impactX,underHit?impactY:0,!underHit)}else{addCrater(impactX,craterY,(shotAttack==='special'?1.55:1),craterR);if(shotAttack==='special'&&shotHero==='Ignarok')addBigExplosion(impactX,fxY-8,shot.dir||(wasPlayer?1:-1))}}
+  if(vSpecial||zSpecial||(bal&&balSk.crater_radius_px===0)){}
+  else if(impactType==='terrain'){hitFx.push({x:impactX,y:fxY-4,start:performance.now(),heavy:shotAttack==='special',k:fxK});if(dSpecial){if(bal)addCrater(impactX,craterY,1,craterR);else lithornSpecialCrater(impactX,underHit?impactY:undefined);addQuakeFx(impactX,underHit?impactY:0,!underHit)}else{addCrater(impactX,craterY,(shotAttack==='special'?1.55:1),craterR);if(shotAttack==='special'&&shotHero==='Ignarok')addBigExplosion(impactX,fxY-8,shot.dir||(wasPlayer?1:-1))}}
   else if(impactType==='platform'){hitFx.push({x:impactX,y:impactY,start:performance.now(),heavy:shotAttack==='special',k:fxK});damagePlatform(impact.plat,impactX,impactY,shotAttack==='special');if(shotAttack==='special'&&shotHero==='Ignarok')addBigExplosion(impactX,impactY,shot.dir||(wasPlayer?1:-1));if(dSpecial)addQuakeFx(impactX,impactY,false)}
   else if(directHit&&kSpecial){addCrater(impactX,floorAtImpact,1,craterR)}   // V27/V121: o especial do Ignarok que acerta o oponente também destrói o cenário, agora com a cratera aprovada de 45 px
-  else if(directHit&&dSpecial){lithornSpecialCrater(impactX,undefined)}   // V36/V121: o especial do Lithorn destrói o chão MESMO acertando o alvo (o grande diferencial dele): cratera aprovada de 70 px
+  else if(directHit&&dSpecial){if(bal)addCrater(impactX,floorAtImpact,1,craterR);else lithornSpecialCrater(impactX,undefined)}   // V36/V121: o especial do Lithorn destrói o chão MESMO acertando o alvo (o grande diferencial dele): cratera aprovada de 70 px
   else if(directHit&&floorAtImpact-impactY<=craterReach){addCrater(impactX,floorAtImpact,(shotAttack==='special'?1.55:1),craterR)}
   {try{islandCheck()}catch(e){logErr('ilha',e)}const pf=slippingOffLedge(px,facing||1),ef=slippingOffLedge(ex,enemyFacing||-1);if(pf||ef)startFall(pf&&ef?(wasPlayer?'player':'enemy'):(pf?'player':'enemy'))}
   if(vSpecial&&impactType!=='outside'){addPoisonCloud(impactX,wasPlayer?'player':'enemy',shotHero,impactY)}   // V116: a névoa NÃO causa dano no impacto (regra aprovada): o dano vem no fim de cada turno de quem está dentro
   if(hit&&!vSpecial&&!zSpecial){
     const baseDmg=baseDmgOf(shotHero,shotAttack),attackerStats=CHARACTER_STATS[shotHero]||{attack:5,defense:5},targetHero=wasPlayer?enemyHero:hero,defenderStats=CHARACTER_STATS[targetHero]||{attack:5,defense:5},attackMultiplier=1+(attackerStats.attack-5)*.075,defenseMultiplier=1-(defenderStats.defense-5)*.05,atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0,dmg=nrm?nrm.dmg:(blocked?0:HP_K*Math.max(1,Math.round(baseDmg*attackMultiplier*defenseMultiplier*hMult*chipA*chipD))),dirS0=shot.dir||(wasPlayer?1:-1),boomDone=!!(impactType==='terrain'||impactType==='platform')&&shotAttack==='special'&&(shotHero==='Ignarok'||shotHero==='Lithorn');
     const ix=directHit?(impactX+tx)/2:tx,iy=directHit?(impactY+ty)/2:ty;
-    if(shotAttack==='special'){addSpecialImpactFx(ix,iy,shotHero,defSide,dirS0,blocked,boomDone)}
+    if(shotAttack==='special'){if(crySpecial||bal&&realHero==='Venex'){if(!blocked){addHitReact(defSide,dirS0,shotHero);addHitBurst(ix,iy,crySpecial?'Zephy':'Venex')}}else addSpecialImpactFx(ix,iy,shotHero,defSide,dirS0,blocked,boomDone)}
     else if(!blocked){addHitReact(defSide,dirS0,shotHero);addHitBurst(directHit?impactX:tx,directHit?impactY:ty,shotHero);shakeDur=170;shakeAmp=4;shakeUntil=performance.now()+170}
     {const tX2=wasPlayer?ex:px;
       if(blocked){addBlockFx(defSide,tX2)}
-      else{hpApply(defSide,dmg);if(shotAttack==='normal'&&shotHero==='Venex'&&dmg>0)poisonApply(defSide);try{progDmg(wasPlayer?'player':'enemy',Math.round(dmg/HP_K))}catch(_){}hpBarUntil[defSide]=performance.now()+3000;addHitFx(tX2,ground(tX2),dmg,shotAttack==='special',fxK,nrm?nrm.hm:hMult,nrm?nrm.tier:null);if((wasPlayer?ehp:php)<=0)triggerDefeatFx()}}
+      else{hpApply(defSide,dmg);if(!bal&&shotAttack==='normal'&&shotHero==='Venex'&&dmg>0)poisonApply(defSide);if(bal&&shotAttack==='special'&&hpR[defSide]>0&&nrm&&FBRegras.BAL.qualified(nrm.tier,dmg)){if(realHero==='Venex')fbBalancePoison(defSide);if(crySpecial){fbFreeze[defSide]=1;fbBalancePush(defSide,impactX,dirS0);if(!fellSide)showToast('FROZEN · 6 STEPS',1800)}}try{progDmg(wasPlayer?'player':'enemy',Math.round(dmg/HP_K))}catch(_){}hpBarUntil[defSide]=performance.now()+3000;addHitFx(tX2,ground(tX2),dmg,shotAttack==='special',fxK,nrm?nrm.hm:hMult,nrm?nrm.tier:null);if((wasPlayer?ehp:php)<=0)triggerDefeatFx()}}
     update();
   }
   if(nrm&&!nrm.hit){try{addMissFx(impactX,impactY)}catch(_){}}   // V124: errou o alvo: MISS!
@@ -2319,9 +2770,9 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
    else{const v=Math.round(dirS*(impactX-tx));if(v<0){lab='SHORT '+(-v);kind='short'}else{lab='LONG '+v;kind='long'}}
    lastImpact[sd]={x:cxp,y:(impactType==='outside'||!impact)?ground(cxp):impact.y,lab,kind,angle:info.angle,power:info.power,dist:info.dist};aimLock=true}
   if((wasPlayer?ehp:php)<=0)triggerDefeatFx();
-  if(shotAttack==='normal'){try{enGain(wasPlayer?'player':'enemy',!!(nrm&&nrm.hit&&!nrm.blocked&&nrm.dmg>0))}catch(e){logErr('energia',e)}}   // V116: +25 por disparo padrão, +10 se causou dano
+  if(shotAttack==='normal'){try{enGain(wasPlayer?'player':'enemy',!!((!bal||hit)&&nrm&&nrm.hit&&!nrm.blocked&&nrm.dmg>0))}catch(e){logErr('energia',e)}}   // V116: +25 por disparo padrão, +10 se causou dano
   const itemPlansNow=itemPlans(shot,wasPlayer,shotHero);   // V36/V120: Bomba e/ou Eco armados saem depois do impacto, pela mesma trajetória
-  const zPlan=(zSpecial&&impactType!=='outside')?{x:directHit?tx:impactX,player:wasPlayer,tn:shotTn,hero:shotHero}:((shotHero==='Zephy'&&shotAttack!=='special'&&impactType!=='outside')?{x:impactX,player:wasPlayer,tn:shotTn,hero:shotHero,single:true}:null);   // V106: ataque padrao = 1 raio do ceu no ponto de queda (so visual)   // V99: a tempestade cai sobre o alvo (se acertou) ou onde o projetil caiu
+  const zPlan=(zSpecial&&impactType!=='outside')?{x:directHit?tx:impactX,player:wasPlayer,tn:shotTn,hero:shotHero,reachH}:((shotHero==='Zephy'&&shotAttack!=='special'&&impactType!=='outside')?{x:impactX,player:wasPlayer,tn:shotTn,hero:shotHero,single:true}:null);   // V106: ataque padrao = 1 raio do ceu no ponto de queda (so visual)   // V99: a tempestade cai sobre o alvo (se acertou) ou onde o projetil caiu
   shot=null;
   const _after=()=>{
   netShotDone(wasPlayer?'player':'enemy',shotTn);if(ehp<=0||php<=0){gameOver=true;status.textContent=fellSide?(fellSide==='player'?'Caiu no buraco!':'O oponente caiu no buraco!'):(ehp<=0?'VITÓRIA!':'DERROTA');endTimer=setTimeout(showEndScreen,fellSide?1900:1300);return}
@@ -2421,7 +2872,7 @@ function sfxImpact(s,impact,type){
   if(s.sndFlight){s.sndFlight.stop(.06);s.sndFlight=null}
   if(type==='outside'||!impact)return;                                   // saiu da tela: sem explosão
   const k=s.hero==='Ignarok',sp=s.attack==='special';
-  if(s.hero==='Venex'&&sp)return;                                      // V66: o especial da Véspera não tem som de impacto
+  if(s.hero==='Venex'&&sp&&!fbBalanceActive())return;                                      // V66: o especial da Véspera não tem som de impacto
   if(s.hero==='Zephy'){sndPlay(sp?'z_eimp':'z_imp',{pan:sfxPan(impact.x),rate:sp?1:rr(.03)});return}   // V99: o arquivo do especial traz a trovoada dos 5 raios
   if(s.hero==='Lithorn'){sndPlay(sp?'d_eimp':'d_imp',{pan:sfxPan(impact.x),rate:rr(.03)});return}
   sndPlay(k?(sp?'k_eimp':'k_imp'):'l_imp',{pan:sfxPan(impact.x),rate:rr(.03)});
@@ -2607,7 +3058,7 @@ function stormZig(x0,y0,x1,y1){   // polilinha em zigue-zague, de cima (y0) até
   pts.push([x1,y1]);return pts;
 }
 function stormHitsSide(side,bx){   // o raio (coluna de largura 2*rad) toca a silhueta (por pixel) do personagem?
-  const tx=side==='player'?px:ex,h=side==='player'?hero:enemyHero,S=CHAR_SCALE,flip=(side==='player'?facing:enemyFacing)*sprOf(h,side).art<0,m=HITM[h+'/'+pilotOf(side)]||HITM[h];
+  const tx=side==='player'?px:ex,h=side==='player'?hero:enemyHero,S=CHAR_SCALE,flip=(side==='player'?facing:enemyFacing)*sprOf(h,side).art<0,m=fbHitMask(h,side);
   if(!m)return Math.abs(bx-tx)<=STORM.rad+34*S;
   const r=STORM.rad;
   for(const d of [-r,-r/2,0,r/2,r]){
@@ -2624,7 +3075,7 @@ function runStorm(plan,done){
   }
   const cols=bolts.filter(b=>!b.voidCol).map(b=>b.gy),gyC=cols.length?Math.min.apply(null,cols):Math.min(300,ground(X)),Wd=(ONE?0:STORM.span)+(ONE?110:170),puffs=[];
   for(let k=0;k<16;k++){const u=k/15,ox=(u-.5)*Wd*.92+(R()-.5)*20,edge=Math.abs(u-.5)*2;puffs.push({ox,oy:(R()-.5)*18*(1-edge*.5)-(1-edge)*10,r:(34+R()*22)*(1-edge*.35),ph:R()*6.28})}
-  const st={single:ONE,T:TT,x:X,t0:now,owner,hero:plan.hero,bolts,cloudY:Math.max(34,gyC-190),puffs,Wd,tn:plan.tn,tot:{player:0,enemy:0},blocked:{player:false,enemy:false}};
+  const st={single:ONE,T:TT,x:X,t0:now,owner,hero:plan.hero,reachH:plan.reachH||0,bolts,cloudY:Math.max(34,gyC-190),puffs,Wd,tn:plan.tn,tot:{player:0,enemy:0},blocked:{player:false,enemy:false}};
   storms.push(st);if(storms.length>3)storms.shift();
   stormRun={tn:plan.tn,st,done};
   if(!ONE){status.textContent='Lightning Storm!';showToast('LIGHTNING STORM!',1800)}
@@ -2642,12 +3093,12 @@ function stormStrike(st,b){
   try{spawnDust(b.x,b.gy,12)}catch(_){}
   if(now>shakeUntil||shakeAmp<3){shakeDur=170;shakeAmp=3;shakeUntil=now+170}
   if(st.single)return;   // V106: o raio do ataque padrao e so efeito (o dano ja veio do projetil)
-  {const sk=FBRegras.SKILLS.special.Zephy;
+  {const bal=fbBalanceActive(),sk=bal?FBRegras.BAL.special.Zephy:FBRegras.SKILLS.special.Zephy;
   for(const side of ['player','enemy']){
     if(hpR[side]<=0||fellSide===side)continue;
     const dist=distToCol(side,b.x,sk.damage_radius_px);if(dist>sk.damage_radius_px)continue;   // V116: o raio acerta quem estiver a até 25 px da coluna (silhueta)
     const tx=side==='player'?px:ex,chipA=(itemFx[st.owner]&&itemFx[st.owner].atk>0)?ITEM_CFG.atk:1,chipD=itemFx[side].def>0?ITEM_CFG.def:1,blocked=itemFx[side].shield>0,
-      raw=FBRegras.damage(hpStatsOf(st.owner).atk,hpStatsOf(side).def,false,dist,0,sk),dmg=blocked?0:Math.max(1,Math.round(raw*chipA*chipD));
+      raw=bal?FBRegras.BAL.damage('Zephy',fbBalanceHero(side),hpStatsOf(st.owner).atk,hpStatsOf(side).def,dist===0,dist,st.reachH,sk):FBRegras.damage(hpStatsOf(st.owner).atk,hpStatsOf(side).def,false,dist,0,sk),dmg=blocked?0:Math.max(1,Math.round(raw*chipA*chipD));
     if(blocked){if(!st.blocked[side]){st.blocked[side]=true;addBlockFx(side,tx)}continue}
     hpApply(side,dmg);
     st.tot[side]+=dmg;if(side!==st.owner){try{progDmg(st.owner,Math.round(st.tot[side]/HP_K))}catch(_){}}
@@ -2804,7 +3255,7 @@ function extraImpact(b,impact,type){
   const floorAt=(ix>=0&&ix<=WORLD_W)?ground(ix):9999,underHit=(type==='terrain'&&!!impact.under),craterY=underHit?iy:floorAt,fxY=underHit?iy:Math.min(iy,floorAt),fxK=hh==='Ignarok'?KAELEN_FX:1;
   const nr=attackResult(wasP,hh,'normal',ix,iy,directHit,Math.max(0,b.y0-b.minY),FBRegras.ITEMS.extra.damage_mult);
   try{sfxImpact(b,impact,type);nfxOnImpact(b,impact,type)}catch(e){logErr('eco-fx',e)}
-  const craterR0=(hh==='Lithorn')?DOLMEN_NORMAL_CRATER:0,craterR=(craterR0>0?craterR0:36*CHAR_SCALE)*NORMAL_CRATER_K,craterReach=50*CHAR_SCALE;
+  const craterR0=(hh==='Lithorn')?DOLMEN_NORMAL_CRATER:0,craterR=fbBalanceActive()?FBRegras.BAL.normal.crater_radius_px:(craterR0>0?craterR0:36*CHAR_SCALE)*NORMAL_CRATER_K,craterReach=50*CHAR_SCALE;
   if(type==='terrain'){hitFx.push({x:ix,y:fxY-4,start:now,heavy:false,k:fxK});addCrater(ix,craterY,1,craterR)}
   else if(type==='platform'){hitFx.push({x:ix,y:iy,start:now,heavy:false,k:fxK});damagePlatform(impact.plat,ix,iy,false)}
   else if(directHit&&floorAt-iy<=craterReach){addCrater(ix,floorAt,1,craterR)}
@@ -2814,7 +3265,7 @@ function extraImpact(b,impact,type){
     if(nr.blocked)addBlockFx(defSide,tx);
     else{
       addHitReact(defSide,dirE,hh);addHitBurst(directHit?ix:tx,directHit?iy:ground(tx)-48*CHAR_SCALE,hh);shakeDur=170;shakeAmp=4;shakeUntil=now+170;
-      hpApply(defSide,dmg);if(hh==='Venex'&&dmg>0)poisonApply(defSide);
+      hpApply(defSide,dmg);if(!fbBalanceActive()&&hh==='Venex'&&dmg>0)poisonApply(defSide);
       try{progDmg(wasP?'player':'enemy',Math.round(dmg/HP_K))}catch(_){}
       hpBarUntil[defSide]=now+3000;addHitFx(tx,ground(tx),dmg,false,fxK,nr.hm,nr.tier);
       if(hpR[defSide]<=0)triggerDefeatFx();
@@ -2917,13 +3368,14 @@ function pbAt(ms,fn,tk){pbTimers.push(setTimeout(()=>{if(tk===pbToken)fn()},ms))
 function pbClear(){pbToken++;for(const t of pbTimers){clearTimeout(t);clearInterval(t)}pbTimers=[];keepItemsOnce=false;if(pbGiro){try{pbGiro.stop(.04)}catch(_){}pbGiro=null}pbCount.classList.remove('show');prebattle.classList.remove('go');prebattle.classList.remove('counting')}
 function pbTick(){const n=performance.now();if(n-pbLastTick<55)return;pbLastTick=n;sndPlay('pb_tick',{rate:.94+Math.random()*.14})}
 function pbFillSide(side,heroName,role){
-  const L=side==='L';
-  const img=document.getElementById('pbImg'+side);img.src=stageOf(heroName,side==='L'?'player':'enemy');
+  const L=side==='L',sd=L?'player':'enemy',isCryon=fbCryonSide(sd),cryonCard=fbCryonPortrait(sd);
+  const img=document.getElementById('pbImg'+side);img.src=cryonCard||(isCryon?MT_BLANK:stageOf(heroName,sd));
   // os cards olham para a direita: o jogador 1 fica à esquerda (olhando para a direita) e o oponente à direita (espelhado)
   img.style.transform='';img.style.setProperty('--pbFlip',L?'1':'-1');
-  document.getElementById('pbName'+side).textContent=heroDisp(heroName).toUpperCase();
+  fbUiBind(img,isCryon?'Cryon':heroName,pilotOf(sd),true,'prebatalha',!L);
+  document.getElementById('pbName'+side).textContent=isCryon?'CRYON · TESTE':heroDisp(heroName).toUpperCase();
   document.getElementById('pbRole'+side).textContent=role;
-  const tag=document.getElementById('pbTag'+side);const roleTxt=(HERO_ROLE[heroName]||'Ataque'),isAtk=roleTxt!=='Defesa';tag.textContent=roleTxt.toUpperCase();tag.className='pbTag '+(isAtk?'atk':'def');   // V58: segue a classe da montaria
+  const tag=document.getElementById('pbTag'+side);const roleTxt=isCryon?'Controle · Água':fbBalanceActive()?FBRegras.BAL.elements[heroName]:(HERO_ROLE[heroName]||'Ataque'),isAtk=roleTxt!=='Defesa';tag.textContent=roleTxt.toUpperCase();tag.className='pbTag '+(isAtk?'atk':'def');   // V58: segue a classe da montaria
 }
 function pbBuildItemSlots(){   // V37: UM quadro de sorteio no centro (os mesmos itens valem para os dois jogadores)
   const box=document.getElementById('pbSlotsC');box.innerHTML='';
@@ -2933,9 +3385,9 @@ function pbSlotEls(side,i){const d=document.getElementById('pbSlots'+side).child
 function startPreBattle(){
   pbClear();const tk=pbToken,T=PB_TIMING;
   drawItems();keepItemsOnce=true;   // sorteia agora; a partida usa exatamente estes itens
-    mapFinalId=pickMap();mapReadyP=applyMap(mapFinalId);   // V35: sorteia o CAMPO e já começa a carregar
+    mapFinalId=fbCryonTest()&&FB_CRYON_VIS.compare?'caverna':pickMap();mapReadyP=applyMap(mapFinalId);   // V35: sorteia o CAMPO e já começa a carregar
   pbFillSide('L',hero,online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ');pbFillSide('R',enemyHero,online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA');pbBuildItemSlots();
-  prebattle.classList.remove('hidden');prebattle.classList.remove('go');pbCount.classList.remove('show');pbSub.textContent='\u00a0';
+  prebattle.classList.remove('hidden');fbUiWake();prebattle.classList.remove('go');pbCount.classList.remove('show');pbSub.textContent='\u00a0';
   void prebattle.offsetWidth;prebattle.classList.add('go');
   // roleta: 4 casas (2 do jogador 1 + 2 do oponente); cada uma desacelera e trava em um horário
   const cells=[];for(let i=0;i<ITEM_CFG.slots;i++)cells.push({el:pbSlotEls('C',i),final:items.player[i].key,pool:(i===0?ITEM_OFF:ITEM_DEF).map(k=>ITEM_KEYS.indexOf(k)),cur:0,state:'wait',timer:0,slot:i,side:'L'});for(const c of cells)c.cur=c.pool[Math.floor(Math.random()*c.pool.length)];   // V135: a casa 1 gira so entre ofensivos e a casa 2 so entre defensivos   // V37: 2 casas só (o sorteio vale para os dois)
@@ -3073,7 +3525,7 @@ function holdTick(){
   if(now-holdState.t0<HOLD_MS)return;
   const side=holdState.side;
   if(now<walkEnd[side])return;   // passo em andamento
-  if(stepsThisTurn>=MAX_STEPS){if(!holdState.toasted){holdState.toasted=true;showToast('Máximo de '+MAX_STEPS+' passos por turno')}return}
+  if(stepsThisTurn>=fbStepCap(side)){if(!holdState.toasted){holdState.toasted=true;showToast('Máximo de '+fbStepCap(side)+' passos por turno')}return}
   if(aimDir[side]!==d)return;
   const end=walkEnd[side],n=stepsThisTurn;
   move(d,true,(now-end<=250)?end:now);   // mesmo se um quadro demorar, o passo começa no horário certo (o personagem alcança a posição correta)
@@ -3089,10 +3541,10 @@ window.addEventListener('blur',dirRelease);document.addEventListener('visibility
 // indicador de passos restantes (bolinhas acesas = passos que ainda dá para dar neste turno)
 let lastPips=-1;
 function renderSteps(){
-  if(lastPips===stepsThisTurn)return;lastPips=stepsThisTurn;
-  const left=Math.max(0,MAX_STEPS-stepsThisTurn);
+  const cap=fbStepCap(uiSide()),sig=stepsThisTurn+'/'+cap;if(lastPips===sig)return;lastPips=sig;
+  const left=Math.max(0,cap-stepsThisTurn);
   for(const id of ['mPips','dPips']){const el=document.getElementById(id);if(!el)continue;if(el.children.length!==MAX_STEPS)el.innerHTML='<i></i>'.repeat(MAX_STEPS);[...el.children].forEach((c,k)=>c.classList.toggle('on',k<left))}
-  const l=document.getElementById('stepsLabel');if(l)l.textContent=stepsThisTurn+'/'+MAX_STEPS;
+  const l=document.getElementById('stepsLabel');if(l)l.textContent=stepsThisTurn+'/'+cap;
 }
 // ===================================================================================================================
 // V33: MULTIPLAYER ONLINE 1 contra 1 (Supabase Realtime: Broadcast + Presence). Cada jogador no seu aparelho.
@@ -4198,20 +4650,114 @@ const LB_INFO={Ignarok:{nm:'IGNAROK',tag:'BLINDADO'},Lithorn:{nm:'LITHORN',tag:'
 const MAST_NEXT=[300,400,500,650,800,1000,1200,1500,1800];   // 10 níveis: Bronze I-III, Prata I-III, Ouro I-III, Mestre (total 8.150)
 const MAST_T=[['BRONZE','#e3a36a','#7a4a22','linear-gradient(90deg,#c07a3f,#f0b47c)'],['PRATA','#f4f6f8','#5d6772','linear-gradient(90deg,#cbd5e1,#f8fafc)'],['OURO','#fff2a8','#b07d0a','linear-gradient(90deg,#f5b82e,#ffe58a)'],['MESTRE','#ffd0f0','#8a1238','linear-gradient(90deg,#ff5f8f,#ffd166)']];
 function mastRank(mp){let i=0,base=0;while(i<MAST_NEXT.length&&mp>=base+MAST_NEXT[i]){base+=MAST_NEXT[i];i++}const max=i>=MAST_NEXT.length,t=Math.min(3,Math.floor(i/3));return{i,t,name:max?'MESTRE':MAST_T[t][0]+' '+PROG_ROM[i%3],into:mp-base,need:max?0:MAST_NEXT[i],max}}
-const LB={mode:'ai',mail:null,toastT:0,play:''};
+const LB={mode:'ai',mail:null,toastT:0,play:'',cryon:false}; // CM01: seleção transitória, não perfil.
 const $lb=id=>document.getElementById(id);
 function lbFmt(n){return(n||0).toLocaleString('pt-BR')}
 function lbToast(t){const e=$lb('lbToast');e.textContent=t;e.classList.add('show');clearTimeout(LB.toastT);LB.toastT=setTimeout(()=>e.classList.remove('show'),1800)}
 function lbFit(){const st=$lb('lbStage');if(!st)return;const k=Math.min(window.innerWidth/844,window.innerHeight/390);st.style.setProperty('--lbk',Math.max(.3,k).toFixed(4))}
 function lbHeroStats(h){return PROG.heroes[h]||{mp:0,g:0,w:0,b:0}}
 function lbMedalSvg(t,i,sfx){const T=MAST_T[t],rom=t===3?'★':PROG_ROM[i%3],id='lbmg'+t+(sfx||'');return '<svg viewBox="0 0 30 34" width="26" height="30"><defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+T[1]+'"/><stop offset="1" stop-color="'+T[2]+'"/></linearGradient></defs><path d="M15 1l13 6v10c0 8-6 13-13 16C8 30 2 25 2 17V7z" fill="url(#'+id+')" stroke="#3a2306" stroke-width="1.5"/><text x="15" y="22" text-anchor="middle" font-size="12" font-family="Georgia" font-weight="900" fill="#2b2016">'+rom+'</text></svg>'}
+// V149-UI01 — prévias de repouso; camada de apresentação, independente da partida.
+const FB_UI_PREVIEWS=new Map(),FB_UI_RUNTIME=new Map();
+let fbUiRaf=0,fbUiLast=-Infinity,fbUiInstalled=false;
+const FB_UI_MOTION=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+function fbUiGeometry(name){
+ return {Zephy:FB_ZEPHY_GEO,Venex:FB_VENEX_GEO,Ignarok:FB_IGNAROK_GEO,Lithorn:FB_LITHORN_GEO,Cryon:FB_CRYON_GEO}[name];
+}
+function fbUiLoad(name){
+ if(FB_ZEPHY_VIS.disabled||!fbUiGeometry(name))return Promise.resolve(null);
+ if(name==='Cryon'){
+  if(AUTH.on)return Promise.resolve(null);
+  fbCryonWarm(true);return Promise.resolve(FB_CRYON_VIS.pending).then(()=>FB_CRYON_VIS.runtime);
+ }
+ const battle={Zephy:FB_ZEPHY_VIS,Venex:FB_VENEX_VIS,Ignarok:FB_IGNAROK_VIS,Lithorn:FB_LITHORN_VIS}[name];
+ if(battle.runtime)return Promise.resolve(battle.runtime);
+ if(battle.pending&&!battle.failed)return battle.pending.then(()=>battle.runtime||fbUiLoadOwn(name));
+ return fbUiLoadOwn(name);
+}
+function fbUiLoadOwn(name){
+ if(FB_UI_RUNTIME.has(name))return FB_UI_RUNTIME.get(name);
+ const api=window.FrontlineMontarias,load=api&&api['load'+name+'Atlases'];
+ if(typeof load!=='function')return Promise.resolve(null);
+ const p=Promise.resolve().then(()=>load()).catch(e=>{FB_UI_RUNTIME.delete(name);logErr('Prévia '+name,e);return null});
+ FB_UI_RUNTIME.set(name,p);return p;
+}
+function fbUiRemove(img){
+ const r=FB_UI_PREVIEWS.get(img);
+ if(r){r.canvas.remove();FB_UI_PREVIEWS.delete(img)}
+ img.classList.remove('fbIdleFallback');
+}
+function fbUiVisible(r){
+ if(document.hidden||!r.img.isConnected||!r.img.parentElement.getClientRects().length)return false;
+ if(r.surface==='quartel'&&document.querySelector('#lobby .lbOv.show'))return false;
+ return true;
+}
+// Mesmo referencial e escala relativa da SH01; a ampliação da tela é uniforme para as cinco.
+function fbUiPaint(r,t){
+ const cv=r.canvas,g=cv.getContext('2d'),geo=fbUiGeometry(r.name),z=cv.width/112;
+ g.setTransform(z,0,0,z,0,0);g.clearRect(0,0,112,88);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ g.save();try{
+  if(r.flip){g.translate(112,0);g.scale(-1,1)}
+  r.runtime.draw(r.name,g,{x:56-geo.AX*geo.K+(r.name==='Zephy'?geo.dx:0),y:82-geo.AY*geo.K-(r.name==='Zephy'?geo.dy:0),scale:geo.K,pilotCompensation:geo.pilotCompensation??1,
+   mode:'idle',time:t,elapsed:0,gender:r.pilot==='f'?'F':'M',showPilot:r.showPilot,showFX:true,power:0,demoProjectile:false});
+ }finally{g.restore()}
+ if(!r.presented){cv.style.display='';r.img.classList.add('fbIdleFallback');r.presented=true}r.dirty=false;
+}
+function fbUiWake(){
+ if(!fbUiRaf&&!document.hidden&&[...FB_UI_PREVIEWS.values()].some(r=>r.runtime&&fbUiVisible(r)&&(r.dirty||!FB_UI_MOTION?.matches)))fbUiRaf=requestAnimationFrame(fbUiFrame);
+}
+function fbUiFrame(now){
+ fbUiRaf=0;
+ const reduced=!!FB_UI_MOTION?.matches,draw=now-fbUiLast>=1000/24;
+ if(draw)fbUiLast=now;
+ for(const [img,r] of FB_UI_PREVIEWS){
+  if(!img.isConnected){fbUiRemove(img);continue}
+  if(!r.runtime||!fbUiVisible(r)||(!r.dirty&&(!draw||reduced)))continue;
+  try{fbUiPaint(r,reduced?0:now/1000)}catch(e){fbUiRemove(img);logErr('Prévia repouso '+r.name,e)}
+ }
+ fbUiWake();
+}
+function fbUiInstall(){
+ if(fbUiInstalled)return;fbUiInstalled=true;
+ const wake=()=>{for(const [img] of FB_UI_PREVIEWS)if(!img.isConnected)fbUiRemove(img);fbUiWake()};
+ if(typeof MutationObserver==='function'){
+  const ob=new MutationObserver(wake);
+  for(const el of [document.getElementById('modeScreen'),document.getElementById('prebattle')])if(el)ob.observe(el,{attributes:true,attributeFilter:['class']});
+ }
+ document.addEventListener('visibilitychange',wake);
+ if(FB_UI_MOTION?.addEventListener)FB_UI_MOTION.addEventListener('change',()=>{for(const r of FB_UI_PREVIEWS.values())r.dirty=true;wake()});
+}
+function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
+ if(!img)return;
+ const prev=FB_UI_PREVIEWS.get(img);
+ if(FB_ZEPHY_VIS.disabled||!fbUiGeometry(name)||(name==='Cryon'&&AUTH.on)){fbUiRemove(img);return}
+ if(prev&&prev.name===name&&prev.pilot===pilot&&prev.showPilot===showPilot&&prev.flip===flip){fbUiWake();return}
+ fbUiRemove(img);fbUiInstall();
+ const cv=document.createElement('canvas'),z=surface==='selecao'?2:surface==='quartel'?3:4;
+ cv.width=112*z;cv.height=88*z;cv.className='fbIdleCanvas';cv.setAttribute('aria-hidden','true');cv.style.display='none';img.after(cv);
+ const r={img,canvas:cv,name,pilot,showPilot,surface,flip,runtime:null,dirty:true};FB_UI_PREVIEWS.set(img,r);
+ fbUiLoad(name).then(rt=>{
+  if(FB_UI_PREVIEWS.get(img)!==r)return;
+  if(!img.isConnected||!rt){fbUiRemove(img);return}
+  r.runtime=rt;fbUiWake();
+ }).catch(e=>{if(FB_UI_PREVIEWS.get(img)===r)fbUiRemove(img);logErr('Prévia '+name,e)});
+}
   function lbMount(){const m=PROG.mount;return LB_HEROES.indexOf(m)>=0?m:''}   // V89: montaria equipada ('' = nenhuma)
   function lbRenderHero(dir){
     const mnt=lbMount(),img=$lb('lbQHero');
     img.style.setProperty('--dx',(dir||0)*24+'px');img.classList.remove('swap');if(dir){void img.offsetWidth;img.classList.add('swap')}
     const pill=document.querySelector('#lobby .lbPill'),det=$lb('lbDetBtn');
+    if(LB.cryon){
+      const pilot=myPilot();img.src=fbCryonPreview(pilot)||MT_BLANK;fbUiBind(img,'Cryon',pilot,true,'quartel');
+      $lb('lbQName').textContent='CRYON';$lb('lbQSub').textContent='EXPERIMENTAL · APENAS TREINO';
+      if(pill)pill.style.display='none';det.textContent='TROCAR MONTARIA';
+      fbCryonWarm(true);Promise.resolve(FB_CRYON_VIS.pending).then(()=>{if(LB.cryon&&myPilot()===pilot){
+        const card=fbCryonPreview(pilot);if(card)img.src=card;else $lb('lbQSub').textContent='EXPERIMENTAL · ARTE INDISPONÍVEL';
+      }});
+      return;
+    }
     if(!mnt){   // só o piloto
-      img.src='imagens/piloto_'+myPilot()+'_corpo.png';
+      fbUiRemove(img);img.src='imagens/piloto_'+myPilot()+'_corpo.png';
       $lb('lbQName').textContent=(PROG.name||'PILOTO').toUpperCase();
       if(pill)pill.style.display='none';$lb('lbQSub').textContent='SEM MONTARIA EQUIPADA';
       det.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#3a2306" stroke-width="3" stroke-linecap="round"/></svg>ESCOLHER MONTARIA';
@@ -4219,7 +4765,7 @@ function lbMedalSvg(t,i,sfx){const T=MAST_T[t],rom=t===3?'★':PROG_ROM[i%3],id=
     }
     if(pill)pill.style.display='';
     const h=mnt,inf=LB_INFO[h],m=mastRank(lbHeroStats(h).mp),role=(HERO_ROLE[h]||'').toUpperCase();
-    img.src=stageOf(h);
+    img.src=stageOf(h);fbUiBind(img,h,myPilot(),true,'quartel');
     $lb('lbQName').textContent=inf.nm;
     $lb('lbQSub').textContent=role+' · '+inf.tag;
     $lb('lbMedalS').innerHTML=lbMedalSvg(m.t,m.i,'s');$lb('lbPillTx').textContent='MAESTRIA '+m.name;
@@ -4266,13 +4812,22 @@ function lbMedalSvg(t,i,sfx){const T=MAST_T[t],rom=t===3?'★':PROG_ROM[i%3],id=
     }).catch(()=>'');
   }
   function mtRender(){
-    const cur=lbMount();
+    const cur=LB.cryon?'Cryon':lbMount();
     $lb('lbMtGrid').innerHTML=LB_HEROES.map(h=>{const inf=LB_INFO[h],m=mastRank(lbHeroStats(h).mp),eq=h===cur;
-      return '<button type="button" class="mtC'+(eq?' eq':'')+'" data-h="'+h+'"><div class="im"><img data-mo="'+h+'" src="'+(UNI_MOUNT[h]?(MT_ONLY[h]||MT_BLANK):stageOf(h))+'" alt=""></div><b>'+inf.nm+'</b><small>'+(HERO_ROLE[h]||'').toUpperCase()+' · MAESTRIA '+m.name+'</small><span class="bt">'+(eq?'✓ EQUIPADA':'EQUIPAR')+'</span></button>'}).join('');
-    $lb('lbMtGrid').querySelectorAll('img[data-mo]').forEach(im=>{const h=im.dataset.mo;if(UNI_MOUNT[h])mtMountOnly(h).then(u=>{im.src=u||stageOf(h)})});   // V106
+      return '<button type="button" class="mtC'+(eq?' eq':'')+'" data-h="'+h+'"><div class="im"><img data-mo="'+h+'" src="'+(FB_ZEPHY_VIS.disabled&&UNI_MOUNT[h]?(MT_ONLY[h]||MT_BLANK):stageOf(h))+'" alt=""></div><b>'+inf.nm+'</b><small>'+(HERO_ROLE[h]||'').toUpperCase()+' · MAESTRIA '+m.name+'</small><span class="bt">'+(eq?'✓ EQUIPADA':'EQUIPAR')+'</span></button>'}).join('')+'<button type="button" class="mtC'+(LB.cryon?' eq':'')+'" data-h="Cryon"><div class="im"><img data-cryon src="'+MT_BLANK+'" alt="Cryon"></div><b>CRYON</b><small>EXPERIMENTAL · APENAS TREINO</small><span class="bt">'+(LB.cryon?'✓ SELECIONADA':'SELECIONAR')+'</span></button>';
+    const cp=$lb('lbMtGrid').querySelector('[data-cryon]'),pilot=myPilot();
+    fbUiBind(cp,'Cryon',pilot,false,'selecao');fbCryonWarm(true);Promise.resolve(FB_CRYON_VIS.pending).then(()=>{if(cp&&cp.isConnected){const card=fbCryonPreview(pilot);if(card)cp.src=card;else cp.setAttribute('alt','Prévia indisponível')}});
+    $lb('lbMtGrid').querySelectorAll('img[data-mo]').forEach(im=>{const h=im.dataset.mo;fbUiBind(im,h,pilot,false,'selecao');if(FB_ZEPHY_VIS.disabled&&UNI_MOUNT[h])mtMountOnly(h).then(u=>{if(im.isConnected)im.src=u||stageOf(h)})});   // V106
     $lb('lbMtNone').style.display=cur?'':'none';
+    $lb('lbMount').querySelector('.mtFoot small').textContent=LB.cryon?'Cryon é temporário: use JOGAR no treino.':'Sem montaria equipada, o JOGAR sorteia uma para você.';
   }
   function mtEquip(h){
+    if(h==='Cryon'){
+      if(FB_ZEPHY_VIS.disabled||AUTH.on){lbToast('Cryon indisponível nesta sessão');return}
+      LB.cryon=true;LB.mode='ai';LB.play='';lbClose('lbMount');lbRenderHero(1);lbRenderMode();lbToast('Cryon selecionado · somente treino');return;
+    }
+    if(h!==''&&!LB_HEROES.includes(h))return;
+    LB.cryon=false;
     PROG.mount=h;if(h)PROG.fav=h;progSave();lbClose('lbMount');lbRenderHero(1);
     lbToast(h?LB_INFO[h].nm+' equipada':'Sem montaria: o jogo sorteia uma ao jogar');
   }
@@ -4294,8 +4849,8 @@ function lbRenderMode(){
   document.querySelectorAll('#lobby .lbMode').forEach(e=>{const sel=e.dataset.mode===LB.mode,t=e.querySelector('.tag');e.classList.toggle('sel',sel);
     if(t){if(sel){t.className='tag tSel';t.textContent='✓ SELECIONADO'}else if(e.dataset.ttxt){t.className='tag '+e.dataset.tcls;t.innerHTML=e.dataset.ttxt}else{t.className='tag';t.textContent=''}}});
 }
-function lbOpen(id){$lb(id).classList.add('show');if(id==='lbChat')chatShown(true);if(id==='lbMail')lbRenderMail();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.ver}}
-function lbClose(id){$lb(id).classList.remove('show');if(id==='lbChat')chatShown(false)}
+function lbOpen(id){$lb(id).classList.add('show');fbUiWake();if(id==='lbChat')chatShown(true);if(id==='lbMail')lbRenderMail();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.ver}}
+function lbClose(id){$lb(id).classList.remove('show');fbUiWake();if(id==='lbChat')chatShown(false)}
 function lbRenderMail(){
   if(!LB.mail&&COMUNICADOS.length)LB.mail=(COMUNICADOS.find(c=>PROG.read.indexOf(c.id)<0)||COMUNICADOS[0]).id;
   const c=COMUNICADOS.find(x=>x.id===LB.mail);if(c&&PROG.read.indexOf(c.id)<0){PROG.read.push(c.id);progSave()}
@@ -4309,6 +4864,12 @@ function lbCfgName(){const i=$lb('lbNameIn'),b=$lb('lbNameOk'),n=PROG.tickets|0;
   $lb('lbNameMsg').textContent=n>0?('Você tem '+n+' Ticket'+(n>1?'s':'')+' de Codinome.'):'O nome só muda com um Ticket de Codinome (loja de ouro > Diversos).'}   // V137: nome travado
 function lbSaveName(inp,msg,after){const v=$lb(inp).value.replace(/\s+/g,' ').trim();if(v.length<2){$lb(msg).textContent='Use de 2 a 16 caracteres.';return}PROG.name=v.slice(0,16);progSave();after();lbRender()}
 function lbPlay(){
+  if(LB.cryon){
+    if(LB.mode!=='ai'){lbToast('Cryon só está disponível no treino');return}
+    if(FB_ZEPHY_VIS.disabled||AUTH.on){lbToast('Cryon indisponível nesta sessão');return}
+    if(!FB_CRYON_VIS.runtime){fbCryonWarm(true);lbToast(FB_CRYON_VIS.failed?'Arte do Cryon indisponível':'Carregando Cryon. Tente jogar novamente.');return}
+    LB.play='';FB_CRYON_VIS.menuRequested=true;chooseMode('ai');selectionPhase='player';selectHero('Lithorn');return;
+  }
   if(LB.mode==='ranked'){rkSelOpen();return}   // V140: RANQUEADO abre a tela de selecao (1 contra 1 / 2 contra 2)
   if(LB.mode==='boss'){lbToast('Grande Chefe chega em breve');return}
   if(LB.mode==='online'){chOpen();return}   // V136: CASUAL abre a tela com as opcoes (partida online / contra um amigo); a montaria e escolhida ao tocar numa delas
@@ -4322,7 +4883,7 @@ function lbPlay(){
   
   $lb('lbDetBtn').addEventListener('click',()=>mtOpen());
   $lb('lbStatsBtn').addEventListener('click',()=>lbOpen('lbStatsOv'));
-  document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}LB.mode=e.dataset.mode;lbRenderMode()};
+  document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}if(LB.cryon&&e.dataset.mode!=='ai'){lbToast('Escolha uma montaria oficial para jogar online');return}LB.mode=e.dataset.mode;lbRenderMode()};
     e.addEventListener('click',pick);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pick()}})});
   $lb('lbPlay').addEventListener('click',lbPlay);
   $lb('lbMailBtn').addEventListener('click',()=>lbOpen('lbMail'));
@@ -4509,8 +5070,8 @@ function peRender(win,leftWon){
   const L=document.getElementById('peL'),R=document.getElementById('peR'),T=document.getElementById('peTitle');
   T.textContent=win?'VITÓRIA':'DERROTA';T.className='peTitle '+(win?'win':'lose');
   const nmL=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ',nmR=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';
-  const fill=(el,h,won,who)=>{const im=el.querySelector('img'),sd=el.id==='peL'?'player':'enemy';peStop(el.id);im.src=won?stageOf(h,sd):'imagens/lapide.png';if(won)peVictory(el.id,h,sd);el.classList.toggle('won',won);el.classList.toggle('lost',!won);
-    el.querySelector('b').textContent=who+' · '+heroDisp(h).toUpperCase();el.querySelector('small').textContent=won?'VENCEDOR':'DERROTADO'};
+  const fill=(el,h,won,who)=>{const im=el.querySelector('img'),sd=el.id==='peL'?'player':'enemy';peStop(el.id);const cryonCard=fbCryonPortrait(sd);im.src=won?(cryonCard||stageOf(h,sd)):'imagens/lapide.png';if(won&&!cryonCard)peVictory(el.id,h,sd);el.classList.toggle('won',won);el.classList.toggle('lost',!won);
+    el.querySelector('b').textContent=who+' · '+(cryonCard?'CRYON · TESTE':heroDisp(h).toUpperCase());el.querySelector('small').textContent=won?'VENCEDOR':'DERROTADO'};
   fill(L,hero,leftWon,nmL);fill(R,enemyHero,!leftWon,nmR);
 }
 // ===================================================================================================================

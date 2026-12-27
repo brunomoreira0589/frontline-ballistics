@@ -861,7 +861,7 @@ function mapThumbHTML(m){   // miniatura montada com as próprias imagens do map
   for(const d of m.plats)if(!d.behind)h+=im(d.src,wxMap(d.cx)-d.w/2,d.cy-d.th/2,d.w);
   return h+'</div>';
 }
-function pbBuildMapBox(){const box=document.getElementById('pbMapBox'),nm=document.getElementById('pbMapName');box.className='pbMapBox spin';nm.className='';nm.textContent='\u00a0';box.innerHTML=Object.keys(MAPS).filter(id=>!MAPS[id].hidden).map(id=>mapThumbHTML(MAPS[id])).join('')}
+function pbBuildMapBox(finalMap){const box=document.getElementById('pbMapBox'),nm=document.getElementById('pbMapName');box.className='pbMapBox spin';nm.className='';nm.textContent='\u00a0';box.innerHTML=Object.keys(MAPS).filter(id=>!MAPS[id].hidden||id===finalMap).map(id=>mapThumbHTML(MAPS[id])).join('')}
 setTimeout(()=>{try{for(const id of Object.keys(MAPS)){const m=MAPS[id];for(const u of [m.bg,m.floor].concat(m.plats.map(d=>d.src).filter(Boolean))){const i=new Image();i.src=u}}}catch(_){}},1500);   // pré-carrega as miniaturas
 function drawHpBars(){const now=performance.now();for(const side of ['player','enemy']){if(now>hpBarUntil[side])continue;const x=side==='player'?visX('player',px):visX('enemy',ex),hp=side==='player'?php:ehp,y=ground(x)+13,w=92,h=11;cx.save();cx.fillStyle='rgba(8,15,25,.88)';cx.fillRect(x-w/2-2,y-2,w+4,h+4);cx.fillStyle=hp>55?'#36d66b':hp>25?'#ffd43b':'#ff4d4d';cx.fillRect(x-w/2,y,w*(hp/100),h);cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1;cx.strokeRect(x-w/2,y,w,h);cx.font='bold 10px Arial';cx.textAlign='center';cx.fillStyle='#fff';cx.fillText(hp+'%',x,y+9);cx.restore();}}
 // ===== V24: o ESPECIAL enche +1 a CADA TURNO do jogador (acertando ou errando). Máximo 3. (O turno em que o especial é usado também conta.) =====
@@ -3257,17 +3257,22 @@ function pbBuildItemSlots(){   // V37: UM quadro de sorteio no centro (os mesmos
 }
 function pbSlotEls(side,i){const d=document.getElementById('pbSlots'+side).children[i];return{box:d.querySelector('.pbBox'),img:d.querySelector('img'),name:d.querySelector('.pbName'),n:d.querySelector('.pbN'),s:d.querySelector('.pbS')}}
 function startPreBattle(){
-  pbClear();const tk=pbToken,T=PB_TIMING;
+  pbClear();
   drawItems();keepItemsOnce=true;   // sorteia agora; a partida usa exatamente estes itens
-    mapFinalId=fbCryonTest()&&FB_CRYON_VIS.compare?'caverna':pickMap();mapReadyP=applyMap(mapFinalId);   // V35: sorteia o CAMPO e já começa a carregar
-  pbFillSide('L',hero,online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ');pbFillSide('R',enemyHero,online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA');pbBuildItemSlots();
+  mapFinalId=fbCryonTest()&&FB_CRYON_VIS.compare?'caverna':pickMap();mapReadyP=applyMap(mapFinalId);
+  pbFillSide('L',hero,online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ');pbFillSide('R',enemyHero,online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA');
+  pbAnimate(items.player.map(i=>i.key),mapFinalId,()=>{pbCount.classList.remove('show');prebattle.classList.add('hidden');prebattle.classList.remove('go');prebattle.classList.remove('counting');enterBattle()});
+}
+// MP14: shared visual roulette. The caller supplies already selected items and map.
+function pbAnimate(finalItems,finalMap,onComplete){
+  const tk=pbToken,T=PB_TIMING;pbBuildItemSlots();
   prebattle.classList.remove('hidden');fbUiWake();prebattle.classList.remove('go');pbCount.classList.remove('show');pbSub.textContent='\u00a0';
   void prebattle.offsetWidth;prebattle.classList.add('go');
   // roleta: 4 casas (2 do jogador 1 + 2 do oponente); cada uma desacelera e trava em um horário
-  const cells=[];for(let i=0;i<ITEM_CFG.slots;i++)cells.push({el:pbSlotEls('C',i),final:items.player[i].key,pool:(i===0?ITEM_OFF:ITEM_DEF).map(k=>ITEM_KEYS.indexOf(k)),cur:0,state:'wait',timer:0,slot:i,side:'L'});for(const c of cells)c.cur=c.pool[Math.floor(Math.random()*c.pool.length)];   // V135: a casa 1 gira so entre ofensivos e a casa 2 so entre defensivos   // V37: 2 casas só (o sorteio vale para os dois)
+  const cells=[];for(let i=0;i<ITEM_CFG.slots;i++)cells.push({el:pbSlotEls('C',i),final:finalItems[i],pool:(i===0?ITEM_OFF:ITEM_DEF).map(k=>ITEM_KEYS.indexOf(k)),cur:0,state:'wait',timer:0,slot:i,side:'L'});for(const c of cells)c.cur=c.pool[Math.floor(Math.random()*c.pool.length)];   // V135: a casa 1 gira so entre ofensivos e a casa 2 so entre defensivos   // V37: 2 casas só (o sorteio vale para os dois)
   const setIcon=(c,idx)=>{c.cur=idx;c.el.img.src=ITEM_DEFS[ITEM_KEYS[idx]].img};
   for(const c of cells)setIcon(c,c.cur);
-    pbBuildMapBox();
+    pbBuildMapBox(finalMap);
   const t0=T.intro;   // quando a roleta começa
   pbAt(t0-500,()=>{pbSub.textContent='SORTEANDO: 1 OFENSIVO + 1 DEFENSIVO · OS MESMOS PARA OS DOIS...'},tk);
   pbAt(t0,()=>{
@@ -3295,13 +3300,13 @@ function startPreBattle(){
   });
     // V35: roleta do CAMPO DE BATALHA (a 5ª casa): gira entre os mapas, desacelera e trava no sorteado (o resultado já foi decidido pelo gerador combinado)
     {
-      const ids=Object.keys(MAPS).filter(id=>!MAPS[id].hidden),n=ids.length,fin=ids.indexOf(mapFinalId),box=document.getElementById('pbMapBox'),nameEl=document.getElementById('pbMapName'),ths=[...box.children];
+      const ids=Object.keys(MAPS).filter(id=>!MAPS[id].hidden||id===finalMap),n=ids.length,fin=ids.indexOf(finalMap),box=document.getElementById('pbMapBox'),nameEl=document.getElementById('pbMapName'),ths=[...box.children];
       let cur=Math.floor(Math.random()*n),state='wait',tmr=0;const show=i=>{cur=i;ths.forEach((t,j)=>t.classList.toggle('on',j===i))};show(cur);
       pbAt(t0,()=>{if(n>1){state='spin';tmr=setInterval(()=>{if(tk!==pbToken||state!=='spin')return;show((cur+1)%n)},110);pbTimers.push(tmr)}},tk);
       pbAt(t0+T.decelFirst+ITEM_CFG.slots*T.decelGap,()=>{
         state='decel';clearInterval(tmr);const steps=7,seq=[];let acc=0;for(let j=0;j<steps;j++){acc+=90+Math.pow(j/(steps-1),1.7)*300;seq.push(acc)}const sc=T.decelLen/acc;
         seq.forEach((at,j)=>pbAt(at*sc,()=>{
-          if(j===steps-1){show(fin);box.classList.remove('spin');box.classList.add('lock');nameEl.textContent=MAPS[mapFinalId].name;nameEl.classList.add('show');state='done';sndPlay('pb_trava',{rate:.9});if(pbGiro){pbGiro.stop(.05);pbGiro=null}}
+          if(j===steps-1){show(fin);box.classList.remove('spin');box.classList.add('lock');nameEl.textContent=MAPS[finalMap].name;nameEl.classList.add('show');state='done';sndPlay('pb_trava',{rate:.9});if(pbGiro){pbGiro.stop(.05);pbGiro=null}}
           else{show((fin+(steps-1-j))%n);pbTick()}
         },tk));
       },tk);
@@ -3316,7 +3321,7 @@ function startPreBattle(){
   }
   const tGo=tCount+T.countSecs*1000;
   pbAt(tGo,()=>{pbCountLbl.style.display='none';pbNum.className='pbNum ja';pbNum.textContent='J\u00c1!';pbNum.style.animation='none';void pbNum.offsetWidth;pbNum.style.animation='';sndPlay('cd_ja',{})},tk);
-  pbAt(tGo+750,()=>{pbCount.classList.remove('show');prebattle.classList.add('hidden');prebattle.classList.remove('go');prebattle.classList.remove('counting');enterBattle()},tk);
+  pbAt(tGo+750,onComplete,tk);
 }
 // ===== V24: MENU DE SOM (botão 🔊 nas telas de escolha e na batalha) =====
 const sndPanel=document.createElement('div');sndPanel.id='sndPanel';sndPanel.className='sndPanel';
@@ -6375,12 +6380,12 @@ function me(){return L.state?.players.find(p=>p.slot===L.slot)}
 function expired(){return L.phase==='battle'&&!!L.state?.deadline&&Date.now()+L.offset>=Date.parse(L.state.deadline)}
 function paint(){
   if(!L.active){bar.style.display='none';return}
-  const inGame=L.started||L.pre,needsHelp=!!L.pending||!!L.error||L.pre&&L.readyAt===Infinity;
+  const inGame=L.started||L.pre,needsHelp=!!L.pending||!!L.error||L.pre&&!L.preparing&&L.readyAt===Infinity;
   bar.style.display=inGame&&(needsHelp||L.phase==='prebattle'||L.phase==='finished'&&!L.started)?'flex':'none';
   $('v2Leave').style.display=L.phase==='prebattle'||L.phase==='finished'&&!L.presenting?'':'none';$('v2Leave').disabled=L.busy;
   $('v2Retry2').style.display=L.pending?'':'none';$('v2Retry2').disabled=L.busy;
   $('v2Sync').style.display=needsHelp&&!L.pending?'':'none';$('v2Sync').disabled=L.busy;
-  const label=L.error||(L.pre&&L.readyAt===Infinity?'Cenário indisponível · reconectar':null)||(L.pending?'Comando pendente · reenviar':null)||(L.phase==='prebattle'?(L.preparing?'Carregando cenário…':L.ready?'Aguardando adversário…':'Preparando batalha…'):L.phase==='finished'?'Partida encerrada':'Reconectando…');
+  const label=L.error||(L.pre&&!L.preparing&&L.readyAt===Infinity?'Cenário indisponível · reconectar':null)||(L.pending?'Comando pendente · reenviar':null)||(L.phase==='prebattle'?(L.preparing?'Carregando cenário…':L.ready?'Aguardando adversário…':'Preparando batalha…'):L.phase==='finished'?'Partida encerrada':'Reconectando…');
   $('v2Live').textContent=label;
   if(!inGame){
     if(L.waiting&&!L.error){NET.code=L.room;olShowRoom('Aguardando seu amigo');return}
@@ -6463,11 +6468,22 @@ function syncItems(s){
 }
 function prebattleShow(s){
   AUTH.on=true;AUTH.v2=true;AUTH.state={...s,my_slot:L.slot,phase:'prebattle'};online=true;mySide=side(L.slot);NET.battleOn=false;setHeroes(s);hideLobby();game.classList.add('hidden');
-  pbClear();pbFillSide('L',hero,L.slot===1?'VOCÊ':'OPONENTE');pbFillSide('R',enemyHero,L.slot===2?'VOCÊ':'OPONENTE');pbBuildItemSlots();
-  const p=s.players.find(p=>p.slot===L.slot);p.items.forEach((k,i)=>{const d=ITEM_DEFS[itemKey(k)];if(!d)return;const el=pbSlotEls('C',i);el.img.src=d.img;el.box.classList.remove('spin');el.box.classList.add('lock');el.n.textContent=d.name;el.s.textContent=d.sub;el.name.classList.add('show')});
-  $('pbMapBox').className='pbMapBox lock';$('pbMapBox').innerHTML=mapThumbHTML(MAPS[s.map_id]);$('pbMapBox').firstElementChild?.classList.add('on');$('pbMapName').textContent=MAPS[s.map_id].name;$('pbMapName').classList.add('show');
-  pbSub.textContent='MAPA E ITENS DO SERVIDOR · AGUARDANDO PRONTOS';prebattle.classList.remove('hidden');prebattle.classList.add('go');fbUiWake();L.pre=true;L.preparing=true;L.readyAt=Date.now()+2500;
-  const sid=L.session;mapFinalId=s.map_id;Promise.resolve(applyMap(s.map_id)).then(()=>{if(L.session!==sid||!L.pre)return;L.preparing=false;if(curMapId!==s.map_id){L.error='Não foi possível carregar o cenário.';L.readyAt=Infinity}else{L.readyAt=Math.max(L.readyAt,Date.now()+700)}paint()}).catch(e=>{if(L.session!==sid)return;L.preparing=false;L.readyAt=Infinity;notice(e.message||String(e))});
+  pbClear();pbFillSide('L',hero,L.slot===1?'VOCÊ':'OPONENTE');pbFillSide('R',enemyHero,L.slot===2?'VOCÊ':'OPONENTE');
+  const p=s.players.find(p=>p.slot===L.slot),finalItems=p.items.map(itemKey);
+  if(finalItems.length!==ITEM_CFG.slots||finalItems.some(k=>!ITEM_DEFS[k]))throw Error('Sorteio oficial inválido');
+  L.pre=true;L.preparing=true;L.readyAt=Infinity;const sid=L.session;let mapLoaded=false,animationDone=false;
+  const current=()=>L.session===sid&&L.pre&&L.phase==='prebattle';
+  const finishReady=()=>{if(current()&&mapLoaded&&animationDone){L.preparing=false;L.readyAt=Date.now();paint()}};
+  // Reconnection after sending ready must not replay a countdown that already completed.
+  if(L.ready||s.status==='finished'){
+    pbBuildItemSlots();finalItems.forEach((k,i)=>{const d=ITEM_DEFS[k],el=pbSlotEls('C',i);el.img.src=d.img;el.box.classList.remove('spin');el.box.classList.add('lock');el.n.textContent=d.name;el.s.textContent=d.sub;el.name.classList.add('show')});
+    $('pbMapBox').className='pbMapBox lock';$('pbMapBox').innerHTML=mapThumbHTML(MAPS[s.map_id]);$('pbMapBox').firstElementChild?.classList.add('on');$('pbMapName').textContent=MAPS[s.map_id].name;$('pbMapName').classList.add('show');
+    prebattle.classList.remove('hidden');prebattle.classList.add('go');fbUiWake();animationDone=true;
+    pbSub.textContent='AGUARDANDO ADVERSÁRIO…';
+  }else{
+    pbAnimate(finalItems,s.map_id,()=>{if(!current())return;animationDone=true;pbCount.classList.remove('show');prebattle.classList.remove('counting');pbSub.textContent=mapLoaded?'AGUARDANDO ADVERSÁRIO…':'CARREGANDO CENÁRIO…';finishReady()});
+  }
+  mapFinalId=s.map_id;Promise.resolve(applyMap(s.map_id)).then(()=>{if(!current())return;if(curMapId!==s.map_id){L.preparing=false;L.error='Não foi possível carregar o cenário.';notice(L.error);return}mapLoaded=true;finishReady()}).catch(e=>{if(!current())return;L.preparing=false;notice(e.message||String(e))});
 }
 async function begin(s){
   AUTH.on=true;AUTH.v2=true;AUTH.state={...s,my_slot:L.slot,phase:'aim'};online=true;mySide=side(L.slot);NET.battleOn=false;setHeroes(s);hideLobby();
@@ -6483,7 +6499,7 @@ function applyState(s,prev){
     if(old&&Math.abs(old.x-p.x)>.5&&Math.abs(old.x-p.x)<=60){const dur=clamp(Math.abs(old.x-p.x)*35,180,500);walkVis[sd]={from:visX(sd,old.x),to:p.x,start:now,dur,chain:false};walkEnd[sd]=now+dur;if(sd==='player'){moveStart=now;moveFxUntil=now+dur}else{enemyMoveStart=now;enemyMoveFxUntil=now+dur}}else if(!old||old.x!==p.x)walkVis[sd]=null;
     hpR[sd]=p.hp;hpMax[sd]=p.max_hp;hpSetPct(sd);en[sd]=p.energy;poisonLeft[sd]=p.poison||0;aimDir[sd]=p.facing;fbFreeze[sd]=p.freeze_turns||0;
     if(sd==='player'){px=p.x;facing=p.facing;special=Math.floor(p.energy*3/100)}else{ex=p.x;enemyFacing=p.facing;enemySpecial=Math.floor(p.energy*3/100)}
-    if(old&&old.hp!==p.hp){const poisoned=p.hp<old.hp&&old.poison>0&&p.poison<old.poison;hpBarUntil[sd]=now+3000;damageFx.push({x:p.x,y:p.y-70,dmg:Math.abs(old.hp-p.hp),label:(p.hp<old.hp?'-':'+')+Math.abs(old.hp-p.hp),kind:poisoned?'poison':p.hp<old.hp?'hit':'heal',heavy:false,mult:1,start:now})}
+    if(old&&old.hp!==p.hp&&!(L.phase==='finished'&&L.terminalKind==='surrender'&&s.winner===3-p.slot&&p.hp===0)){const poisoned=p.hp<old.hp&&old.poison>0&&p.poison<old.poison;hpBarUntil[sd]=now+3000;damageFx.push({x:p.x,y:p.y-70,dmg:Math.abs(old.hp-p.hp),label:(p.hp<old.hp?'-':'+')+Math.abs(old.hp-p.hp),kind:poisoned?'poison':p.hp<old.hp?'hit':'heal',heavy:false,mult:1,start:now})}
     if(old?.items)for(let i=0;i<p.items.length;i++)if(old.items[i]&&!p.items[i]){const key=itemKey(old.items[i]),d=ITEM_DEFS[key];if(d){itemVfx.push({side:sd,key,start:now,seed:Math.random()*100});showToast((sd===mySide?'Você':'O oponente')+' usou '+d.name,1800)}}
   }
   syncItems(s);wind=+s.wind||0;turn=side(s.turn_slot);turnNo=s.turn_no;stepsThisTurn=s.players.find(p=>p.slot===s.turn_slot)?.steps_used||0;
@@ -6643,7 +6659,7 @@ async function ingestNow(r){
     // Snapshot already includes all revisions, even if action history was capped at 32.
     L.cursor=Math.max(L.cursor,r.state.revision);
     L.visualState=r.state;applyState(r.state,shown);
-  }else{if(!L.pre)prebattleShow(r.state);L.pre=true;pbSub.textContent='PRÉ-BATALHA ENCERRADA · SAIA PARA TENTAR NOVAMENTE'}
+  }else{if(!L.pre)prebattleShow(r.state);pbClear();L.pre=true;L.preparing=false;pbSub.textContent='PRÉ-BATALHA ENCERRADA · SAIA PARA TENTAR NOVAMENTE'}
   paint();
 }
 function syncPayload(){return {after:L.cursor,floor:L.fHash,obstacles:L.oHash}}

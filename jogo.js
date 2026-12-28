@@ -713,10 +713,26 @@ function addCrater(x,y,power=1,rOverride=0){
   if(!terrainLayer)buildTerrainLayer();
   else{const tc=terrainLayer.getContext('2d'),scenario=fbCen05Stage();if(!scenario)carveCrater(tc,c);carveMask(c,tc);if(scenario)FrontlineCenarios.syncRemoved(scenario,tc,GM);terrainCutCount=craters.length}
 }
+// CEN05B3.3: arte lateral exclusiva do Ignarok, fora da superficie caminhavel.
+const fbIgnEdgeArt=['esq','dir'].map(side=>{const img=new Image();img.src='imagens/cenarios/caldeira_ignarok/precipicio_'+side+'_b33.png';return img});
+function fbDrawIgnEdgeArt(){
+  if(curMapId!=='cen05_ignarok'||!fbCen05Stage()||!GM)return;
+  for(let side=0;side<2;side++){
+    const img=fbIgnEdgeArt[side],edge=side?GM_W-1:0,dx=side?GM_W:-48;
+    if(!img.complete||img.naturalWidth!==48||img.naturalHeight!==GM_H||CAM.x>=dx+48||CAM.x+CAM.w<=dx)continue;
+    let start=-1;
+    for(let y=0;y<=GM_H;y++){
+      const solid=y<GM_H&&GM[y*GM_W+edge];
+      if(solid&&start<0)start=y;
+      if(!solid&&start>=0){cx.drawImage(img,0,start,48,y-start,dx,start,48,y-start);start=-1}
+    }
+  }
+}
 function drawTerrainLayer(){
   const ready=groundImg.complete&&groundImg.naturalWidth>0;
   if(!terrainLayer||terrainCutCount!==craters.length||(ready&&!terrainLayerHasImage))buildTerrainLayer();
-  cx.drawImage(terrainLayer,CAM.x,0,CAM.w,GM_H,CAM.x,0,CAM.w,GM_H);   // V146: so o trecho visivel do mundo
+  fbDrawIgnEdgeArt();
+  const l=Math.max(0,CAM.x),r=Math.min(WORLD_W,CAM.x+CAM.w);if(r>l)cx.drawImage(terrainLayer,l,0,r-l,GM_H,l,0,r-l,GM_H);   // V146: so o trecho visivel do mundo
 }
 // ===== V16: ilhas flutuantes (terreno destrutível no AR, estilo Gunbound) =====
 // Cada ilha é um terreno independente: imagem + máscara de colisão + buracos próprios. Tiros batem nela (atrapalham a mira) e abrem buracos até ela sumir.
@@ -2172,13 +2188,23 @@ let skyImg=new Image();skyImg.src='imagens/cenario_ceu_lyra_largo.jpg';   // V14
 // Com o projétil em altura normal a câmera fica parada (idêntica à V26). Ao terminar o tiro, volta suavemente ao enquadramento normal.
 const CAM_TOP_MARGIN=70,CAM_HARD_MARGIN=24,CAM_FOLLOW=.28,CAM_RETURN=.12;   // margem desejada | margem mínima (o projétil nunca passa dela) | suavidade ao seguir | ao voltar
 let CAM={x:0,fx:0,y:0,z:1,w:900,h:470,on:false,last:0,lastTx:450,holdUntil:0};   // V146: x = camera horizontal (inteira, para tudo alinhar); fx = valor suave
+// CEN05B3.1: margem exclusivamente visual; nunca altera coordenadas fisicas.
+const CAM_EDGE_PAD=120;
+function camBounds(w,newStage){const pad=newStage?CAM_EDGE_PAD:0;return [-pad,WORLD_W+pad-w]}
+function camClamp(x,w,newStage){const [lo,hi]=camBounds(w,newStage);return Math.max(lo,Math.min(hi,x))}
+function camSafeFrame(a,b,overview){
+  const nearLeft=Math.min(a,b)<CAM_EDGE_PAD,nearRight=Math.max(a,b)>WORLD_W-CAM_EDGE_PAD;
+  const left=overview?Math.min(a,b)-90:a-90,right=overview?Math.max(a,b)+90:a+90;
+  return {left:nearLeft&& (overview||a<CAM_EDGE_PAD)?Math.min(left,-CAM_EDGE_PAD):left,right:nearRight&&(overview||a>WORLD_W-CAM_EDGE_PAD)?Math.max(right,WORLD_W+CAM_EDGE_PAD):right};
+}
 function camUpdate(){
   const now=performance.now(),dt=Math.min(64,CAM.last?now-CAM.last:16.7);CAM.last=now;
   const trk=shot?shot:(bombs.length?bombs.reduce((a,b)=>b.y<a.y?b:a):null);   // V36: sem tiro em voo, acompanha a bomba mais alta
   const active=!!(trk&&!gameOver);
   const newStage=!!fbCen05Stage(),locked=newStage&&!!aimDrag&&!active;
   const overview=newStage&&!active&&!gameOver&&(now>=CAM.holdUntil||aimPanel||charging)&&(!holdState.dir||aimPanel||charging);
-  const desired=overview?Math.min(1,VIEW_W/Math.min(WORLD_W,Math.max(VIEW_W,Math.abs(px-ex)+180))):1;
+  const a=turn==='enemy'?ex:px,b=turn==='enemy'?px:ex,frame=camSafeFrame(a,b,overview);
+  const desired=overview?Math.min(1,VIEW_W/Math.max(VIEW_W,frame.right-frame.left)):1;
   // Keep pointer-to-world mapping stable during a sling gesture.
   if(!locked){CAM.z=newStage?CAM.z+(desired-CAM.z)*(1-Math.exp(-dt/105)):1;if(Math.abs(CAM.z-desired)<.001)CAM.z=desired;CAM.w=VIEW_W/CAM.z;CAM.h=470/CAM.z}
   const baseY=470-CAM.h;
@@ -2191,10 +2217,14 @@ function camUpdate(){
   if(active){CAM.lastTx=trk.x;CAM.holdUntil=now+800;tx=Math.max(0,Math.min(WORLD_W-VIEW_W,trk.x-VIEW_W/2))}
   else if(now<CAM.holdUntil)tx=Math.max(0,Math.min(WORLD_W-VIEW_W,CAM.lastTx-VIEW_W/2));
   else tx=camFocusX(false);
-  if(overview)tx=Math.max(0,Math.min(WORLD_W-CAM.w,(px+ex-CAM.w)/2));
+  if(overview)tx=camClamp((frame.left+frame.right-CAM.w)/2,CAM.w,newStage);
+  else if(newStage&&!active&&now>=CAM.holdUntil&&!gameOver){
+    if(a<CAM_EDGE_PAD)tx=Math.min(tx,-CAM_EDGE_PAD*(1-a/CAM_EDGE_PAD));
+    if(a>WORLD_W-CAM_EDGE_PAD)tx=Math.max(tx,WORLD_W-CAM.w+CAM_EDGE_PAD*(1-(WORLD_W-a)/CAM_EDGE_PAD));
+  }
   const kx=1-Math.pow(1-(active?CAM_FOLLOW:.08),dt/16.667);
   CAM.fx+=(tx-CAM.fx)*kx;if(Math.abs(tx-CAM.fx)<.3)CAM.fx=tx;
-  if(!locked){CAM.x=Math.max(0,Math.min(WORLD_W-CAM.w,Math.round(CAM.fx)));if(overview&&Math.abs(CAM.z-desired)<.001){const lo=Math.max(0,Math.max(px,ex)+90-CAM.w),hi=Math.min(WORLD_W-CAM.w,Math.min(px,ex)-90);if(lo<=hi)CAM.x=Math.max(lo,Math.min(hi,CAM.x));CAM.fx=CAM.x}}
+  if(!locked){CAM.x=camClamp(Math.round(CAM.fx),CAM.w,newStage);if(overview&&Math.abs(CAM.z-desired)<.001){const [min,max]=camBounds(CAM.w,newStage),lo=Math.max(min,frame.right-CAM.w),hi=Math.min(max,frame.left);if(lo<=hi)CAM.x=Math.max(lo,Math.min(hi,CAM.x));CAM.fx=CAM.x}}
   CAM.on=CAM.y!==0||CAM.x!==0;
 }
 function camFocusX(raw){   // enquadramento da vez: o jogador ativo; se os dois cabem na tela (com 45 de margem) centraliza entre os dois
@@ -2262,12 +2292,22 @@ function drawSky(g){
   if(vh>0){if(SKYB&&SKYB.src===skyImg.src)g.drawImage(SKYB.cv,sx0*SKYB.sx,(topW+extU)*sy*SKYB.sy,sxw*SKYB.sx,vh*sy*SKYB.sy,CAM.x,topW,VIEW_W,vh);else g.drawImage(skyImg,sx0,(topW+extU)*sy,sxw,vh*sy,CAM.x,topW,VIEW_W,vh)}
 }
 function draw(){if(game.classList.contains('hidden')){drawStarted=false;return}try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}}
+function fbCameraExtendBackground(g,scenario){
+  // Extend only the decorative background, never the terrain or collision mask.
+  const w=g.canvas.width,h=g.canvas.height,z=CAM.z;
+  const left=Math.max(0,Math.min(w,Math.round(-CAM.x*z))),right=Math.max(0,Math.min(w,Math.round((CAM.x+CAM.w-WORLD_W)*z)));
+  if(!left&&!right)return;
+  g.save();g.setTransform(1,0,0,1,0,0);
+  if(left&&2*left<=w){g.save();g.translate(2*left,0);g.scale(-1,1);g.drawImage(g.canvas,left,0,left,h,left,0,left,h);g.restore()}
+  if(right&&2*right<=w){const edge=w-right;g.save();g.translate(2*edge,0);g.scale(-1,1);g.drawImage(g.canvas,edge-right,0,right,h,edge-right,0,right,h);g.restore()}
+  g.restore();
+}
 function draw0(){
   const tn=performance.now();perfTick(tn);fbVfxCall('setQuality',PERF.k);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
   syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();
   canvasLayer(cx,()=>{
     const scenario=fbCen05Stage();
-    if(scenario)canvasFx(cx,'cen05-fundo',()=>FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k));else drawSky(cx);
+    if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);fbCameraExtendBackground(cx,scenario)});else drawSky(cx);
     drawPlatforms(true);drawTerrainLayer();
     if(scenario)canvasFx(cx,'cen05-frente',()=>FrontlineCenarios.drawFront(cx,scenario,CAM,tn,PERF.k,GM));
     drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();

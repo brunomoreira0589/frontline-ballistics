@@ -542,7 +542,7 @@ const me=progMe(),quit=surrenderSide===me&&!NET.woSelf,oppQuit=surrenderSide&&su
 function showEndScreen(){
   if(endShown||game.classList.contains('hidden'))return;
   {const w=defRemain();if(w>0&&!surrenderSide&&!fellSide){clearTimeout(endTimer);endTimer=setTimeout(showEndScreen,w);return}}   // V68: deixa a derrota terminar
-  if(ehp<=0||php<=0)triggerDefeatFx();endShown=true;stopTurnClock();try{dcStop()}catch(_){}
+  if(!surrenderSide&&(ehp<=0||php<=0))triggerDefeatFx();endShown=true;stopTurnClock();try{dcStop()}catch(_){}
   const playerWon=surrenderSide?(surrenderSide==='enemy'):ehp<=0;let win,who;
   if(online){win=(mySide==='player')===playerWon;who=win?'VOC\u00ca VENCEU O COMBATE':'VOC\u00ca FOI DERROTADO'}
   else{win=playerWon;who=win?'A IA FOI DERROTADA':'VOC\u00ca FOI DERROTADO'}
@@ -6676,7 +6676,7 @@ function pollBattle(){
 }
 async function retry(){
   if(!L.pending)return;const p=L.pending;
-  try{const result=await rpc('command',p);L.pending=null;persist();if(!L.session)L.session=p.session_id;if(result?.session_id===p.session_id&&result?.state)await ingest(result);else await sync()}
+  try{const result=await rpc('command',p);if(!L.session)L.session=p.session_id;if(result?.session_id===p.session_id&&result?.state)await ingest(result);else await sync();L.pending=null;persist()}
   catch(e){if(['P0001','22P02','22003','42501'].includes(e.code)){L.pending=null;L.timeoutRev=null;persist();try{await sync()}catch(_){} }throw e}
 }
 async function send(kind,cmd={}){
@@ -6690,7 +6690,13 @@ window.authFace=d=>AUTH.v2?command('face',{dir:d<0?-1:1}):original.face(d);
 window.authFire=()=>{if(!AUTH.v2)return original.fire();if(!canAct())return;if(power<3){openAimPanel();return}const kind=attackMode==='special'?'special':'normal',p={angle:clamp(+angle.value,0,120),power:clamp(power,0,100)};if(kind==='special'&&me()?.energy<100)return;command(kind,p);resetAimUI()};
 window.authHoldTick=()=>{if(!AUTH.v2)return original.hold();if(!holdState.dir||!canAct())return;const sd=side(L.slot),now=performance.now();if(now-holdState.t0>=HOLD_MS&&now>=walkEnd[sd]&&stepsThisTurn<(me()?.freeze_turns?6:10))window.authMove(holdState.dir)};
 window.fbV2UseItem=(sd,i,ai)=>{if(!ai&&sd===mySide&&canAct()&&me()?.items[i]&&me()?.item_turn!==L.state.turn_no)command('item',{slot:i});return false};
-window.authSurrender=()=>{if(!AUTH.v2)return original.surrender();closeSurrender();command('surrender',{},true)};
+window.authSurrender=()=>{if(!AUTH.v2)return original.surrender();
+  if(L.phase!=='battle'||!L.session)return;
+  if(L.busy||L.pending||L.presenting){showToast('Aguarde a ação em andamento e confirme novamente.',1800);return}
+  const sid=L.session;holdState.dir=0;closeSurrender();
+  // Surrender is terminal: wait for an in-flight sync and use the current revision of the same battle.
+  return run(()=>{if(L.session===sid&&L.phase==='battle'&&!L.presenting)return send('surrender',{})});
+};
 window.authEndScreen=()=>{if(!AUTH.v2)return original.end();PROG_M.done=true;$('rkEnd').style.display='none';endAgain.textContent='VOLTAR AO LOBBY';
  if(L.state.winner==null){endOverlay.className='endOverlay lose show';endWho.textContent='PARTIDA ENCERRADA · SEM VENCEDOR';$('peTitle').textContent='EMPATE';$('peTitle').className='peTitle';for(const id of ['peL','peR']){const el=$(id);peStop(id);el.classList.remove('won');el.classList.add('lost');el.querySelector('img').src='imagens/lapide.png';el.querySelector('small').textContent='EMPATE'}}
  const r=L.reward,box=$('rkEnd'),h=me()?.hero;
@@ -6740,7 +6746,13 @@ function startNative(msg,mode=Q.ranked?'ranked':'casual',action='search',code=''
   return run(async()=>{
     await account();const remembered=restoreSession();
     if(remembered){let recovered=null;try{recovered=await rpc('sync',{session_id:remembered,after:0,floor:null,obstacles:null})}catch(e){if(!['P0001','22P02','42501'].includes(e.code))throw e;saveSession(null)}
-    if(recovered?.state){await ingest(recovered);if(L.pending&&L.pending.session_id===remembered)await retry();if(L.cancelRequested)await cancelNow();return}}
+    if(recovered?.state){
+      // A new search must not reopen a completed battle stored by a previous browser session.
+      if(recovered.phase==='finished'||recovered.state.status==='finished'){
+        saveSession(null);if(L.pending?.session_id===remembered){L.pending=null;persist()}
+        void accPull().then(()=>rkMeQuiet()).catch(e=>logErr('mp15-perfil',e));
+      }else{await ingest(recovered);if(L.pending&&L.pending.session_id===remembered)await retry();if(L.cancelRequested)await cancelNow();return}
+    }}
     const r=await rpc('resume',{after:0,floor:null,obstacles:null});
     if(r?.status==='matched'){await ingest(r);if(L.cancelRequested)await cancelNow();else if(L.pending)await retry();return}
     if(L.pending){await retry();if(L.started||L.pre)return}

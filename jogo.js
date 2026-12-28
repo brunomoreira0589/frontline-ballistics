@@ -1303,6 +1303,21 @@ function applyReact(el,side){
                          :'brightness('+(1+.9*k).toFixed(2)+') hue-rotate('+(190*(u<.75?1:Math.max(0,1-(u-.75)/.25))).toFixed(0)+'deg) saturate('+(1+.8*k).toFixed(2)+') drop-shadow(0 0 '+(16*k).toFixed(0)+'px rgba(120,230,255,'+k.toFixed(2)+'))')+' drop-shadow(0 6px 5px rgba(0,0,0,.4))';
   el._rx=true;
 }
+// COM04A: measure all lines including outline before placing feedback in the viewport.
+function hitFeedbackPosition(g,f,size,txt,x,y,now){
+  const hs=f.tier&&HIT_STYLE[f.tier],lines=[{txt,size,weight:900,dy:0,sw:Math.max(6,size*.22)}];
+  if(hs){const ls=Math.round(hs.size*aimK*(f.tier==='perfect'?(1+.1*Math.sin(now/80)):1));lines.push({txt:FBRegras.FEEDBACK.labels[f.tier],size:ls,weight:900,dy:-size*.78,sw:Math.max(4,ls*.26)})}
+  if(f.mult>=1.05){const top=f.mult>=1.15,ls=Math.round((top?16:14)*aimK);lines.push({txt:(top?'MAX HEIGHT \u00d7':'HEIGHT \u00d7')+f.mult.toFixed(2),size:ls,weight:800,dy:size*.74,sw:Math.max(3,ls*.25)})}
+  let half=0,top=0,bottom=0;
+  g.save();try{g.textAlign='center';g.textBaseline='middle';for(const l of lines){
+    g.font=l.weight+' '+l.size+'px Arial';const m=g.measureText(l.txt),pad=l.sw/2+3;
+    half=Math.max(half,m.width/2+pad,(m.actualBoundingBoxLeft||0)+pad,(m.actualBoundingBoxRight||0)+pad);
+    top=Math.min(top,l.dy-Math.max(l.size/2,m.actualBoundingBoxAscent||0)-pad);
+    bottom=Math.max(bottom,l.dy+Math.max(l.size/2,m.actualBoundingBoxDescent||0)+pad);
+  }}finally{g.restore()}
+  const w=g.canvas.width,h=g.canvas.height;
+  return {x:Math.max(CAM.x+half,Math.min(CAM.x+w-half,x)),y:Math.max(CAM.y-top,Math.min(CAM.y+h-bottom,y))};
+}
 const DMG_COUNT_MS=550;   // V135: duracao da contagem 0 -> dano
 function drawHitFx(){
   if(!fxCx)return;
@@ -1317,7 +1332,7 @@ function drawHitFx(){
       pop=el<DMG_COUNT_MS?.85+.2*q:1+.42*Math.max(0,1-(el-DMG_COUNT_MS)/260)*(1+.25*Math.sin((el-DMG_COUNT_MS)/28))}
     else pop=t<.12?.45+(t/.12)*.95:(t<.26?1.4-((t-.12)/.14)*.4:1);
     const rise=1-Math.pow(1-Math.min(1,t/.8),3),a=t<.65?1:Math.max(0,1-(t-.65)/.35);
-    const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:(f.kind==='miss'?30:44)):40))*aimK*pop,x=Math.max(CAM.x+36,Math.min(CAM.x+VIEW_W-36,f.x)),y=f.y-rise*34*aimK,txt=cuTxt||f.label||('-'+f.dmg);
+    const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:(f.kind==='miss'?30:44)):40))*aimK*pop,txt=cuTxt||f.label||('-'+f.dmg),{x,y}=hitFeedbackPosition(G,f,size,txt,f.x,f.y-rise*34*aimK,now);
     G.save();G.globalAlpha=a;G.translate(x,y);G.font='900 '+size+'px Arial';G.textAlign='center';G.textBaseline='middle';G.lineJoin='round';
     G.lineWidth=Math.max(6,size*.22);G.strokeStyle=f.kind==='miss'?'#10151c':'#2a0a06';G.strokeText(txt,0,0);
     const gr=G.createLinearGradient(0,-size/2,0,size/2);if(f.kind==='heal'){gr.addColorStop(0,'#eaffd0');gr.addColorStop(.5,'#7ff08a');gr.addColorStop(1,'#18b04a')}else if(f.kind==='poison'){gr.addColorStop(0,'#eaffb8');gr.addColorStop(.5,'#8cf04a');gr.addColorStop(1,'#1e9a2c')}else if(f.kind==='block'){gr.addColorStop(0,'#e6fbff');gr.addColorStop(.5,'#7fe3ff');gr.addColorStop(1,'#2a8fd6')}else if(f.kind==='miss'){gr.addColorStop(0,'#f1f4f8');gr.addColorStop(.5,'#b9c2cd');gr.addColorStop(1,'#7b8794')}else{gr.addColorStop(0,'#fff3a0');gr.addColorStop(.5,'#ffc83a');gr.addColorStop(1,'#ff6a1a')}
@@ -2105,8 +2120,33 @@ function camFocusX(raw){   // enquadramento da vez: o jogador ativo; se os dois 
   return Math.max(0,Math.min(WORLD_W-VIEW_W,left));
 }
 function camSnap(){CAM.fx=camFocusX(true);CAM.x=Math.round(CAM.fx);CAM.y=0;CAM.holdUntil=0;CAM.on=CAM.x!==0}
-function camBegin(g){if(!g||!CAM.on)return;g.save();g.translate(-CAM.x,-CAM.y)}
-function camEnd(g){if(!g||!CAM.on)return;g.restore()}
+// COM04A: isolate canvas state; a failed impact/particle renderer must never
+// leave a camera translation, clip or alpha active on subsequent frames.
+const FB_CANVAS_STACK=new WeakMap();
+function canvasStack(g){
+  let st=FB_CANVAS_STACK.get(g);if(st)return st;
+  const save=g.save.bind(g),restore=g.restore.bind(g);
+  st={depth:0,floor:0,save,restore};
+  g.save=function(){save();st.depth++};
+  g.restore=function(){if(st.depth>st.floor){restore();st.depth--}};
+  FB_CANVAS_STACK.set(g,st);return st;
+}
+function canvasScope(g,paint){
+  const st=canvasStack(g),depth=st.depth,floor=st.floor;
+  st.save();st.depth++;st.floor=st.depth;
+  try{return paint()}
+  finally{st.floor=floor;while(st.depth>depth){st.restore();st.depth--}}
+}
+function canvasLayer(g,paint){
+  if(!g)return;
+  canvasStack(g);
+  // Clear in DEVICE/canvas coordinates, not world coordinates (even when the camera moves).
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,g.canvas.width,g.canvas.height);g.beginPath();
+  try{canvasScope(g,()=>{g.translate(-CAM.x,-CAM.y);paint()})}
+  finally{g.setTransform(1,0,0,1,0,0)}
+}
+function canvasFx(g,tag,paint){try{canvasScope(g,paint)}catch(e){logErr(tag,e)}}
 // ===== V31: CENÁRIO ÚNICO (cenário + céu em UMA imagem) =====
 // imagens/cenario_ceu_lyra_largo.jpg é o cenário sem chão com o céu continuando para cima (mesma imagem, sem emenda nem diferença de tom).
 // A parte de baixo (a que aparece com a câmera parada) é exatamente o cenário original; o que fica acima só aparece quando a câmera sobe.
@@ -2138,7 +2178,24 @@ function drawSky(g){
   if(vh>0){if(SKYB&&SKYB.src===skyImg.src)g.drawImage(SKYB.cv,sx0*SKYB.sx,(topW+extU)*sy*SKYB.sy,sxw*SKYB.sx,vh*sy*SKYB.sy,CAM.x,topW,VIEW_W,vh);else g.drawImage(skyImg,sx0,(topW+extU)*sy,sxw,vh*sy,CAM.x,topW,VIEW_W,vh)}
 }
 function draw(){if(game.classList.contains('hidden')){drawStarted=false;return}try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}}
-function draw0(){{const tn=performance.now();perfTick(tn);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}}syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();cx.clearRect(0,0,900,470);camBegin(cx);drawSky(cx);drawPlatforms(true);drawTerrainLayer();drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}drawBombs();camEnd(cx);ensureFxCanvas();if(fxCx){fxCx.clearRect(0,0,900,470);camBegin(fxCx)}drawPoisonClouds();try{drawStorms()}catch(e){logErr('tempestade',e)}drawDebrisFx();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawRockFx();try{drawNfx()}catch(e){logErr('nfx',e)}drawAimOverlay();drawEmoFx();drawHitFx();fbDrawHitboxes(fxCx);camEnd(fxCx);if(aimCx){aimCx.clearRect(0,0,900,470);camBegin(aimCx);drawSling();camEnd(aimCx)}applyShake();requestAnimationFrame(draw)}
+function draw0(){
+  const tn=performance.now();perfTick(tn);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
+  syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();
+  canvasLayer(cx,()=>{
+    drawSky(cx);drawPlatforms(true);drawTerrainLayer();drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();
+    if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}
+    drawBombs();
+  });
+  ensureFxCanvas();
+  canvasLayer(fxCx,()=>{
+    drawPoisonClouds();canvasFx(fxCx,'tempestade',drawStorms);
+    drawDebrisFx();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawRockFx();
+    canvasFx(fxCx,'nfx',drawNfx);
+    drawAimOverlay();drawEmoFx();drawHitFx();fbDrawHitboxes(fxCx);
+  });
+  canvasLayer(aimCx,drawSling);
+  applyShake();requestAnimationFrame(draw)
+}
 // ===== Walking: wider stride, max steps per turn, and the pit rule =====
 const CHAR_K=CHAR_SCALE/0.8;   // fator em relação ao tamanho da V16: a passada e a altura máxima de subida acompanham o tamanho do personagem
 const MAX_STEPS=10;   // V57: passos vêm da tabela HERO_STEP_BASE (início do script). 10 passos por turno
@@ -3197,7 +3254,7 @@ function extraImpact(b,impact,type){
 }
 function drawBombs(){
   for(const b0 of bombs){
-    if(b0.kind==='extra'){try{nfxTrailEmit(b0);drawProjectile(b0)}catch(e){logErr('eco-desenho',e)}continue}   // V120: o Eco usa o desenho e o rastro do ataque padrão do herói
+    if(b0.kind==='extra'){canvasFx(cx,'eco-desenho',()=>{nfxTrailEmit(b0);drawProjectile(b0)});continue}   // V120: o Eco usa o desenho e o rastro do ataque padrão do herói
     const b=b0.rx!==undefined?Object.assign({},b0,{x:b0.rx,y:b0.ry}):b0;   // V56: posição suavizada durante a câmera lenta
     for(let i=0;i<b.trail.length;i++){const q=b.trail[i],u=(i+1)/b.trail.length;cx.beginPath();cx.arc(q.x,q.y,(1.2+2.6*u)*CHAR_SCALE*1.5,0,Math.PI*2);cx.fillStyle='rgba(255,'+Math.round(110+100*u)+',50,'+(.1+.4*u).toFixed(2)+')';cx.fill()}
     cx.save();cx.translate(b.x,b.y);cx.rotate(b.rot);
@@ -4238,7 +4295,7 @@ function nfxBall(g,spr,x,y,r,a){if(a<=.004)return;g.globalAlpha=a;g.drawImage(sp
 function drawNfx(){
   if(!fxCx)return;
   const g=fxCx,now=performance.now(),TAU=Math.PI*2,S=CHAR_SCALE;
-  try{drawImpactPunch(g,now)}catch(e){logErr('impacto',e)}
+  canvasFx(g,'impacto',()=>drawImpactPunch(g,now))
   // ----- partículas do rastro -----
   if(nfxP.length){
     nfxP=nfxP.filter(q=>now-q.t<q.l);

@@ -267,7 +267,7 @@ function fbBalancePush(side,ix,shotDir){
     if(slippingOffLedge(nx,dir))break;
   }
   if(side==='player')px=nx;else ex=nx;
-  if(nx!==x)walkVis[side]={from:x,to:nx,start:performance.now(),dur:220};
+  if(nx!==x){walkVis[side]={from:x,to:nx,start:performance.now(),dur:220};fbVfxCall('push','Cryon',x,nx,ground(x)-20,performance.now())}
   if(slippingOffLedge(nx,dir))startFall(side);
 }
 function hpStatsOf(side){if(AUTH.v2){const p=AUTH.state?.players.find(p=>p.slot===(side==='player'?1:2));if(p)return {max_hp:p.max_hp,atk:p.atk,def:p.def,mov:p.mov}}if(fbBalanceActive())return FBRegras.BAL.stats(MASTERY_MP[side]||0);try{return FBRegras.stats(hpHeroOf(side),MASTERY_MP[side]||0)}catch(_){return{max_hp:800,atk:60,def:60,mov:50}}}
@@ -579,7 +579,7 @@ function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot
 function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve(false)).then(ok=>{if(t===pbToken&&ok&&curMapId===mapFinalId){pbHideCount();prebattle.classList.add('hidden');prebattle.classList.remove('go');pbLocalActions(false);enterBattleNow()}})}
 function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
 function backSelect(){FB_CRYON_VIS.sides={player:false,enemy:false};FB_CRYON_VIS.compare=false;if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
-function reset(){try{v46Reset()}catch(_){}turnNo=0;walkEnd={player:0,enemy:0};holdState.dir=0;if(!online){soloWindSeed=1+Math.floor(gameRng()*2147483646);soloWindTurn=1;wind=0;}debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=wxMap(135);ex=wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
+function reset(){try{v46Reset()}catch(_){}turnNo=0;walkEnd={player:0,enemy:0};holdState.dir=0;if(!online){soloWindSeed=1+Math.floor(gameRng()*2147483646);soloWindTurn=1;wind=0;}debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');const scenario=fbCen05Stage();px=scenario?scenario.m.spawns[0]:wxMap(135);ex=scenario?scenario.m.spawns[1]:wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
 function windUI(){   // V77: atualiza o indicador de vento (direção, força, cor, velocidade das rajadas e medidor)
   const w=+wind||0,m=Math.abs(w),box=document.getElementById('hudWind');if(!box)return;
   const lv=m<.1?0:m<1?1:m<1.8?2:m<2.4?3:4,words=['CALMO','BRISA','MODERADO','FORTE','TEMPESTADE'];
@@ -624,6 +624,7 @@ function carveCrater(tc,c){
   tc.save();tc.globalCompositeOperation='destination-out';tc.beginPath();tc.arc(c.x,c.y,c.r,0,Math.PI*2);tc.fill();tc.restore();
 }
 function buildTerrainLayer(){
+  const scenario=fbCen05Stage();
   const layer=document.createElement('canvas');layer.width=GM_W;layer.height=GM_H;const tc=layer.getContext('2d');
   const ready=groundImg.complete&&groundImg.naturalWidth>0;
   tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
@@ -642,7 +643,9 @@ function buildTerrainLayer(){
   // V56: a máscara da Selva agora é a própria linha de pisada (sem arbustos); o filtro da V55 foi removido.
   for(let x=0;x<GM_W;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];
   try{islandInit()}catch(e){logErr('ilhas',e)}
-  for(const c of craters){if(c.authMask){if(AUTH.v2)window.fbV2Floor(tc);else authReapply(tc);continue}if(c.col||c.chip)islandApplyClear(c,tc);else{carveCrater(tc,c);carveMask(c,tc)}}
+  if(scenario)FrontlineCenarios.resetForeground(scenario);
+  for(const c of craters){if(c.authMask){if(AUTH.v2)window.fbV2Floor(tc);else authReapply(tc);continue}if(c.col||c.chip)islandApplyClear(c,tc);else{if(!scenario)carveCrater(tc,c);carveMask(c,tc)}}
+  if(scenario)FrontlineCenarios.syncRemoved(scenario,tc,GM);
   terrainLayer=layer;terrainLayerHasImage=ready;terrainCutCount=craters.length;
 }
 // ===== V29: FRAGMENTOS NA DESTRUIÇÃO DO CENÁRIO =====
@@ -708,7 +711,7 @@ function addCrater(x,y,power=1,rOverride=0){
   if(r>=8&&(!GM||y>=ground(cx0)-6))c.bowl=true;   // V135: tigela rasa e larga; se o impacto foi ACIMA do chao (barriga de saliencia) mantem o circulo
   spawnTerrainDebris(c);craters.push(c);
   if(!terrainLayer)buildTerrainLayer();
-  else{const tc=terrainLayer.getContext('2d');carveCrater(tc,c);carveMask(c,tc);terrainCutCount=craters.length}
+  else{const tc=terrainLayer.getContext('2d'),scenario=fbCen05Stage();if(!scenario)carveCrater(tc,c);carveMask(c,tc);if(scenario)FrontlineCenarios.syncRemoved(scenario,tc,GM);terrainCutCount=craters.length}
 }
 function drawTerrainLayer(){
   const ready=groundImg.complete&&groundImg.naturalWidth>0;
@@ -817,6 +820,12 @@ const MAPS={
       chao:{x:0,y:170,w:900,h:300,mask:CEU_FLOOR_MASK},plats:[],islands:true,walkLo:8,walkHi:892,
       weight:()=>1}
 };
+// CEN05A: catalogo exclusivo do Treino, sem alterar MAPS oficial nem o gateway.
+let cen05Active=null;
+function fbCen05Local(){return !online&&!AUTH.on}
+function fbCen05Stage(){return fbCen05Local()&&cen05Active?.m.id===curMapId?cen05Active:null}
+function fbMapFor(id){return Object.hasOwn(MAPS,id)?MAPS[id]:(fbCen05Local()&&window.FrontlineCenarios&&Object.hasOwn(FrontlineCenarios.maps,id)?FrontlineCenarios.maps[id]:null)}
+function fbMapPool(finalMap){return fbCen05Local()&&window.FrontlineCenarios&&Object.hasOwn(FrontlineCenarios.maps,finalMap)?FrontlineCenarios.ids:Object.keys(MAPS).filter(id=>!MAPS[id].hidden||id===finalMap)}
 let curMapId='ceu',mapFinalId='ceu',mapReadyP=Promise.resolve(),mapLoadGeneration=0,mapCommittedId=null;
   CHAO=thickenFloor(MAPS.ceu);   // V85: piso inicial (antes era o campo clássico, removido)
 // COM01: stage images independently; a late request must not replace a newer arena.
@@ -860,9 +869,17 @@ function worldChao(c){   // V146: piso 1,25x mais largo (imagem e mascara), cent
 function worldPlats(m){return m._wp||(m._wp=m.plats.map(d=>Object.assign({},d,{cx:wxMap(d.cx)})))}   // obstaculos (pilar/dolmen) mudam de lugar, nao de tamanho
 // COM01: commit sky, floor, geometry and obstacles together only after all assets are ready.
 async function applyMap(id,{strict=false,current=()=>true}={}){
-  const generation=++mapLoadGeneration,m=Object.hasOwn(MAPS,id)?MAPS[id]:null;
-  if(!m){if(strict)return false;return applyMap('ceu',{current})}
+  const generation=++mapLoadGeneration,m=fbMapFor(id);
+  if(!m){if(strict||String(id).startsWith('cen05_'))return false;return applyMap('ceu',{current})}
   const valid=()=>generation===mapLoadGeneration&&current();
+  if(m.cen05){
+    const a=await FrontlineCenarios.prepare(m,loadMapImg,()=>valid()&&fbCen05Local());
+    if(!a||!valid()||!fbCen05Local()){if(valid())netLog('mapa '+id+' não carregou');return false}
+    skyImg=a.images.bg;groundImg=a.images.floor;cen05Active=a;
+    curMapId=m.id;mapCommittedId=m.id;CHAO=m.chao;MAPW={lo:m.walkLo,hi:m.walkHi};
+    PLATFORM_DEFS=[];SKY_TOP_FILL=m.skyTop;terrainLayer=null;
+    return true;
+  }
   const stage=(old,src)=>old?.complete&&old.naturalWidth>0&&old.src.endsWith(src)?old:new Image();
   const sky=stage(skyImg,m.bg),floor=stage(groundImg,m.floor);
   const props=m.plats.filter(d=>d.mask&&d.src).map(d=>[d,stage(d.img,d.src)]);
@@ -870,7 +887,7 @@ async function applyMap(id,{strict=false,current=()=>true}={}){
   if(!valid())return false;
   if(!loaded.every(Boolean)){netLog('mapa '+id+' não carregou');return !strict&&id!=='ceu'?applyMap('ceu',{current}):false}
   const chao=worldChao(thickenFloor(m)); // geometry before committing visual references
-  skyImg=sky;groundImg=floor;for(const [d,img] of props)d.img=img;
+  skyImg=sky;groundImg=floor;cen05Active=null;for(const [d,img] of props)d.img=img;
   // worldPlats caches descriptors; refresh their Image references after successful load.
   m._wp=null;const platforms=worldPlats(m);
   curMapId=m.id;mapCommittedId=m.id;CHAO=chao;MAPW={lo:wxMap(m.walkLo||50),hi:wxMap(m.walkHi||850)};
@@ -878,13 +895,18 @@ async function applyMap(id,{strict=false,current=()=>true}={}){
   return true;
 }
 function pickMap(){
+  if(fbCen05Local()&&window.FrontlineCenarios){
+    const forced=new URLSearchParams(location.search).get('cenario');
+    if(forced!=='classico')return FrontlineCenarios.choose(gameRng,forced);
+  }
   const ids=Object.keys(MAPS).filter(id=>!MAPS[id].hidden);
   // Current V2 gateway draws uniformly from the official catalogue. Keep legacy P2P weights unchanged.
   if(!online||AUTH.v2)return ids[Math.min(ids.length-1,Math.floor(gameRng()*ids.length))];
   const w=ids.map(id=>Math.max(0,MAPS[id].weight(hero,enemyHero)));let r=gameRng()*w.reduce((a,b)=>a+b,0);
   for(let i=0;i<ids.length;i++){r-=w[i];if(r<0)return ids[i]}return ids[0];
 }
-function mapThumbHTML(m){   // miniatura montada com as próprias imagens do mapa (sem arquivo extra)
+function mapThumbHTML(m){   // miniatura montada com as próprias imagens do mapa
+  if(m.cen05)return '<div class="mapTh" style="background-image:url(\''+m.thumb+'\');background-size:cover;background-position:center"></div>';
   const px=x=>((x-(WORLD_W-VIEW_W)/2)/9).toFixed(2),py=y=>(y/4.7).toFixed(2),im=(src,x,y,w)=>'<img alt="" src="'+src+'" style="left:'+px(x)+'%;top:'+py(y)+'%;width:'+px(w)+'%">';
   let h='<div class="mapTh" style="background-size:'+Math.round(WORLD_W/VIEW_W*100)+'% auto;background-image:url(\''+m.bg+'\')">';
   for(const d of m.plats)if(d.behind)h+=im(d.src,wxMap(d.cx)-d.w/2,d.cy-d.th/2,d.w);
@@ -892,7 +914,7 @@ function mapThumbHTML(m){   // miniatura montada com as próprias imagens do map
   for(const d of m.plats)if(!d.behind)h+=im(d.src,wxMap(d.cx)-d.w/2,d.cy-d.th/2,d.w);
   return h+'</div>';
 }
-function pbBuildMapBox(finalMap){const box=document.getElementById('pbMapBox'),nm=document.getElementById('pbMapName');box.className='pbMapBox spin';nm.className='';nm.textContent='\u00a0';box.innerHTML=Object.keys(MAPS).filter(id=>!MAPS[id].hidden||id===finalMap).map(id=>mapThumbHTML(MAPS[id])).join('')}
+function pbBuildMapBox(finalMap){const box=document.getElementById('pbMapBox'),nm=document.getElementById('pbMapName');box.className='pbMapBox spin';nm.className='';nm.textContent='\u00a0';box.innerHTML=fbMapPool(finalMap).map(id=>mapThumbHTML(fbMapFor(id))).join('')}
 setTimeout(()=>{try{for(const id of Object.keys(MAPS)){const m=MAPS[id];for(const u of [m.bg,m.floor].concat(m.plats.map(d=>d.src).filter(Boolean))){const i=new Image();i.src=u}}}catch(_){}},1500);   // pré-carrega as miniaturas
 function drawHpBars(){const now=performance.now();for(const side of ['player','enemy']){if(now>hpBarUntil[side])continue;const x=side==='player'?visX('player',px):visX('enemy',ex),hp=side==='player'?php:ehp,y=ground(x)+13,w=92,h=11;cx.save();cx.fillStyle='rgba(8,15,25,.88)';cx.fillRect(x-w/2-2,y-2,w+4,h+4);cx.fillStyle=hp>55?'#36d66b':hp>25?'#ffd43b':'#ff4d4d';cx.fillRect(x-w/2,y,w*(hp/100),h);cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1;cx.strokeRect(x-w/2,y,w,h);cx.font='bold 10px Arial';cx.textAlign='center';cx.fillStyle='#fff';cx.fillText(hp+'%',x,y+9);cx.restore();}}
 // ===== V24: o ESPECIAL enche +1 a CADA TURNO do jogador (acertando ou errando). Máximo 3. (O turno em que o especial é usado também conta.) =====
@@ -924,7 +946,7 @@ function drawImpactPunch(g,now){
       g.strokeStyle='rgba(255,255,255,'+(.45*(1-u))+')';g.lineWidth=(2.5*(1-u)+.5)*S;g.beginPath();g.arc(f.x,f.y,(18+70*e)*S*f.k,0,TAU);g.stroke()}
     g.restore()}
 }
-function addHitFx(x,y,dmg,heavy,k,mult,tier){const now=performance.now();try{addImpactPunch(x,y,dmg,heavy||tier==='perfect')}catch(_){}damageFx.push({x,y:y-(132*CHAR_SCALE+26),dmg,heavy:!!heavy,mult:mult||1,tier:tier||null,dur:tier?FBRegras.FEEDBACK.duration_ms:1500,start:now});hitFx.push({x,y:y-25*CHAR_SCALE,start:now,k:k||1});}   // V124: tier = qualidade do acerto (rótulo); o PERFECT também reforça o tremor
+function addHitFx(x,y,dmg,heavy,k,mult,tier,element){const now=performance.now(),custom=fbVfxHas(element);if(!custom)try{addImpactPunch(x,y,dmg,heavy||tier==='perfect')}catch(_){}damageFx.push({x,y:y-(132*CHAR_SCALE+26),dmg,heavy:!!heavy,mult:mult||1,tier:tier||null,dur:tier?FBRegras.FEEDBACK.duration_ms:1500,start:now});if(!custom)hitFx.push({x,y:y-25*CHAR_SCALE,start:now,k:k||1});}   // V124: tier = qualidade do acerto (rótulo); o PERFECT também reforça o tremor
 const SHOW_MISS_FX=true;   // V124: false = não mostra o 'MISS!' quando o tiro erra (o resto do feedback continua)
 function addMissFx(x,y){   // V124: 'MISS!' no ponto onde o tiro caiu sem causar dano
   if(!SHOW_MISS_FX)return;const now=performance.now();damageFx.push({x,y:Math.min(y,430)-34,dmg:0,label:FBRegras.FEEDBACK.labels.miss,kind:'miss',heavy:false,mult:1,tier:null,dur:FBRegras.FEEDBACK.duration_ms,start:now});
@@ -969,6 +991,7 @@ function dolmenQuakeCraters(x,yRef,onTarget){   // V57: onTarget=true quando o g
 // ===== V26: efeito do TERREMOTO: anéis de poeira no chão, rachaduras incandescentes, pedras voando, poeira e tremor forte =====
 let quakeFx=[];
 function addQuakeFx(x,y,onGround){
+  if(fbVfxHas('Lithorn')){shakeDur=950;shakeAmp=13;shakeUntil=performance.now()+950;return}
   const now=performance.now(),R=Math.random,gy=onGround?Math.min(ground(Math.max(0,Math.min(WORLD_W,x))),440):y,rocks=[],dust=[],cracks=[];
   for(let i=0;i<26;i++)rocks.push({a:-Math.PI/2+(R()-.5)*1.9,sp:2.2+R()*6.4,sz:2.6+R()*4.4,rot:R()*6.28,vr:(R()-.5)*.35,life:900+R()*900,glow:R()<.4,ox:(R()-.5)*110});
   for(let i=0;i<16;i++)dust.push({ox:(R()-.5)*200,sz:16+R()*22,delay:R()*260,life:900+R()*700,rise:14+R()*42,drift:(R()-.5)*44});
@@ -1004,6 +1027,7 @@ function drawQuakeFx(){
 // ===== V24: GRANDE EXPLOSÃO (especial do Ignarok): clarão, bola de fogo, onda de choque, coluna de fumaça em cogumelo, estilhaços e brasas =====
 let boomFx=[];const BOOM_Z=1.15;   // BOOM_Z = tamanho da explosão (1 = padrão). Aumente para ficar maior
 function addBigExplosion(x,y,dir){
+  if(fbVfxHas('Ignarok')){shakeDur=640;shakeAmp=15;shakeUntil=performance.now()+shakeDur;return}
   const now=performance.now(),R=Math.random,Z=BOOM_Z,P={flames:[],smoke:[],cap:[],debris:[],embers:[]};
   for(let i=0;i<18;i++)P.flames.push({a:-Math.PI/2+(R()-.5)*2.4,d:(6+R()*50)*Z,sz:(24+R()*34)*Z,delay:R()*140,life:520+R()*420,rise:(16+R()*70)*Z});
   for(let i=0;i<14;i++)P.smoke.push({ox:(R()-.5)*34*Z,sz:(22+R()*26)*Z,delay:100+i*36+R()*60,life:1000+R()*700,rise:(70+R()*110)*Z,drift:(R()-.5)*30*Z});
@@ -1059,7 +1083,10 @@ function drawBoomFx(){
 }
 // ===== V24: rajada de faíscas / cacos de gelo quando um ataque comum acerta =====
 let burstFx=[];
-function addHitBurst(x,y,hero){
+function addHitBurst(x,y,hero,coveredByDirect=false,legacyOnly=false){
+  // An illustrated direct attack already renders its primary effect on the target.
+  if(!legacyOnly&&coveredByDirect&&(hero==='Cryon'||hero==='Ignarok'||hero==='Zephy'||hero==='Lithorn'||hero==='Venex')&&fbVfxHas(hero))return;
+  if(!legacyOnly&&fbVfxCall('hit',hero,x,y,performance.now()))return;
   const now=performance.now(),R=Math.random,fire=(hero==='Ignarok'||hero==='Lithorn'),parts=[];
   for(let i=0;i<(fire?18:15);i++)parts.push({a:fire?(-Math.PI/2+(R()-.5)*Math.PI*1.6):(R()*Math.PI*2),sp:(2+R()*4.6)*CHAR_SCALE*1.3,size:(1.5+R()*2.4)*CHAR_SCALE*1.5,life:380+R()*340,rot:R()*6.28});
   burstFx.push({x,y,start:now,fire,parts});
@@ -1688,7 +1715,7 @@ function fbZephyPaint(hv,el,info){
    r.draw('Zephy',g,{x:OX+dx-AX*K,y:OY-dy-AY*K,scale:K,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbModeAt)/1000),
     fireElapsed:firing?fireAge+.12:null,gender:pilotOf(side)==='f'?'F':'M',
-    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Zephy')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
   hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
@@ -1751,10 +1778,11 @@ function fbVenexPaint(hv,el,info){
    r.draw('Venex',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbVenexModeAt)/1000),
     fireElapsed:firing?fireAge:null,gender:pilotOf(side)==='f'?'F':'M',
-    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Venex')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
-  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  const contact=fbCen05Stage()&&!fallStart[side]?FrontlineCenarios.contactOffset(cx,'Venex',x,(side==='enemy'&&(aiming||firing))?0:slope,face,ground,solidAt):0;
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+contact*sy+'px';
   hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
   // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
   hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
@@ -1814,10 +1842,11 @@ function fbIgnarokPaint(hv,el,info){
    r.draw('Ignarok',g,{x:OX-AX*K,y:OY-AY*K,scale:K,pilotCompensation,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbIgnarokModeAt)/1000),
     fireElapsed:firing?fireAge+.12:null,gender:pilotOf(side)==='f'?'F':'M',
-    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Ignarok')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
-  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  const contact=fbCen05Stage()&&!fallStart[side]?FrontlineCenarios.contactOffset(cx,'Ignarok',x,(side==='enemy'&&(aiming||firing))?0:slope,face,ground,solidAt):0;
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+contact*sy+'px';
   hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
   // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
   hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
@@ -1877,10 +1906,11 @@ function fbLithornPaint(hv,el,info){
    r.draw('Lithorn',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbLithornModeAt)/1000),
     fireElapsed:firing?fireAge+.26:null,gender:pilotOf(side)==='f'?'F':'M',
-    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Lithorn')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
-  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  const contact=fbCen05Stage()&&!fallStart[side]?FrontlineCenarios.contactOffset(cx,'Lithorn',x,(side==='enemy'&&(aiming||firing))?0:slope,face,ground,solidAt):0;
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+contact*sy+'px';
   hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
   // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
   hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
@@ -1978,10 +2008,11 @@ function fbCryonPaint(hv,el,info){
    r.draw('Cryon',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbCryonModeAt)/1000),
     fireElapsed:firing?fireAge+.26:null,gender:pilotOf(side)==='f'?'F':'M',
-    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:true,demoProjectile:false});
+    power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Cryon')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
-  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+'px';
+  const contact=fbCen05Stage()&&!fallStart[side]?FrontlineCenarios.contactOffset(cx,'Cryon',x,(side==='enemy'&&(aiming||firing))?0:slope,face,ground,solidAt):0;
+  hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+contact*sy+'px';
   hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
   // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
   hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
@@ -2179,10 +2210,14 @@ function drawSky(g){
 }
 function draw(){if(game.classList.contains('hidden')){drawStarted=false;return}try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}}
 function draw0(){
-  const tn=performance.now();perfTick(tn);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
+  const tn=performance.now();perfTick(tn);fbVfxCall('setQuality',PERF.k);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
   syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();
   canvasLayer(cx,()=>{
-    drawSky(cx);drawPlatforms(true);drawTerrainLayer();drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();
+    const scenario=fbCen05Stage();
+    if(scenario)canvasFx(cx,'cen05-fundo',()=>FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k));else drawSky(cx);
+    drawPlatforms(true);drawTerrainLayer();
+    if(scenario)canvasFx(cx,'cen05-frente',()=>FrontlineCenarios.drawFront(cx,scenario,CAM,tn,PERF.k,GM));
+    drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();
     if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}
     drawBombs();
   });
@@ -2191,6 +2226,7 @@ function draw0(){
     drawPoisonClouds();canvasFx(fxCx,'tempestade',drawStorms);
     drawDebrisFx();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawRockFx();
     canvasFx(fxCx,'nfx',drawNfx);
+    canvasFx(fxCx,'elemental-vfx',()=>fbVfxOverlay(fxCx,tn));
     drawAimOverlay();drawEmoFx();drawHitFx();fbDrawHitboxes(fxCx);
   });
   canvasLayer(aimCx,drawSling);
@@ -2570,7 +2606,7 @@ function projectileSpec(p){
 function launch(player,p){if(gameOver||turnFired)return;const enemyTurn=online&&turn==='enemy';if(enemyTurn)player=false;
     // V12: jogador humano atira na direção escolhida (aimDir); a IA continua atirando para a esquerda. Online: o oponente humano é o lado 'enemy'.
 const human=player||enemyTurn,humanSide=enemyTurn?'enemy':'player';
-  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:enemyFacing,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=combatTilt(sd0,sx),aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,false),str=speedForRange(p*PWR_MAX_DIST/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y),currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*PWR_MAX_DIST/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;takeItemShots(sd0,shot);if(usingSpecial){try{enSpend(player?'player':'enemy')}catch(e){logErr('energia',e)}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
+  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:enemyFacing,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=combatTilt(sd0,sx),aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,false),str=speedForRange(p*PWR_MAX_DIST/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y),currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*PWR_MAX_DIST/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,actualHero:fbBalanceActive()?fbBalanceHero(sd0):shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;takeItemShots(sd0,shot);if(usingSpecial){try{enSpend(player?'player':'enemy')}catch(e){logErr('energia',e)}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
 // ===================================================================================================================
 // V67: fogo realista do ícone do especial (partículas com brilho aditivo; nada de arquivo de imagem)
 const SPFIRE=(function(){
@@ -2636,13 +2672,13 @@ function spfEnsure(){
     el._spf={el,icon,b,f,sys:SPFIRE.make((w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}),D:0};
     SPF.list.push(el._spf);
   }
-  if(!SPF.raf&&SPF.list.some(o=>o.el.classList.contains('ready'))){SPF.last=performance.now();SPF.raf=requestAnimationFrame(spfLoop)}
+  if(!SPF.raf&&SPF.list.some(o=>o.el.classList.contains('ready')&&!o.el.classList.contains('fbCryonAtk')&&!o.el.classList.contains('fbIgnarokAtk')&&!o.el.classList.contains('fbZephyAtk')&&!o.el.classList.contains('fbLithornAtk')&&!o.el.classList.contains('fbVenexAtk'))){SPF.last=performance.now();SPF.raf=requestAnimationFrame(spfLoop)}
 }
 function spfLoop(now){
   SPF.raf=0;let any=false;const dt=Math.min(.05,Math.max(0,(now-SPF.last)/1000));SPF.last=now;
   const still=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   for(const o of SPF.list){
-    if(!o.el.classList.contains('ready')||!o.el.offsetParent)continue;any=true;
+    if(!o.el.classList.contains('ready')||o.el.classList.contains('fbCryonAtk')||o.el.classList.contains('fbIgnarokAtk')||o.el.classList.contains('fbZephyAtk')||o.el.classList.contains('fbLithornAtk')||o.el.classList.contains('fbVenexAtk')||!o.el.offsetParent)continue;any=true;
     const D=o.icon.offsetWidth||40,dp=Math.min(window.devicePixelRatio||1,2),W=Math.round(D*2.4),H=Math.round(D*3),cxI=o.icon.offsetLeft+o.icon.offsetWidth/2,cyI=o.icon.offsetTop+o.icon.offsetHeight/2,cy=H-D*.85;
     if(o.D!==D){o.D=D;for(const c of [o.b,o.f]){c.width=Math.round(W*dp);c.height=Math.round(H*dp);c.style.width=W+'px';c.style.height=H+'px'}}
     for(const c of [o.b,o.f]){c.style.left=(cxI-W/2)+'px';c.style.top=(cyI-cy)+'px'}
@@ -2652,13 +2688,13 @@ function spfLoop(now){
   if(any&&!still)SPF.raf=requestAnimationFrame(spfLoop);
 }
 function applyAttackUI(){
-  const side=uiSide(),h=side==='enemy'?enemyHero:hero,key=heroKey(h);
+  const side=uiSide(),h=side==='enemy'?enemyHero:hero,key=heroKey(h),visual=fbBalanceHero(side);
   const human=(turn==='player'||online),spec=side==='enemy'?enemySpecial:special;
-  const iN='imagens/ic_normal_'+key+'.png',iS='imagens/ic_especial_'+key+'.png';
+  const gfxN=fbVfxCall('icon',visual,'normal'),gfxS=fbVfxCall('icon',visual,'special'),iN=gfxN||'imagens/ic_normal_'+key+'.png',iS=gfxS||'imagens/ic_especial_'+key+'.png';
   for(const [el,f] of [[icNormal,iN],[mIcNormal,iN],[icSpecial,iS],[mIcSpecial,iS]])if(el&&!el.src.endsWith(f))el.src=f;
   const selN=human&&attackMode==='normal',selS=human&&attackMode==='special',ready=spec>=3;
   for(const el of [normal,mNormal])if(el)el.classList.toggle('sel',selN);
-  for(const el of [specialBtn,mSpecial])if(el){el.classList.toggle('sel',selS);el.classList.toggle('ready',ready)}
+  for(const el of [specialBtn,mSpecial])if(el){el.classList.toggle('sel',selS);el.classList.toggle('ready',ready);el.classList.toggle('fbCryonAtk',visual==='Cryon'&&!!gfxS);el.classList.toggle('fbIgnarokAtk',visual==='Ignarok'&&!!gfxS);el.classList.toggle('fbZephyAtk',visual==='Zephy'&&!!gfxS);el.classList.toggle('fbLithornAtk',visual==='Lithorn'&&!!gfxS);el.classList.toggle('fbVenexAtk',visual==='Venex'&&!!gfxS)}
   try{spfEnsure()}catch(e){logErr('fogo-icone',e)}
   // V117: os 3 cristais do botão do especial saíram; a energia (0-100) aparece na barra do HUD, abaixo da vida
   {const sm=specialBtn&&specialBtn.querySelector('small');if(sm){const t=fbBalanceActive()?({Ignarok:'×1,65',Lithorn:'×1,50',Venex:'VENENO',Zephy:'4 RAIOS',Cryon:'GEADA'}[fbBalanceHero(side)]||'×1,50'):specialLabel(h);if(sm.textContent!==t)sm.textContent=t}}   // V116: mostra o multiplicador do especial
@@ -2720,8 +2756,8 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   const floorAtImpact=impactX>=0&&impactX<=WORLD_W?ground(impactX):9999;
   const underHit=!!(impact&&impact.under&&impactType==='terrain'),craterY=underHit?impactY:floorAtImpact,fxY=underHit?impactY:Math.min(impactY,floorAtImpact);   // V45: tiro pela barriga: cratera e efeito no ponto real do impacto
   if(vSpecial||zSpecial||(bal&&balSk.crater_radius_px===0)){}
-  else if(impactType==='terrain'){hitFx.push({x:impactX,y:fxY-4,start:performance.now(),heavy:shotAttack==='special',k:fxK});if(dSpecial){if(bal)addCrater(impactX,craterY,1,craterR);else lithornSpecialCrater(impactX,underHit?impactY:undefined);addQuakeFx(impactX,underHit?impactY:0,!underHit)}else{addCrater(impactX,craterY,(shotAttack==='special'?1.55:1),craterR);if(shotAttack==='special'&&shotHero==='Ignarok')addBigExplosion(impactX,fxY-8,shot.dir||(wasPlayer?1:-1))}}
-  else if(impactType==='platform'){hitFx.push({x:impactX,y:impactY,start:performance.now(),heavy:shotAttack==='special',k:fxK});damagePlatform(impact.plat,impactX,impactY,shotAttack==='special');if(shotAttack==='special'&&shotHero==='Ignarok')addBigExplosion(impactX,impactY,shot.dir||(wasPlayer?1:-1));if(dSpecial)addQuakeFx(impactX,impactY,false)}
+  else if(impactType==='terrain'){if(!fbVfxHas(realHero))hitFx.push({x:impactX,y:fxY-4,start:performance.now(),heavy:shotAttack==='special',k:fxK});if(dSpecial){if(bal)addCrater(impactX,craterY,1,craterR);else lithornSpecialCrater(impactX,underHit?impactY:undefined);addQuakeFx(impactX,underHit?impactY:0,!underHit)}else{addCrater(impactX,craterY,(shotAttack==='special'?1.55:1),craterR);if(shotAttack==='special'&&shotHero==='Ignarok')addBigExplosion(impactX,fxY-8,shot.dir||(wasPlayer?1:-1))}}
+  else if(impactType==='platform'){if(!fbVfxHas(realHero))hitFx.push({x:impactX,y:impactY,start:performance.now(),heavy:shotAttack==='special',k:fxK});damagePlatform(impact.plat,impactX,impactY,shotAttack==='special');if(shotAttack==='special'&&shotHero==='Ignarok')addBigExplosion(impactX,impactY,shot.dir||(wasPlayer?1:-1));if(dSpecial)addQuakeFx(impactX,impactY,false)}
   else if(directHit&&kSpecial){addCrater(impactX,floorAtImpact,1,craterR)}   // V27/V121: o especial do Ignarok que acerta o oponente também destrói o cenário, agora com a cratera aprovada de 45 px
   else if(directHit&&dSpecial){if(bal)addCrater(impactX,floorAtImpact,1,craterR);else lithornSpecialCrater(impactX,undefined)}   // V36/V121: o especial do Lithorn destrói o chão MESMO acertando o alvo (o grande diferencial dele): cratera aprovada de 70 px
   else if(directHit&&floorAtImpact-impactY<=craterReach){addCrater(impactX,floorAtImpact,(shotAttack==='special'?1.55:1),craterR)}
@@ -2730,11 +2766,11 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   if(hit&&!vSpecial&&!zSpecial){
     const baseDmg=baseDmgOf(shotHero,shotAttack),attackerStats=CHARACTER_STATS[shotHero]||{attack:5,defense:5},targetHero=wasPlayer?enemyHero:hero,defenderStats=CHARACTER_STATS[targetHero]||{attack:5,defense:5},attackMultiplier=1+(attackerStats.attack-5)*.075,defenseMultiplier=1-(defenderStats.defense-5)*.05,atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',chipA=itemFx[atkSide].atk>0?ITEM_CFG.atk:1,chipD=itemFx[defSide].def>0?ITEM_CFG.def:1,blocked=itemFx[defSide].shield>0,dmg=nrm?nrm.dmg:(blocked?0:HP_K*Math.max(1,Math.round(baseDmg*attackMultiplier*defenseMultiplier*hMult*chipA*chipD))),dirS0=shot.dir||(wasPlayer?1:-1),boomDone=!!(impactType==='terrain'||impactType==='platform')&&shotAttack==='special'&&(shotHero==='Ignarok'||shotHero==='Lithorn');
     const ix=directHit?(impactX+tx)/2:tx,iy=directHit?(impactY+ty)/2:ty;
-    if(shotAttack==='special'){if(crySpecial||bal&&realHero==='Venex'){if(!blocked){addHitReact(defSide,dirS0,shotHero);addHitBurst(ix,iy,crySpecial?'Zephy':'Venex')}}else addSpecialImpactFx(ix,iy,shotHero,defSide,dirS0,blocked,boomDone)}
-    else if(!blocked){addHitReact(defSide,dirS0,shotHero);addHitBurst(directHit?impactX:tx,directHit?impactY:ty,shotHero);shakeDur=170;shakeAmp=4;shakeUntil=performance.now()+170}
+    if(shotAttack==='special'){if(crySpecial||bal&&realHero==='Venex'){if(!blocked){addHitReact(defSide,dirS0,fbVfxHero(realHero,shotHero));addHitBurst(ix,iy,fbVfxHero(realHero,crySpecial?'Zephy':'Venex'),directHit)}}else addSpecialImpactFx(ix,iy,shotHero,defSide,dirS0,blocked,boomDone)}
+    else if(!blocked){addHitReact(defSide,dirS0,fbVfxHero(realHero,shotHero));addHitBurst(directHit?impactX:tx,directHit?impactY:ty,fbVfxHero(realHero,shotHero),directHit);shakeDur=170;shakeAmp=4;shakeUntil=performance.now()+170}
     {const tX2=wasPlayer?ex:px;
       if(blocked){addBlockFx(defSide,tX2)}
-      else{hpApply(defSide,dmg);if(!bal&&shotAttack==='normal'&&shotHero==='Venex'&&dmg>0)poisonApply(defSide);if(bal&&shotAttack==='special'&&hpR[defSide]>0&&nrm&&FBRegras.BAL.qualified(nrm.tier,dmg)){if(realHero==='Venex')fbBalancePoison(defSide);if(crySpecial){fbFreeze[defSide]=1;fbBalancePush(defSide,impactX,dirS0);if(!fellSide)showToast('LENTIDÃO · 6 PASSOS',1800)}}try{progDmg(wasPlayer?'player':'enemy',Math.round(dmg/HP_K))}catch(_){}hpBarUntil[defSide]=performance.now()+3000;addHitFx(tX2,ground(tX2),dmg,shotAttack==='special',fxK,nrm?nrm.hm:hMult,nrm?nrm.tier:null);if((wasPlayer?ehp:php)<=0)triggerDefeatFx()}}
+      else{hpApply(defSide,dmg);if(!bal&&shotAttack==='normal'&&shotHero==='Venex'&&dmg>0)poisonApply(defSide);if(bal&&shotAttack==='special'&&hpR[defSide]>0&&nrm&&FBRegras.BAL.qualified(nrm.tier,dmg)){if(realHero==='Venex')fbBalancePoison(defSide);if(crySpecial){fbFreeze[defSide]=1;fbBalancePush(defSide,impactX,dirS0);if(!fellSide)showToast('LENTIDÃO · 6 PASSOS',1800)}}try{progDmg(wasPlayer?'player':'enemy',Math.round(dmg/HP_K))}catch(_){}hpBarUntil[defSide]=performance.now()+3000;addHitFx(tX2,ground(tX2),dmg,shotAttack==='special',fxK,nrm?nrm.hm:hMult,nrm?nrm.tier:null,realHero);if((wasPlayer?ehp:php)<=0)triggerDefeatFx()}}
     update();
   }
   if(nrm&&!nrm.hit){try{addMissFx(impactX,impactY)}catch(_){}}   // V124: errou o alvo: MISS!
@@ -2975,7 +3011,7 @@ function drawItemFx(){
     if(fx.atk>0){   // aura de fogo + setas subindo
       const r=b.w*.62*(1+.06*Math.sin(T*5)),gr=g.createRadialGradient(c0x,c0y,r*.2,c0x,c0y,r);gr.addColorStop(0,'rgba(255,140,40,0)');gr.addColorStop(.72,'rgba(255,120,30,.24)');gr.addColorStop(1,'rgba(255,70,20,0)');g.fillStyle=gr;g.beginPath();g.ellipse(c0x,c0y,r,r*.82,0,0,TAU);g.fill();
       for(let i=0;i<3;i++){const u=(T*.85+i/3)%1;g.globalAlpha=Math.sin(u*Math.PI)*.9;g.fillStyle='rgb(255,176,64)';arrow(c0x+(i-1)*b.w*.3,b.yb-u*b.h*1.05,5.5)}g.globalAlpha=1}
-    if(pz>0){   // V123: veneno: aura verde pulsante + 3 gotas subindo
+    if(pz>0&&!fbVfxCall('poisonStatus','Venex',g,c0x,c0y,b.w,b.h,now)){   // V123: fallback da aura e gotas
       const r=b.w*.6*(1+.07*Math.sin(T*3.2)),gr=g.createRadialGradient(c0x,c0y,r*.2,c0x,c0y,r);gr.addColorStop(0,'rgba(120,255,80,0)');gr.addColorStop(.7,'rgba(110,240,70,.26)');gr.addColorStop(1,'rgba(60,200,40,0)');g.fillStyle=gr;g.beginPath();g.ellipse(c0x,c0y,r,r*.82,0,0,TAU);g.fill();
       for(let i=0;i<3;i++){const u=(T*.7+i/3)%1;g.globalAlpha=Math.sin(u*Math.PI)*.85;g.fillStyle='rgb(150,255,90)';g.beginPath();g.arc(c0x+(i-1)*b.w*.26+Math.sin(T*2+i)*3,b.yb-u*b.h*1.0,2.6,0,TAU);g.fill()}g.globalAlpha=1}
     if(fx.def>0){   // brilho de aço azul + 3 pontos orbitando
@@ -3065,8 +3101,10 @@ function stormStrike(st,b){
   const now=b.fired,R=Math.random;
   b.pts=stormZig(b.x+(R()-.5)*10,st.cloudY+24,b.x,b.gy);
   b.br=[];for(let k=0;k<2;k++){const j=1+Math.floor(R()*Math.max(1,b.pts.length-3)),p=b.pts[j],dr=R()<.5?-1:1;b.br.push([[p[0],p[1]],[p[0]+dr*(12+R()*12),p[1]+14+R()*12],[p[0]+dr*(18+R()*18),p[1]+30+R()*20]])}
+  if(!fbVfxCall('rayImpact','Zephy',b.x,b.gy,now,st.T===STORM_ONE)){
   for(let i=0;i<10;i++){const a=-Math.PI*(.04+R()*.92),sp=1.6+R()*3.6;nfxP.push({k:'zs',x:b.x,y:b.gy-2,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,s:1.3+R()*1.7,g:.09,t:now,l:380+R()*340})}
   for(let i=0;i<4;i++){const a=-Math.PI*(.1+R()*.8),sp=1.2+R()*2.6;nfxP.push({k:'sp',x:b.x,y:b.gy-2,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,s:1.2+R()*1.3,g:.08,t:now,l:300+R()*260})}
+  }
   try{spawnDust(b.x,b.gy,12)}catch(_){}
   if(now>shakeUntil||shakeAmp<3){shakeDur=170;shakeAmp=3;shakeUntil=now+170}
   if(st.single)return;   // V106: o raio do ataque padrao e so efeito (o dano ja veio do projetil)
@@ -3080,7 +3118,7 @@ function stormStrike(st,b){
     hpApply(side,dmg);
     st.tot[side]+=dmg;if(side!==st.owner){try{progDmg(st.owner,Math.round(st.tot[side]/HP_K))}catch(_){}}
     hpBarUntil[side]=now+3000;
-    try{addImpactPunch(tx,ground(tx),dmg,false)}catch(_){}
+    try{if(!fbZephyRayTarget(side,now))addImpactPunch(tx,ground(tx),dmg,false)}catch(_){}
     damageFx.push({x:tx,y:ground(tx)-(132*CHAR_SCALE+26),dmg,heavy:false,mult:1,start:now});
     try{addHitReact(side,b.x<tx?-1:1,'Zephy')}catch(_){}
     if(hpR[side]<=0)triggerDefeatFx();
@@ -3090,6 +3128,11 @@ function stormStrike(st,b){
   try{if(ground(b.x)<FALL_Y-4)addCrater(b.x,ground(b.x),1,sk.crater_radius_px)}catch(e){logErr('cratera-raio',e)}
   {try{islandCheck()}catch(e){logErr('ilha',e)}const pf=slippingOffLedge(px,facing||1),ef=slippingOffLedge(ex,enemyFacing||-1);settleFallPair(pf,ef,st.owner)}}
 }
+function fbZephyRayTarget(side,now){
+  if(!fbVfxHas('Zephy'))return false;
+  const c=fbVfxTargetCenter({player:side==='enemy'},null),tx=side==='player'?px:ex;
+  return fbVfxCall('rayTarget','Zephy',c?.x??tx,c?.y??ground(tx)-48*CHAR_SCALE,now);
+}
 function drawStorms(){
   if(!fxCx||!storms.length)return;
   const g=fxCx,now=performance.now(),TAU=Math.PI*2,eo=nfxEo;
@@ -3098,7 +3141,7 @@ function drawStorms(){
     const t=now-st.t0,X=st.x,cu=eo((t-100)/600),fadeOut=t>TS.finalAt+120?Math.min(1,(t-TS.finalAt-120)/(TS.endAt-TS.finalAt-120)):0,ca=cu*(1-fadeOut);
     g.save();
     // ----- clarão do impacto do projétil (t=0) -----
-    if(t<300){const u=t/300,r=(26+54*eo(u))*1.0,gy0=ground(X)<FALL_Y?ground(X):st.cloudY+190,gr=g.createRadialGradient(X,gy0-14,0,X,gy0-14,r);g.globalCompositeOperation='lighter';gr.addColorStop(0,'rgba(240,252,255,'+(1-u)+')');gr.addColorStop(.4,'rgba(100,215,255,'+(.7*(1-u))+')');gr.addColorStop(1,'rgba(20,110,255,0)');g.fillStyle=gr;g.beginPath();g.arc(X,gy0-14,r,0,TAU);g.fill();g.globalCompositeOperation='source-over'}
+    if(t<300&&!(fbVfxHas('Zephy')&&(TS===STORM_ONE||fbVfxCall('stormMarker','Zephy',g,X,ground(X)<FALL_Y?ground(X)-14:st.cloudY+176,t/300)))){const u=t/300,r=(26+54*eo(u))*1.0,gy0=ground(X)<FALL_Y?ground(X):st.cloudY+190,gr=g.createRadialGradient(X,gy0-14,0,X,gy0-14,r);g.globalCompositeOperation='lighter';gr.addColorStop(0,'rgba(240,252,255,'+(1-u)+')');gr.addColorStop(.4,'rgba(100,215,255,'+(.7*(1-u))+')');gr.addColorStop(1,'rgba(20,110,255,0)');g.fillStyle=gr;g.beginPath();g.arc(X,gy0-14,r,0,TAU);g.fill();g.globalCompositeOperation='source-over'}
     // ----- marcadores no chão (aviso) e vestígio depois do raio -----
     for(const b of st.bolts){
       if(b.voidCol)continue;
@@ -3117,6 +3160,7 @@ function drawStorms(){
     // ----- nuvem de tempestade -----
     if(ca>.01){
       const cy=st.cloudY,lit=(()=>{let m=0;for(const b of st.bolts)if(b.fired){const k=1-(now-b.fired)/260;if(k>m)m=k}if(t>TS.finalAt&&t<TS.finalAt+240)m=Math.max(m,1-(t-TS.finalAt)/240);return m})();
+      if(!fbVfxCall('stormCloud','Zephy',g,X,cy,st.Wd*1.28,ca,lit)){
       for(const p of st.puffs){
         const sway=Math.sin(now/900+p.ph)*3,x=X+p.ox+sway,y=cy+p.oy+Math.cos(now/1100+p.ph)*2,r=p.r*(.8+.2*ca),gr=g.createRadialGradient(x,y,0,x,y,r);
         gr.addColorStop(0,'rgba(34,44,78,'+(.95*ca)+')');gr.addColorStop(.6,'rgba(24,32,60,'+(.7*ca)+')');gr.addColorStop(1,'rgba(14,20,42,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
@@ -3125,12 +3169,14 @@ function drawStorms(){
       for(const p of st.puffs){const x=X+p.ox,y=cy+p.oy-p.r*.18,r=p.r*.62,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(90,120,190,'+(.16*ca)+')');gr.addColorStop(1,'rgba(90,120,190,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}
       if(lit>0){const gr=g.createRadialGradient(X,cy+10,0,X,cy+10,st.Wd*.55);gr.addColorStop(0,'rgba(200,245,255,'+(.55*lit*ca)+')');gr.addColorStop(.5,'rgba(70,170,255,'+(.25*lit*ca)+')');gr.addColorStop(1,'rgba(40,110,255,0)');g.fillStyle=gr;g.beginPath();g.ellipse(X,cy+10,st.Wd*.55,st.Wd*.22,0,0,TAU);g.fill()}
       g.globalCompositeOperation='source-over';
+      }
     }
     // ----- raios -----
     g.globalCompositeOperation='lighter';g.lineJoin='round';g.lineCap='round';
     for(const b of st.bolts){
       if(!b.fired||b.voidCol||!b.pts)continue;
       const u=(now-b.fired)/230;if(u<0||u>=1)continue;
+      if(fbVfxCall('stormBolt','Zephy',g,b.x,st.cloudY+24,b.gy,u,b.i))continue;
       const a=(u<.5?1:1-(u-.5)/.5)*(.78+.22*Math.random());
       const stroke=(pts,w1,w2,w3)=>{
         g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
@@ -3157,7 +3203,7 @@ function takeItemShots(bs,sh){
 function itemPlans(sh,wasPlayer,shHero){
   const dir=sh.dir||(wasPlayer?1:-1),L=[];
   if(sh.bombs&&sh.bombPath)L.push({kind:'bomb',n:sh.bombs,path:sh.bombPath,player:wasPlayer,dir});
-  if(sh.extra&&sh.bombPath)L.push({kind:'extra',n:1,path:sh.bombPath,player:wasPlayer,dir,hero:shHero});
+  if(sh.extra&&sh.bombPath)L.push({kind:'extra',n:1,path:sh.bombPath,player:wasPlayer,dir,hero:shHero,actualHero:sh.actualHero});
   return L;
 }
 function runItemPlans(plans,tn,after){   // roda um item de cada vez; se alguém caiu ou morreu, pula os que faltam
@@ -3175,9 +3221,9 @@ function runBombs(plan,tn,done){
     if(gameOver||fellSide||ehp<=0||php<=0){run.left=0;bombCheckEnd();return}
     run.left--;
     const p=plan.path,b={x:p.x,y:p.y,vx:p.vx,vy:p.vy,player:plan.player,dir:plan.dir,radius:3,y0:p.y,minY:p.y,rot:0,trail:[]};
-    if(isEx){b.kind='extra';b.hero=plan.hero;b.attack='normal';b.sx=p.x}   // Eco: projétil do ATAQUE PADRÃO do herói
+    if(isEx){b.kind='extra';b.hero=plan.hero;b.actualHero=plan.actualHero;b.attack='normal';b.sx=p.x}   // Eco: projétil do ATAQUE PADRÃO do herói
     bombs.push(b);killPrepBomb(b);
-    if(isEx){try{sfxLaunch(b)}catch(e){logErr('eco-som',e)}}else sndAny('bomba_lanca','k_tiro',{pan:sfxPan(p.x),rate:rr(.03)});
+    if(isEx){try{sfxLaunch(b);fbVfxCall('launch',b,performance.now())}catch(e){logErr('eco-som',e)}}else sndAny('bomba_lanca','k_tiro',{pan:sfxPan(p.x),rate:rr(.03)});
     if(!bombLoop){bombLoop=1;requestAnimationFrame(bombTick)}
   },(isEx?EXTRA_DELAY_MS:BOMB_DELAY_MS)+k*BOMB_GAP_MS);
 }
@@ -3209,7 +3255,7 @@ function bombImpact(b,impact,type){
   const now=performance.now(),wasP=b.player,tx=wasP?ex:px,ty=ground(tx)-48*CHAR_SCALE,ix=impact.x,iy=impact.y;
   const underB=(type==='terrain'&&!!impact.under),directHit=type==='character',floorAt=(ix>=0&&ix<=WORLD_W)?ground(ix):9999,br=bombResult(wasP,ix,iy,directHit),hit=br.hit;
   sndAny('bomba_impacto','k_imp',{pan:sfxPan(ix),rate:rr(.03)});
-  hitFx.push({x:ix,y:(underB?iy:Math.min(iy,floorAt))-4,start:now,heavy:false,k:1.25});addHitBurst(ix,(underB?iy:Math.min(iy,floorAt))-4,'Ignarok');
+  hitFx.push({x:ix,y:(underB?iy:Math.min(iy,floorAt))-4,start:now,heavy:false,k:1.25});addHitBurst(ix,(underB?iy:Math.min(iy,floorAt))-4,'Ignarok',false,true);
   shakeDur=210;shakeAmp=5;shakeUntil=now+shakeDur;
   if(type==='terrain')addCrater(ix,underB?iy:floorAt,1,0);                              // caiu direto no chão: destrói o chão
   else if(type==='platform')damagePlatform(impact.plat,ix,iy,false);
@@ -3233,18 +3279,18 @@ function extraImpact(b,impact,type){
   const nr=attackResult(wasP,hh,'normal',ix,iy,directHit,Math.max(0,b.y0-b.minY),FBRegras.ITEMS.extra.damage_mult);
   try{sfxImpact(b,impact,type);nfxOnImpact(b,impact,type)}catch(e){logErr('eco-fx',e)}
   const craterR0=(hh==='Lithorn')?DOLMEN_NORMAL_CRATER:0,craterR=fbBalanceActive()?FBRegras.BAL.normal.crater_radius_px:(craterR0>0?craterR0:36*CHAR_SCALE)*NORMAL_CRATER_K,craterReach=50*CHAR_SCALE;
-  if(type==='terrain'){hitFx.push({x:ix,y:fxY-4,start:now,heavy:false,k:fxK});addCrater(ix,craterY,1,craterR)}
-  else if(type==='platform'){hitFx.push({x:ix,y:iy,start:now,heavy:false,k:fxK});damagePlatform(impact.plat,ix,iy,false)}
+  if(type==='terrain'){if(!fbVfxHas(b.actualHero))hitFx.push({x:ix,y:fxY-4,start:now,heavy:false,k:fxK});addCrater(ix,craterY,1,craterR)}
+  else if(type==='platform'){if(!fbVfxHas(b.actualHero))hitFx.push({x:ix,y:iy,start:now,heavy:false,k:fxK});damagePlatform(impact.plat,ix,iy,false)}
   else if(directHit&&floorAt-iy<=craterReach){addCrater(ix,floorAt,1,craterR)}
   {try{islandCheck()}catch(e){logErr('ilha',e)}const pf=slippingOffLedge(px,facing||1),ef=slippingOffLedge(ex,enemyFacing||-1);settleFallPair(pf,ef,wasP?'player':'enemy')}
   if(nr&&nr.hit){
     const dmg=nr.dmg,dirE=b.dir||(wasP?1:-1);
     if(nr.blocked)addBlockFx(defSide,tx);
     else{
-      addHitReact(defSide,dirE,hh);addHitBurst(directHit?ix:tx,directHit?iy:ground(tx)-48*CHAR_SCALE,hh);shakeDur=170;shakeAmp=4;shakeUntil=now+170;
+      addHitReact(defSide,dirE,fbVfxHero(b.actualHero,hh));addHitBurst(directHit?ix:tx,directHit?iy:ground(tx)-48*CHAR_SCALE,fbVfxHero(b.actualHero,hh),directHit);shakeDur=170;shakeAmp=4;shakeUntil=now+170;
       hpApply(defSide,dmg);if(!fbBalanceActive()&&hh==='Venex'&&dmg>0)poisonApply(defSide);
       try{progDmg(wasP?'player':'enemy',Math.round(dmg/HP_K))}catch(_){}
-      hpBarUntil[defSide]=now+3000;addHitFx(tx,ground(tx),dmg,false,fxK,nr.hm,nr.tier);
+      hpBarUntil[defSide]=now+3000;addHitFx(tx,ground(tx),dmg,false,fxK,nr.hm,nr.tier,b.actualHero);
       if(hpR[defSide]<=0)triggerDefeatFx();
     }
   }
@@ -3370,12 +3416,12 @@ function pbLocalActions(show,retry=null){
 function pbShowLocked(finalItems,finalMap){
   pbBuildItemSlots();finalItems.forEach((k,i)=>{const d=ITEM_DEFS[k],el=pbSlotEls('C',i);el.img.src=d.img;el.box.classList.remove('spin');el.box.classList.add('lock');el.box.style.setProperty('--ic','rgb('+d.col+')');el.box.style.setProperty('--icg','rgba('+d.col+',.7)');el.n.textContent=d.name;el.s.textContent=d.sub;el.name.classList.add('show')});
   const box=document.getElementById('pbMapBox'),name=document.getElementById('pbMapName');
-  box.className='pbMapBox lock';box.innerHTML=mapThumbHTML(MAPS[finalMap]);box.firstElementChild?.classList.add('on');name.textContent=MAPS[finalMap].name;name.classList.add('show');
+  box.className='pbMapBox lock';box.innerHTML=mapThumbHTML(fbMapFor(finalMap));box.firstElementChild?.classList.add('on');name.textContent=fbMapFor(finalMap).name;name.classList.add('show');
   prebattle.classList.remove('hidden');prebattle.classList.add('go');fbUiWake();
 }
 function pbPrepare(finalItems,finalMap,{current=()=>true,alreadyReady=false,onReady,onError}){
   const tk=pbToken,active=()=>tk===pbToken&&current();
-  if(!Object.hasOwn(MAPS,finalMap)||finalItems.length!==ITEM_CFG.slots||finalItems.some(k=>!Object.hasOwn(ITEM_DEFS,k)))throw Error('Sorteio de pré-batalha inválido');
+  if(!fbMapFor(finalMap)||finalItems.length!==ITEM_CFG.slots||finalItems.some(k=>!Object.hasOwn(ITEM_DEFS,k)))throw Error('Sorteio de pré-batalha inválido');
   mapFinalId=finalMap;
   const loading=Promise.resolve().then(()=>active()?applyMap(finalMap,{strict:true,current:active}):false).catch(e=>{logErr('com01-mapa',e);return false});
   mapReadyP=loading;let reported=false,completed=false;
@@ -3439,13 +3485,13 @@ function pbAnimate(finalItems,finalMap,onComplete,gate=()=>Promise.resolve(true)
   });
     // V35: roleta do CAMPO DE BATALHA (a 5ª casa): gira entre os mapas, desacelera e trava no sorteado (o resultado já foi decidido pelo gerador combinado)
     {
-      const ids=Object.keys(MAPS).filter(id=>!MAPS[id].hidden||id===finalMap),n=ids.length,fin=ids.indexOf(finalMap),box=document.getElementById('pbMapBox'),nameEl=document.getElementById('pbMapName'),ths=[...box.children];
+      const ids=fbMapPool(finalMap),n=ids.length,fin=ids.indexOf(finalMap),box=document.getElementById('pbMapBox'),nameEl=document.getElementById('pbMapName'),ths=[...box.children];
       let cur=Math.floor(Math.random()*n),state='wait',tmr=0;const show=i=>{cur=i;ths.forEach((t,j)=>t.classList.toggle('on',j===i))};show(cur);
       pbAt(t0,()=>{if(n>1){state='spin';tmr=setInterval(()=>{if(tk!==pbToken||state!=='spin')return;show((cur+1)%n)},110);pbTimers.push(tmr)}},tk);
       pbAt(t0+T.decelFirst+ITEM_CFG.slots*T.decelGap,()=>{
         state='decel';clearInterval(tmr);const steps=7,seq=[];let acc=0;for(let j=0;j<steps;j++){acc+=90+Math.pow(j/(steps-1),1.7)*300;seq.push(acc)}const sc=T.decelLen/acc;
         seq.forEach((at,j)=>pbAt(at*sc,()=>{
-          if(j===steps-1){show(fin);box.classList.remove('spin');box.classList.add('lock');nameEl.textContent=MAPS[finalMap].name;nameEl.classList.add('show');state='done';sndPlay('pb_trava',{rate:.9});if(pbGiro){pbGiro.stop(.05);pbGiro=null}}
+          if(j===steps-1){show(fin);box.classList.remove('spin');box.classList.add('lock');nameEl.textContent=fbMapFor(finalMap).name;nameEl.classList.add('show');state='done';sndPlay('pb_trava',{rate:.9});if(pbGiro){pbGiro.stop(.05);pbGiro=null}}
           else{show((fin+(steps-1-j))%n);pbTick()}
         },tk));
       },tk);
@@ -4159,9 +4205,29 @@ function islandCheck(){
 //   Lithorn: pedra que gira soltando poeira e pedriscos · impacto com anel de poeira, fragmentos de rocha e nuvem
 // ===================================================================================================================
 const nfxEo=u=>1-Math.pow(1-Math.min(1,Math.max(0,u)),3);
+// COM04B: profile lookup uses the explicit visual identity, not the legacy physics alias.
+function fbVfxHas(name){return !!globalThis.FrontlineVFX?.has(name)}
+function fbVfxHero(actual,legacy){return fbVfxHas(actual)?actual:legacy}
+function fbVfxCall(method,...args){try{return globalThis.FrontlineVFX?.[method]?.(...args)}catch(e){logErr('vfx-'+method,e);return false}}
+function fbVfxOverlay(g,now){
+  if(!globalThis.FrontlineVFX||!g)return;
+  fbVfxCall('draw',g,now);
+  for(const sd of ['player','enemy']){
+    if(fbFreeze[sd]>0&&hpR[sd]>0&&fellSide!==sd&&!DEFS[sd]){
+      const x=visPos[sd];if(Number.isFinite(x))fbVfxCall('slow','Cryon',g,x,ground(x),now)
+    }
+  }
+  if(shot||gameOver||turnIntro||turnFired)return;
+  const sd=turn==='enemy'?'enemy':'player',local=online?sd===mySide:sd==='player',aiAim=!online&&sd==='enemy'&&status.textContent==='IA mirando...';
+  if(!(local&&(aimPanel||charging)||aiAim))return;
+  const h=fbBalanceHero(sd);if(!fbVfxHas(h))return;
+  const x=sd==='player'?px:ex,fd=aiAim?enemyFacing:aimDir[sd],mz=muzzle(sd,fd,x,false),rel=aiAim?aiAngle:+angle.value,a=launchAngle(rel,combatTilt(sd,x),fd)*Math.PI/180,dir=Math.atan2(-Math.sin(a),fd*Math.cos(a));
+  fbVfxCall('charge',h,g,mz.x,mz.y,dir,aiAim?(aiStrength-1.8)/.078:power,attackMode==='special',now)
+}
 function nfxTrailEmit(s){
   const spc=!!(s&&s.attack==='special');   // V62: os especiais também têm rastro (mais intenso e com o estilo de cada herói)
   if(!s||(s.attack!=='normal'&&!spc)||!fxCx)return;
+  if(fbVfxCall('trail',s,performance.now()))return;
   if(PERF.k<1&&Math.random()>PERF.k+.15)return;
   if(s.slowDiv>1&&(s.sa||0)%2)return;   // em câmera lenta solta menos partículas
   const now=performance.now(),X=s.rx!==undefined?s.rx:s.x,Y=s.ry!==undefined?s.ry:s.y,R=Math.random,S=CHAR_SCALE,h=s.hero;
@@ -4251,7 +4317,9 @@ function drawProjFallback(p,sp,X,Y){   // quando o PNG do projétil não carrego
 }
 function nfxLaunch(s){   // movimento de saída: clarão/fumaça na boca da arma, arco do arremesso etc. (só ataque padrão)
   try{
-    if(!s||s.attack!=='normal')return;
+    if(!s)return;
+    if(fbVfxCall('launch',s,performance.now()))return;
+    if(s.attack!=='normal')return;
     const now=performance.now(),R=Math.random,S=CHAR_SCALE,pk=PERF.k,sg=s.dir||(s.vx<0?-1:1),ang=Math.atan2(s.vy,s.vx),P=[];
     if(s.hero==='Ignarok'){for(let i=0;i<Math.round(7*pk);i++)P.push({a:ang+(R()-.5)*.7,sp:(2.2+R()*3.5)*S*1.3,size:1.2+R()*1.6,life:160+R()*150});
       for(let i=0;i<3;i++)P.push({sm:1,ox:(R()-.5)*4,oy:(R()-.5)*4,vx:Math.cos(ang)*.5+(R()-.5)*.3,vy:-.25-R()*.3,s:(4+R()*3)*S*1.4,delay:40+i*50,life:600+R()*300})}
@@ -4263,9 +4331,29 @@ function nfxLaunch(s){   // movimento de saída: clarão/fumaça na boca da arma
     if(nfxI.length>16)nfxI.shift();
   }catch(e){logErr('nfx-saida',e)}
 }
+// GFX02: anchor the direct Cryon VFX in the target silhouette, never change the collision coordinates.
+function fbVfxTargetCenter(p,impact){
+  try{
+    if(typeof p.player!=='boolean')return null;
+    const sd=p.player?'enemy':'player',tx=p.player?ex:px,gy=ground(tx),h=hpHeroOf(sd),S=CHAR_SCALE,
+      flip=(sd==='enemy'?enemyFacing:facing)*sprOf(h).art<0,m=fbHitMask(h,sd);
+    if(m&&[m.ox,m.oy,m.W,m.H,m.cw,m.ch].every(Number.isFinite)&&m.W>0&&m.H>0&&m.cw>0&&m.ch>0){
+      return {x:tx+(flip?-1:1)*(m.ox+m.W*m.cw/2)*S,y:gy+(m.oy+m.H*m.ch/2)*S}
+    }
+    const boxes=getCharacterHitboxes(tx,gy,h,flip);
+    if(boxes.length){const l=Math.min(...boxes.map(b=>b.x)),r=Math.max(...boxes.map(b=>b.x+b.w)),t=Math.min(...boxes.map(b=>b.y)),b=Math.max(...boxes.map(b=>b.y+b.h));return {x:(l+r)/2,y:(t+b)/2}}
+    return {x:tx,y:gy-48*S};
+  }catch(_){return null}
+}
 function nfxOnImpact(s,impact,type){   // chamado em finishShot (antes de a cratera abrir)
   try{
-    if(!s||s.attack!=='normal'||!impact||type==='outside')return;
+    if(!s||!impact||type==='outside')return;
+    const visualHero=s.actualHero||s.hero,visualCenter=type==='character'&&(visualHero==='Cryon'||visualHero==='Ignarok'||visualHero==='Zephy'||visualHero==='Lithorn'||visualHero==='Venex')&&fbVfxHas(visualHero)?fbVfxTargetCenter(s,impact):null;
+    if(fbVfxCall('impact',s,visualCenter?{...impact,visualCenter}:impact,type,performance.now())){
+      // Preserve legacy normal fire/earth shake; special shake remains in its respective helper.
+      if((visualHero==='Ignarok'||visualHero==='Lithorn')&&s.attack==='normal'){const nw=performance.now();if(nw>shakeUntil){shakeDur=240;shakeAmp=4.5;shakeUntil=nw+shakeDur}}return
+    }
+    if(s.attack!=='normal')return;
     const now=performance.now(),R=Math.random,S=CHAR_SCALE,pk=PERF.k,h=s.hero,ang=Math.atan2(s.vy,s.vx),hit=type==='character',P={};
     if(h==='Ignarok'){
       P.sparks=[];for(let i=0;i<Math.round(16*pk);i++)P.sparks.push({a:-Math.PI/2+(R()-.5)*Math.PI*1.7,sp:(2+R()*4.8)*S*1.4,size:(1.4+R()*2.4)*S*1.5,life:380+R()*360});
@@ -4362,6 +4450,7 @@ function drawNfx(){
 
 // V46: desenho do projétil (brilho, giro da pedra do Lithorn e desenho próprio se o PNG falhar)
 function drawProjectile(p){
+  if(fbVfxCall('projectile',cx,p,performance.now()))return;
   const X=p.rx!==undefined?p.rx:p.x,Y=p.ry!==undefined?p.ry:p.y;
   try{nfxProjGlow(p,X,Y)}catch(_){}
   const sp=projectileSpec(p),img=sp.img;
@@ -4577,7 +4666,7 @@ function defTick(now){
     const d=DEFS[side];if(!d)continue;
     const t=now-d.t0;if(t>=d.dur+4000)continue;
     const b=charBox(side),S=CHAR_SCALE,R=Math.random,X=b.x,top=b.yb-b.h,gy=b.yb-4*S,once=k=>{if(d.ev[k])return false;d.ev[k]=1;return true},every=ms=>{if(now-d.last<ms)return false;d.last=now;return true};
-    if(once('hit')){defShake(6,300);try{addHitBurst(X,top+b.h*.45,d.hero)}catch(_){}}
+    if(once('hit')){defShake(6,300);try{addHitBurst(X,top+b.h*.45,d.hero,false,d.hero==='Ignarok')}catch(_){}}
     if(t>=DEF_SWAP&&once('swap')){   // troca: nuvem que esconde a passagem de uma arte para a outra
       defShake(7,360);
       const DC=['150,140,125','125,118,108','175,168,155'];   // V90: poeira igual para todos (a lápide é a mesma)
@@ -4635,7 +4724,7 @@ function defDrawArt(tkey,d,now,cxPx,footPx,spriteW){   // V90: lápide no chão 
   const hv=HERO_CV[tkey],zi=hv?getComputedStyle(hv).zIndex:'';if(zi&&cv.style.zIndex!==zi)cv.style.zIndex=zi;
   cv.style.visibility='visible';return true;
 }
-function v46Reset(){HM.p=null;HM.e=null;storms=[];stormRun=null;try{defReset()}catch(_){}try{progMatchReset()}catch(_){}IMPX=[];nfxP=[];nfxI=[];surrenderSide='';try{closeSurrender()}catch(_){}try{killReset()}catch(_){}WD.sig='';WD.aiTries=0;ISL=null}
+function v46Reset(){fbVfxCall('reset');HM.p=null;HM.e=null;storms=[];stormRun=null;try{defReset()}catch(_){}try{progMatchReset()}catch(_){}IMPX=[];nfxP=[];nfxI=[];surrenderSide='';try{closeSurrender()}catch(_){}try{killReset()}catch(_){}WD.sig='';WD.aiTries=0;ISL=null}
 function v46Enter(){
   setTimeout(()=>{try{
     const mine=[].concat(HERO_FILES[hero]||[],HERO_FILES[enemyHero]||[]),miss=[...DIAG.missing].filter(f=>mine.some(m=>f.endsWith(m)));
@@ -5737,9 +5826,9 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
   const pn=s.aplan,im=pn.imp,now=performance.now(),special=pn.attack==='special',k=pn.hero==='Ignarok'?KAELEN_FX:1;
   const type=pn.type,fake={x:im.x,y:im.y,t:1};
   try{sfxImpact(s,type==='outside'?null:fake,type);nfxOnImpact(s,type==='outside'?null:fake,type==='character'?'character':type)}catch(e){logErr('p09f-imp',e)}
-  if(type==='terrain'){hitFx.push({x:im.x,y:im.y-4,start:now,heavy:special,k});try{spawnTerrainDebris({x:im.x,y:im.y,r:(special?55:36)*CHAR_SCALE})}catch(_){}if(special&&pn.hero==='Ignarok')try{addBigExplosion(im.x,im.y-8,pn.dir)}catch(_){}if(special&&pn.hero==='Lithorn')try{addQuakeFx(im.x,0,true)}catch(_){}}
-  else if(type==='character'){hitFx.push({x:im.x,y:im.y,start:now,heavy:special,k})}
-  if(special&&pn.hero==='Zephy'&&type!=='outside'){for(let i=0;i<4;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i%2?17.5:-17.5);hitFx.push({x:bx,y:ground(bx)-6,start:performance.now(),heavy:false,k:1});try{spawnDust(bx,ground(bx),10)}catch(_){}if(i===0)try{sndPlay('z_eimp',{pan:sfxPan(bx)})}catch(_){}},i*300)}
+  if(type==='terrain'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y-4,start:now,heavy:special,k});if(!(special&&pn.hero==='Venex'&&fbVfxHas('Venex')))try{spawnTerrainDebris({x:im.x,y:im.y,r:(special?55:36)*CHAR_SCALE})}catch(_){}if(special&&pn.hero==='Ignarok')try{addBigExplosion(im.x,im.y-8,pn.dir)}catch(_){}if(special&&pn.hero==='Lithorn')try{addQuakeFx(im.x,0,true)}catch(_){}}
+  else if(type==='character'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y,start:now,heavy:special,k})}
+  if(special&&pn.hero==='Zephy'&&type!=='outside'){for(let i=0;i<4;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i%2?17.5:-17.5),by=ground(bx);if(!(by<FALL_Y-4&&fbVfxCall('rayImpact','Zephy',bx,by,performance.now(),false)))hitFx.push({x:bx,y:by-6,start:performance.now(),heavy:false,k:1});try{spawnDust(bx,ground(bx),10)}catch(_){}if(i===0)try{sndPlay('z_eimp',{pan:sfxPan(bx)})}catch(_){}},i*300)}
   if(pn.bomb){setTimeout(()=>{if(!AUTH.on)return;try{sndPlay('bomba_lanca',{})}catch(_){}},400);for(let i=0;i<2;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i?24:-24);hitFx.push({x:bx,y:ground(bx)-6,start:performance.now(),heavy:false,k:1});try{sndPlay('bomba_impacto',{pan:sfxPan(bx)})}catch(_){}try{spawnDust(bx,ground(bx),10)}catch(_){}},1200+i*220)}
   lastImpact[pn.side]={x:Math.max(6,Math.min(894,im.x)),y:im.y,lab:type==='character'?'HIT!':(type==='outside'?'OUT':'IMPACT'),kind:type==='character'?'hit':'out',angle:0,power:Math.round(pn.power),dist:0};
   const done=s.adone;shot=null;setTimeout(done,type==='outside'?60:Math.max(260,pn.bomb?1600:(special&&pn.hero==='Zephy'?1300:300)));
@@ -5752,7 +5841,7 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
    if(!d)continue;hpBarUntil[sd]=now+3000;
    if(d<0){const dmg=-d,sp=!!(shotPn&&shotPn.attack==='special'),poisonTick=!shotPn;
     if(poisonTick)damageFx.push({x,y:ground(x)-(132*CHAR_SCALE+26),dmg,label:'-'+dmg,kind:'poison',heavy:false,mult:1,start:now});
-    else{try{addHitFx(x,ground(x),dmg,sp,shotPn.hero==='Ignarok'?KAELEN_FX:1,1)}catch(_){}try{addHitReact(sd,shotPn.dir,shotPn.hero);addHitBurst(x,ground(x)-30,shotPn.hero)}catch(_){}if(sp)try{addSpecialImpactFx(x,ground(x)-30,shotPn.hero,sd,shotPn.dir,false,shotPn.type==='terrain')}catch(_){}shakeDur=170;shakeAmp=sp?6:4;shakeUntil=now+170}
+    else{try{addHitFx(x,ground(x),dmg,sp,shotPn.hero==='Ignarok'?KAELEN_FX:1,1,null,(shotPn.hero==='Ignarok'||shotPn.hero==='Zephy'||shotPn.hero==='Lithorn'||shotPn.hero==='Venex')?shotPn.hero:null)}catch(_){}try{addHitReact(sd,shotPn.dir,shotPn.hero);if(!(shotPn.hero==='Zephy'&&sp&&fbZephyRayTarget(sd,now)))addHitBurst(x,ground(x)-30,shotPn.hero,(shotPn.hero==='Ignarok'||shotPn.hero==='Zephy'||shotPn.hero==='Lithorn'||shotPn.hero==='Venex')&&shotPn.type==='character')}catch(_){}if(sp)try{addSpecialImpactFx(x,ground(x)-30,shotPn.hero,sd,shotPn.dir,false,shotPn.type==='terrain')}catch(_){}shakeDur=170;shakeAmp=sp?6:4;shakeUntil=now+170}
    }else damageFx.push({x,y:ground(x)-(132*CHAR_SCALE+26),dmg:0,label:'+'+d,kind:'heal',heavy:false,mult:1,start:now});
   }
  }
@@ -6724,15 +6813,15 @@ function eventImpact(a,event,p,source,storm,index){
  if(!Number.isFinite(event.x)||!Number.isFinite(event.y))return;
  const type=event.impact_kind||a.impact.kind,sp=a.kind==='special'&&event.kind==='main',dir=p.dir||1,now=performance.now(),x=event.x,y=event.y;
  if(event.kind==='ray'){if(storm)try{stormStrike(storm,storm.bolts[index])}catch(e){logErr('mp11-raio',e)}}
- else if(event.kind==='bomb'){try{sndPlay('bomba_impacto',{pan:sfxPan(x)});addHitBurst(x,y,'Ignarok')}catch(_){}hitFx.push({x,y,start:now,heavy:false,k:1.25})}
+ else if(event.kind==='bomb'){try{sndPlay('bomba_impacto',{pan:sfxPan(x)});addHitBurst(x,y,'Ignarok',false,true)}catch(_){}hitFx.push({x,y,start:now,heavy:false,k:1.25})}
  else{
   try{sfxImpact(p,{x,y},type);nfxOnImpact(p,{x,y},type)}catch(e){logErr('mp11-impacto',e)}
   if(sp&&source==='Ignarok'){try{addBigExplosion(x,y,dir)}catch(_){}}
   else if(sp&&source==='Lithorn'){try{addQuakeFx(x,y,false)}catch(_){}}
-  else if(source==='Cryon'){try{addHitBurst(x,y,'Zephy')}catch(_){}}
-  else if(sp&&source==='Venex'){try{addHitBurst(x,y,'Venex')}catch(_){}}
-  hitFx.push({x,y,start:now,heavy:sp,k:source==='Ignarok'?KAELEN_FX:1});
-  if(type==='terrain'||type==='platform')try{spawnTerrainDebris({x,y,r:sp?45:25})}catch(_){}
+  else if(source==='Cryon'&&!fbVfxHas(source)){try{addHitBurst(x,y,'Zephy')}catch(_){}}
+  else if(sp&&source==='Venex'&&!fbVfxHas('Venex')){try{addHitBurst(x,y,'Venex')}catch(_){}}
+  if(!fbVfxHas(source))hitFx.push({x,y,start:now,heavy:sp,k:source==='Ignarok'?KAELEN_FX:1});
+  if((type==='terrain'||type==='platform')&&!(sp&&source==='Venex'&&fbVfxHas('Venex')))try{spawnTerrainDebris({x,y,r:sp?45:25})}catch(_){}
  }
  let hit=false;const fatal=fatalTarget(event);if(fatal)triggerDefeatFx();if(L.terminalFall&&event.targets?.some(t=>t.slot===L.terminalFall&&t.hp<=0)&&!fellSide){fellSide=side(L.terminalFall);fallStart[fellSide]=now;hpBarUntil[fellSide]=0}
  for(const t of event.targets||[]){
@@ -6741,9 +6830,9 @@ function eventImpact(a,event,p,source,storm,index){
   if(t.shielded&&t.tier!=='miss'){try{addBlockFx(sd,tx)}catch(_){}hit=true}
   // HP is the authoritative result after this individual impact (including any fall).
   v.hp=clamp(t.hp,0,v.max_hp);hpR[sd]=v.hp;hpSetPct(sd);
-  if(d>0){hit=true;hpBarUntil[sd]=now+3000;try{addHitFx(tx,ground(tx),d,sp,source==='Ignarok'?KAELEN_FX:1,1,t.tier==='miss'?null:t.tier);addHitReact(sd,dir,source==='Cryon'?'Zephy':source);addHitBurst(tx,ground(tx)-30,source==='Cryon'?'Zephy':source)}catch(_){}}
+  if(d>0){hit=true;hpBarUntil[sd]=now+3000;try{const eh=event.kind==='bomb'?null:source,vh=fbVfxHero(eh,source==='Cryon'?'Zephy':source);addHitFx(tx,ground(tx),d,sp,source==='Ignarok'?KAELEN_FX:1,1,t.tier==='miss'?null:t.tier,eh);addHitReact(sd,dir,vh);if(!(event.kind==='ray'&&source==='Zephy'&&fbZephyRayTarget(sd,now)))addHitBurst(tx,ground(tx)-30,vh,type==='character'&&event.kind!=='bomb',event.kind==='bomb'&&(vh==='Ignarok'||vh==='Zephy'||vh==='Lithorn'||vh==='Venex'))}catch(_){}}
   if(t.effects?.poison_hp){v.poison=2;poisonLeft[sd]=2;showToast('ENVENENADO · 40 HP × 2 TURNOS',1800)}
-  if(Number.isFinite(t.effects?.push_to)){v.freeze_turns=1;fbFreeze[sd]=1;const nx=t.effects.push_to;walkVis[sd]={from:tx,to:nx,start:now,dur:220,chain:false};v.x=nx;if(sd==='player')px=nx;else ex=nx;showToast('LENTIDÃO · 6 PASSOS',1800)}
+  if(Number.isFinite(t.effects?.push_to)){v.freeze_turns=1;fbFreeze[sd]=1;const nx=t.effects.push_to;fbVfxCall('push','Cryon',tx,nx,ground(tx)-20,now);walkVis[sd]={from:tx,to:nx,start:now,dur:220,chain:false};v.x=nx;if(sd==='player')px=nx;else ex=nx;showToast('LENTIDÃO · 6 PASSOS',1800)}
  }
  if(!hit&&event.kind==='main'&&event.targets?.length)try{addMissFx(x,y)}catch(_){}
  update();
@@ -6764,7 +6853,7 @@ async function animate(a,prev){
     if(!L.presenting||!AUTH.v2)return false;eventImpact(a,e,p,source,st,i)}
  }else if(source==='Zephy'&&a.kind==='normal'&&im.kind!=='outside'){
   // A normal Zephy strike has one cosmetic lightning bolt, no extra damage.
-  const st=replayStorm([{x:im.x,y:im.y,delay_ms:420}],a.actor);st.T=STORM_ONE;
+  const st=replayStorm([{kind:'ray',x:im.x,y:im.y,delay_ms:420}],a.actor);st.T=STORM_ONE;
   if(!document.hidden)await delay(420);try{stormStrike(st,st.bolts[0])}catch(_){}
  }
  // Armed bomb/ECO events are replays of the server's own subsequent trajectories.

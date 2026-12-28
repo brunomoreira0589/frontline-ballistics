@@ -13,7 +13,7 @@ const KAELEN_SPECIAL_AREA=80;   // V121: raio de dano aprovado do especial do Ig
 const KAELEN_SPECIAL_CRATER=45;   // V121: cratera aprovada do especial do Ignarok (antes 50)
 const NORMAL_CRATER_K=1.15;   // V106: raio de destruicao do ataque padrao +15%
 
-const modeScreen=document.getElementById('modeScreen'),selection=document.getElementById('selection'),game=document.getElementById('game'),selectTitle=document.getElementById('selectTitle'),selectSub=document.getElementById('selectSub'),status=document.getElementById('status'),angle=document.getElementById('angle'),angleLabel=document.getElementById('angleLabel'),fire=document.getElementById('fire'),specialBtn=document.getElementById('specialBtn'),turnOverlay=document.getElementById('turnOverlay'),arenaTimer=document.getElementById('arenaTimer'),arenaWind=document.getElementById('arenaWind'),hudPName=document.getElementById('hudPName'),hudEName=document.getElementById('hudEName'),hudPhp=document.getElementById('hudPhp'),hudEhp=document.getElementById('hudEhp'),hudPFill=document.getElementById('hudPFill'),hudEFill=document.getElementById('hudEFill'),mFire=document.getElementById('mFire'),mSpecial=document.getElementById('mSpecial'),mNormal=document.getElementById('mNormal'),normal=document.getElementById('normal'),domPlayer=document.getElementById('domPlayer'),domEnemy=document.getElementById('domEnemy');const hudPAv=document.getElementById('hudPAv'),hudEAv=document.getElementById('hudEAv'),arenaToast=document.getElementById('arenaToast'),icNormal=document.getElementById('icNormal'),icSpecial=document.getElementById('icSpecial'),mIcNormal=document.getElementById('mIcNormal'),mIcSpecial=document.getElementById('mIcSpecial'),spBadge=document.getElementById('spBadge'),mSpBadge=document.getElementById('mSpBadge');const cv=document.getElementById('cv'),cx=cv.getContext('2d');const battleBg=new Image(),groundImg=new Image();
+const modeScreen=document.getElementById('modeScreen'),selection=document.getElementById('selection'),game=document.getElementById('game'),selectTitle=document.getElementById('selectTitle'),selectSub=document.getElementById('selectSub'),status=document.getElementById('status'),angle=document.getElementById('angle'),angleLabel=document.getElementById('angleLabel'),fire=document.getElementById('fire'),specialBtn=document.getElementById('specialBtn'),turnOverlay=document.getElementById('turnOverlay'),arenaTimer=document.getElementById('arenaTimer'),arenaWind=document.getElementById('arenaWind'),hudPName=document.getElementById('hudPName'),hudEName=document.getElementById('hudEName'),hudPhp=document.getElementById('hudPhp'),hudEhp=document.getElementById('hudEhp'),hudPFill=document.getElementById('hudPFill'),hudEFill=document.getElementById('hudEFill'),mFire=document.getElementById('mFire'),mSpecial=document.getElementById('mSpecial'),mNormal=document.getElementById('mNormal'),normal=document.getElementById('normal'),domPlayer=document.getElementById('domPlayer'),domEnemy=document.getElementById('domEnemy');const hudPAv=document.getElementById('hudPAv'),hudEAv=document.getElementById('hudEAv'),arenaToast=document.getElementById('arenaToast'),icNormal=document.getElementById('icNormal'),icSpecial=document.getElementById('icSpecial'),mIcNormal=document.getElementById('mIcNormal'),mIcSpecial=document.getElementById('mIcSpecial'),spBadge=document.getElementById('spBadge'),mSpBadge=document.getElementById('mSpBadge');const cv=document.getElementById('cv'),cx=cv.getContext('2d');const battleBg=new Image();let groundImg=new Image();
 // V88: PILOTO + MONTARIA. PIL = piloto de cada lado na partida ('m' ou 'f'); VEN_SHEET = folha única do Venex por piloto (8x4: repouso, mira, ataque, caminhada)
       const PIL={player:'m',enemy:'m'};function myPilot(){try{return PROG&&PROG.pilot==='f'?'f':'m'}catch(_){return 'm'}}function pilotOf(side){return PIL[side]==='f'?'f':'m'}
 const ASSETS=[[battleBg,'imagens/cenario_kaelen_largo.jpg','cenário']];   // cenário inicial
@@ -568,7 +568,7 @@ function chooseMode(mode){if(mode==='online'){openOnlineLobby();return}online=fa
 function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot();PIL.enemy=Math.random()<.5?'m':'f'}if(online){onlinePickHero(h);return}if(selectionPhase==='player'){hero=h;selectionPhase='opponent';h=LB_HEROES[Math.floor(Math.random()*LB_HEROES.length)]}   // V83/V93: a IA usa uma montaria sorteada
   enemyHero=h;fbCryonConfigure();if(hero==='Zephy'||enemyHero==='Zephy')fbZephyWarm();if(hero==='Venex'||enemyHero==='Venex')fbVenexWarm();if(hero==='Ignarok'||enemyHero==='Ignarok')fbIgnarokWarm();if(hero==='Lithorn'||enemyHero==='Lithorn')fbLithornWarm();if(fbCryonSide('player')||fbCryonSide('enemy'))fbCryonWarm();selectTitle.textContent='CARREGANDO BATALHA...';selectSub.textContent='Preparando cenário e personagens.';(fbCryonTest()?Promise.all([preloadAssets(),FB_CRYON_VIS.pending]):preloadAssets()).then(()=>{if(assetFailures.length){selectTitle.textContent='ERRO AO CARREGAR IMAGENS';selectSub.textContent='Arquivos ausentes: '+assetFailures.join(', ');return}selection.classList.add('hidden');startPreBattle()})}
 // V25: entra na arena (depois da pré-batalha)
-function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve()).then(()=>{if(t===pbToken)enterBattleNow()})}   // V35: espera o mapa sorteado terminar de carregar
+function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve(false)).then(ok=>{if(t===pbToken&&ok&&curMapId===mapFinalId){pbHideCount();prebattle.classList.add('hidden');prebattle.classList.remove('go');pbLocalActions(false);enterBattleNow()}})}
 function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
 function backSelect(){FB_CRYON_VIS.sides={player:false,enemy:false};FB_CRYON_VIS.compare=false;if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
 function reset(){try{v46Reset()}catch(_){}turnNo=0;debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');px=wxMap(135);ex=wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
@@ -809,9 +809,18 @@ const MAPS={
       chao:{x:0,y:170,w:900,h:300,mask:CEU_FLOOR_MASK},plats:[],islands:true,walkLo:8,walkHi:892,
       weight:()=>1}
 };
-let curMapId='ceu',mapFinalId='ceu',mapReadyP=Promise.resolve();
+let curMapId='ceu',mapFinalId='ceu',mapReadyP=Promise.resolve(),mapLoadGeneration=0,mapCommittedId=null;
   CHAO=thickenFloor(MAPS.ceu);   // V85: piso inicial (antes era o campo clássico, removido)
-function loadMapImg(img,src){return new Promise(res=>{if(img.complete&&img.naturalWidth>0&&img.src.endsWith(src)){res(true);return}img.onload=()=>res(true);img.onerror=()=>res(false);img.src=src})}
+// COM01: stage images independently; a late request must not replace a newer arena.
+function loadMapImg(img,src){
+  return new Promise(resolve=>{
+    if(img.complete&&img.naturalWidth>0&&img.src.endsWith(src)){resolve(true);return}
+    let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(timer);img.onload=null;img.onerror=null;resolve(ok)};
+    const timer=setTimeout(()=>finish(false),15000);
+    img.onload=()=>finish(img.naturalWidth>0);img.onerror=()=>finish(false);img.src=src;
+    if(img.complete&&img.naturalWidth>0)finish(true);
+  });
+}
 function thickenFloor(m){
   // MP12: BAL01/V2 follows the original silhouette; legacy online remains unchanged.
   if(!online||AUTH.v2)return m.chao;
@@ -841,16 +850,30 @@ function worldChao(c){   // V146: piso 1,25x mais largo (imagem e mascara), cent
   return c._wc={x:Math.round(wxMap(c.x)),y:c.y,w:w2,h:c.h,mask:btoa(bin)};
 }
 function worldPlats(m){return m._wp||(m._wp=m.plats.map(d=>Object.assign({},d,{cx:wxMap(d.cx)})))}   // obstaculos (pilar/dolmen) mudam de lugar, nao de tamanho
-function applyMap(id){   // carrega as imagens do mapa e, quando tudo chegou, troca fundo/piso/plataformas
-  const m=MAPS[id]||MAPS.ceu,jobs=[loadMapImg(skyImg,m.bg),loadMapImg(groundImg,m.floor)];
-  for(const d of m.plats)if(d.mask&&d.src){d.img=d.img||new Image();jobs.push(loadMapImg(d.img,d.src))}
-  return Promise.all(jobs).then(r=>{
-    if(r.every(Boolean)){curMapId=m.id;CHAO=worldChao(thickenFloor(m));MAPW={lo:wxMap(m.walkLo||50),hi:wxMap(m.walkHi||850)};PLATFORM_DEFS=worldPlats(m);SKY_TOP_FILL=m.skyTop;SKY_BASE_PX=m.skyBase||803;terrainLayer=null;return true}
-    netLog('mapa '+id+' não carregou; usando o clássico');if(m.id!=='ceu')return applyMap('ceu');return false;
-  });
+// COM01: commit sky, floor, geometry and obstacles together only after all assets are ready.
+async function applyMap(id,{strict=false,current=()=>true}={}){
+  const generation=++mapLoadGeneration,m=Object.hasOwn(MAPS,id)?MAPS[id]:null;
+  if(!m){if(strict)return false;return applyMap('ceu',{current})}
+  const valid=()=>generation===mapLoadGeneration&&current();
+  const stage=(old,src)=>old?.complete&&old.naturalWidth>0&&old.src.endsWith(src)?old:new Image();
+  const sky=stage(skyImg,m.bg),floor=stage(groundImg,m.floor);
+  const props=m.plats.filter(d=>d.mask&&d.src).map(d=>[d,stage(d.img,d.src)]);
+  const loaded=await Promise.all([loadMapImg(sky,m.bg),loadMapImg(floor,m.floor),...props.map(([d,img])=>loadMapImg(img,d.src))]);
+  if(!valid())return false;
+  if(!loaded.every(Boolean)){netLog('mapa '+id+' não carregou');return !strict&&id!=='ceu'?applyMap('ceu',{current}):false}
+  const chao=worldChao(thickenFloor(m)); // geometry before committing visual references
+  skyImg=sky;groundImg=floor;for(const [d,img] of props)d.img=img;
+  // worldPlats caches descriptors; refresh their Image references after successful load.
+  m._wp=null;const platforms=worldPlats(m);
+  curMapId=m.id;mapCommittedId=m.id;CHAO=chao;MAPW={lo:wxMap(m.walkLo||50),hi:wxMap(m.walkHi||850)};
+  PLATFORM_DEFS=platforms;SKY_TOP_FILL=m.skyTop;SKY_BASE_PX=m.skyBase||803;terrainLayer=null;
+  return true;
 }
-function pickMap(){   // sorteio com pesos; usa UM número do gerador combinado (igual nos dois aparelhos)
-  const ids=Object.keys(MAPS).filter(id=>!MAPS[id].hidden),w=ids.map(id=>Math.max(0,MAPS[id].weight(hero,enemyHero)));let r=gameRng()*w.reduce((a,b)=>a+b,0);
+function pickMap(){
+  const ids=Object.keys(MAPS).filter(id=>!MAPS[id].hidden);
+  // Current V2 gateway draws uniformly from the official catalogue. Keep legacy P2P weights unchanged.
+  if(!online||AUTH.v2)return ids[Math.min(ids.length-1,Math.floor(gameRng()*ids.length))];
+  const w=ids.map(id=>Math.max(0,MAPS[id].weight(hero,enemyHero)));let r=gameRng()*w.reduce((a,b)=>a+b,0);
   for(let i=0;i<ids.length;i++){r-=w[i];if(r<0)return ids[i]}return ids[0];
 }
 function mapThumbHTML(m){   // miniatura montada com as próprias imagens do mapa (sem arquivo extra)
@@ -2045,7 +2068,7 @@ function dolmenStepFx(key,x,fr){   // fr 4 = patas do par A encostam (NB, FF) | 
   /* V101: a poeira dos passos ja esta desenhada na folha do Lithorn; as particulas por cima foram removidas (so o tremor leve continua) */
   if(now>=shakeUntil){shakeDur=120;shakeAmp=1.3;shakeUntil=now+120}
 }
-const skyImg=new Image();skyImg.src='imagens/cenario_ceu_lyra_largo.jpg';   // V146: fundos 1,5x mais largos (cenario_*_largo.jpg)
+let skyImg=new Image();skyImg.src='imagens/cenario_ceu_lyra_largo.jpg';   // V146: fundos 1,5x mais largos (cenario_*_largo.jpg)
 // ===== V27/V29: CÂMERA QUE ACOMPANHA O PROJÉTIL (SÓ NA VERTICAL) =====
 // Só entra em ação quando o projétil sobe acima do topo da tela: a câmera sobe junto, mantendo-o visível. Nas laterais NÃO acompanha.
 // Com o projétil em altura normal a câmera fica parada (idêntica à V26). Ao terminar o tiro, volta suavemente ao enquadramento normal.
@@ -3239,7 +3262,7 @@ const PB_TIMING={intro:1100,decelFirst:900,decelGap:500,decelLen:900,afterLast:1
 const prebattle=document.getElementById('prebattle'),pbSub=document.getElementById('pbSub'),pbCount=document.getElementById('pbCount'),pbNum=document.getElementById('pbNum'),pbCountLbl=document.getElementById('pbCountLbl');
 let pbToken=0,pbTimers=[],pbGiro=null,pbLastTick=0;
 function pbAt(ms,fn,tk){pbTimers.push(setTimeout(()=>{if(tk===pbToken)fn()},ms))}
-function pbClear(){pbToken++;for(const t of pbTimers){clearTimeout(t);clearInterval(t)}pbTimers=[];keepItemsOnce=false;if(pbGiro){try{pbGiro.stop(.04)}catch(_){}pbGiro=null}pbCount.classList.remove('show');prebattle.classList.remove('go');prebattle.classList.remove('counting')}
+function pbClear(){pbLocalActions(false);pbToken++;for(const t of pbTimers){clearTimeout(t);clearInterval(t)}pbTimers=[];keepItemsOnce=false;if(pbGiro){try{pbGiro.stop(.04)}catch(_){}pbGiro=null}pbCount.classList.remove('show');prebattle.classList.remove('go');prebattle.classList.remove('counting')}
 function pbTick(){const n=performance.now();if(n-pbLastTick<55)return;pbLastTick=n;sndPlay('pb_tick',{rate:.94+Math.random()*.14})}
 function pbFillSide(side,heroName,role){
   const L=side==='L',sd=L?'player':'enemy',isCryon=fbCryonSide(sd),cryonCard=fbCryonPortrait(sd);
@@ -3247,7 +3270,7 @@ function pbFillSide(side,heroName,role){
   // os cards olham para a direita: o jogador 1 fica à esquerda (olhando para a direita) e o oponente à direita (espelhado)
   img.style.transform='';img.style.setProperty('--pbFlip',L?'1':'-1');
   fbUiBind(img,isCryon?'Cryon':heroName,pilotOf(sd),true,'prebatalha',!L);
-  document.getElementById('pbName'+side).textContent=isCryon?(AUTH.v2?'CRYON':'CRYON · TESTE'):heroDisp(heroName).toUpperCase();
+  document.getElementById('pbName'+side).textContent=isCryon?(FB_CRYON_VIS.compare?'CRYON · TESTE':'CRYON'):heroDisp(heroName).toUpperCase();
   document.getElementById('pbRole'+side).textContent=role;
   const tag=document.getElementById('pbTag'+side);const roleTxt=isCryon?'Controle · Água':fbBalanceActive()?FBRegras.BAL.elements[heroName]:(HERO_ROLE[heroName]||'Ataque'),isAtk=roleTxt!=='Defesa';if(fbBalanceActive()){const h=fbBalanceHero(sd),opp=fbBalanceHero(L?'enemy':'player');tag.innerHTML=fbElMatch(h,opp);tag.className='pbTag fbElPB'}else{tag.textContent=roleTxt.toUpperCase();tag.className='pbTag '+(isAtk?'atk':'def')};   // V58: segue a classe da montaria
 }
@@ -3256,15 +3279,51 @@ function pbBuildItemSlots(){   // V37: UM quadro de sorteio no centro (os mesmos
   for(let i=0;i<ITEM_CFG.slots;i++){const d=document.createElement('div');d.className='pbSlot';d.innerHTML='<div class="pbBox spin"><img alt=""></div><div class="pbName"><span class="pbN"></span><small class="pbS"></small></div>';box.appendChild(d)}
 }
 function pbSlotEls(side,i){const d=document.getElementById('pbSlots'+side).children[i];return{box:d.querySelector('.pbBox'),img:d.querySelector('img'),name:d.querySelector('.pbName'),n:d.querySelector('.pbN'),s:d.querySelector('.pbS')}}
+// COM01: one cancellable preparation gate for offline and official online.
+function pbHideCount(){pbCount.classList.remove('show');prebattle.classList.remove('counting')}
+function pbLocalActions(show,retry=null){
+  const el=document.getElementById('pbLocalActions');if(!el)return;
+  el.classList.toggle('hidden',!show);el.style.display=show?'flex':'none';
+  const btn=document.getElementById('pbLocalRetry');btn.classList.toggle('hidden',!retry);btn.style.display=retry?'':'none';btn.onclick=retry;
+  document.getElementById('pbLocalLeave').onclick=show?()=>backSelect():null;
+}
+function pbShowLocked(finalItems,finalMap){
+  pbBuildItemSlots();finalItems.forEach((k,i)=>{const d=ITEM_DEFS[k],el=pbSlotEls('C',i);el.img.src=d.img;el.box.classList.remove('spin');el.box.classList.add('lock');el.box.style.setProperty('--ic','rgb('+d.col+')');el.box.style.setProperty('--icg','rgba('+d.col+',.7)');el.n.textContent=d.name;el.s.textContent=d.sub;el.name.classList.add('show')});
+  const box=document.getElementById('pbMapBox'),name=document.getElementById('pbMapName');
+  box.className='pbMapBox lock';box.innerHTML=mapThumbHTML(MAPS[finalMap]);box.firstElementChild?.classList.add('on');name.textContent=MAPS[finalMap].name;name.classList.add('show');
+  prebattle.classList.remove('hidden');prebattle.classList.add('go');fbUiWake();
+}
+function pbPrepare(finalItems,finalMap,{current=()=>true,alreadyReady=false,onReady,onError}){
+  const tk=pbToken,active=()=>tk===pbToken&&current();
+  if(!Object.hasOwn(MAPS,finalMap)||finalItems.length!==ITEM_CFG.slots||finalItems.some(k=>!Object.hasOwn(ITEM_DEFS,k)))throw Error('Sorteio de pré-batalha inválido');
+  mapFinalId=finalMap;
+  const loading=Promise.resolve().then(()=>active()?applyMap(finalMap,{strict:true,current:active}):false).catch(e=>{logErr('com01-mapa',e);return false});
+  mapReadyP=loading;let reported=false,completed=false;
+  const gate=async()=>{
+    if(!active())return false;
+    pbSub.textContent='CARREGANDO CENÁRIO…';
+    const ok=await loading;
+    if(!active())return false;
+    if(!ok||curMapId!==finalMap){if(!reported){reported=true;pbHideCount();pbSub.textContent='NÃO FOI POSSÍVEL CARREGAR O CENÁRIO';onError?.()}return false}
+    return true;
+  };
+  const finish=()=>{if(active()&&!completed){completed=true;pbHideCount();onReady()}};
+  if(alreadyReady){pbShowLocked(finalItems,finalMap);gate().then(ok=>{if(ok)finish()});}
+  else pbAnimate(finalItems,finalMap,finish,gate);
+}
 function startPreBattle(){
-  pbClear();
-  drawItems();keepItemsOnce=true;   // sorteia agora; a partida usa exatamente estes itens
-  mapFinalId=fbCryonTest()&&FB_CRYON_VIS.compare?'caverna':pickMap();mapReadyP=applyMap(mapFinalId);
+  pbClear();drawItems();
+  const map=fbCryonTest()&&FB_CRYON_VIS.compare?'caverna':pickMap(),finalItems=items.player.map(i=>i.key);
   pbFillSide('L',hero,online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ');pbFillSide('R',enemyHero,online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA');
-  pbAnimate(items.player.map(i=>i.key),mapFinalId,()=>{pbCount.classList.remove('show');prebattle.classList.add('hidden');prebattle.classList.remove('go');prebattle.classList.remove('counting');enterBattle()});
+  const prepare=()=>{
+    pbClear();
+    pbPrepare(finalItems,map,{onReady:()=>{keepItemsOnce=true;enterBattle()},onError:()=>pbLocalActions(true,prepare)});
+    pbLocalActions(!online);
+  };
+  prepare();
 }
 // MP14: shared visual roulette. The caller supplies already selected items and map.
-function pbAnimate(finalItems,finalMap,onComplete){
+function pbAnimate(finalItems,finalMap,onComplete,gate=()=>Promise.resolve(true)){
   const tk=pbToken,T=PB_TIMING;pbBuildItemSlots();
   prebattle.classList.remove('hidden');fbUiWake();prebattle.classList.remove('go');pbCount.classList.remove('show');pbSub.textContent='\u00a0';
   void prebattle.offsetWidth;prebattle.classList.add('go');
@@ -3313,15 +3372,17 @@ function pbAnimate(finalItems,finalMap,onComplete){
     }
     const tLast=t0+T.decelFirst+ITEM_CFG.slots*T.decelGap+T.decelLen;   // quando a última casa (o CAMPO) trava
   pbAt(tLast+150,()=>{pbSub.textContent='ITENS SORTEADOS · VALEM PARA OS DOIS!';sndPlay('pb_revela',{})},tk);
-  // contagem regressiva de 3 s (3 · 2 · 1) e "JÁ!"
-  const tCount=tLast+T.afterLast;
-  pbAt(tCount-350,()=>{pbSub.textContent='PREPARAR...'},tk);
-  for(let n=T.countSecs;n>=1;n--){
-    pbAt(tCount+(T.countSecs-n)*1000,()=>{prebattle.classList.add('counting');pbCount.classList.add('show');pbCountLbl.style.display='';pbNum.className='pbNum';pbNum.textContent=n;pbNum.style.animation='none';void pbNum.offsetWidth;pbNum.style.animation='';sndPlay('cd_bip',{rate:1+(T.countSecs-n)*.06})},tk);
-  }
-  const tGo=tCount+T.countSecs*1000;
-  pbAt(tGo,()=>{pbCountLbl.style.display='none';pbNum.className='pbNum ja';pbNum.textContent='J\u00c1!';pbNum.style.animation='none';void pbNum.offsetWidth;pbNum.style.animation='';sndPlay('cd_ja',{})},tk);
-  pbAt(tGo+750,onComplete,tk);
+  // Gate the countdown on the exact selected arena, without re-rolling either result.
+  pbAt(tLast+T.afterLast-350,async()=>{
+    if(!await gate()||tk!==pbToken)return;
+    pbSub.textContent='PREPARAR...';
+    for(let n=T.countSecs;n>=1;n--){
+      pbAt(350+(T.countSecs-n)*1000,()=>{prebattle.classList.add('counting');pbCount.classList.add('show');pbCountLbl.style.display='';pbNum.className='pbNum';pbNum.textContent=n;pbNum.style.animation='none';void pbNum.offsetWidth;pbNum.style.animation='';sndPlay('cd_bip',{rate:1+(T.countSecs-n)*.06})},tk);
+    }
+    const tGo=350+T.countSecs*1000;
+    pbAt(tGo,()=>{pbCountLbl.style.display='none';pbNum.className='pbNum ja';pbNum.textContent='JÁ!';pbNum.style.animation='none';void pbNum.offsetWidth;pbNum.style.animation='';sndPlay('cd_ja',{})},tk);
+    pbAt(tGo+750,onComplete,tk);
+  },tk);
 }
 // ===== V24: MENU DE SOM (botão 🔊 nas telas de escolha e na batalha) =====
 const sndPanel=document.createElement('div');sndPanel.id='sndPanel';sndPanel.className='sndPanel';
@@ -6470,24 +6531,16 @@ function prebattleShow(s){
   AUTH.on=true;AUTH.v2=true;AUTH.state={...s,my_slot:L.slot,phase:'prebattle'};online=true;mySide=side(L.slot);NET.battleOn=false;setHeroes(s);hideLobby();game.classList.add('hidden');
   pbClear();pbFillSide('L',hero,L.slot===1?'VOCÊ':'OPONENTE');pbFillSide('R',enemyHero,L.slot===2?'VOCÊ':'OPONENTE');
   const p=s.players.find(p=>p.slot===L.slot),finalItems=p.items.map(itemKey);
-  if(finalItems.length!==ITEM_CFG.slots||finalItems.some(k=>!ITEM_DEFS[k]))throw Error('Sorteio oficial inválido');
-  L.pre=true;L.preparing=true;L.readyAt=Infinity;const sid=L.session;let mapLoaded=false,animationDone=false;
+  L.pre=true;L.preparing=true;L.readyAt=Infinity;const sid=L.session;
   const current=()=>L.session===sid&&L.pre&&L.phase==='prebattle';
-  const finishReady=()=>{if(current()&&mapLoaded&&animationDone){L.preparing=false;L.readyAt=Date.now();paint()}};
-  // Reconnection after sending ready must not replay a countdown that already completed.
-  if(L.ready||s.status==='finished'){
-    pbBuildItemSlots();finalItems.forEach((k,i)=>{const d=ITEM_DEFS[k],el=pbSlotEls('C',i);el.img.src=d.img;el.box.classList.remove('spin');el.box.classList.add('lock');el.n.textContent=d.name;el.s.textContent=d.sub;el.name.classList.add('show')});
-    $('pbMapBox').className='pbMapBox lock';$('pbMapBox').innerHTML=mapThumbHTML(MAPS[s.map_id]);$('pbMapBox').firstElementChild?.classList.add('on');$('pbMapName').textContent=MAPS[s.map_id].name;$('pbMapName').classList.add('show');
-    prebattle.classList.remove('hidden');prebattle.classList.add('go');fbUiWake();animationDone=true;
-    pbSub.textContent='AGUARDANDO ADVERSÁRIO…';
-  }else{
-    pbAnimate(finalItems,s.map_id,()=>{if(!current())return;animationDone=true;pbCount.classList.remove('show');prebattle.classList.remove('counting');pbSub.textContent=mapLoaded?'AGUARDANDO ADVERSÁRIO…':'CARREGANDO CENÁRIO…';finishReady()});
-  }
-  mapFinalId=s.map_id;Promise.resolve(applyMap(s.map_id)).then(()=>{if(!current())return;if(curMapId!==s.map_id){L.preparing=false;L.error='Não foi possível carregar o cenário.';notice(L.error);return}mapLoaded=true;finishReady()}).catch(e=>{if(!current())return;L.preparing=false;notice(e.message||String(e))});
+  pbPrepare(finalItems,s.map_id,{current,alreadyReady:L.ready||s.status==='finished',
+    onReady:()=>{L.preparing=false;L.readyAt=Date.now();pbSub.textContent='AGUARDANDO ADVERSÁRIO…';paint()},
+    onError:()=>{L.preparing=false;L.readyAt=Infinity;notice('Não foi possível carregar o cenário. Reconecte para tentar novamente.')}
+  });
 }
 async function begin(s){
   AUTH.on=true;AUTH.v2=true;AUTH.state={...s,my_slot:L.slot,phase:'aim'};online=true;mySide=side(L.slot);NET.battleOn=false;setHeroes(s);hideLobby();
-  mapFinalId=s.map_id;if(curMapId!==s.map_id||!L.pre)await applyMap(s.map_id);if(curMapId!==s.map_id)throw Error('Não foi possível carregar a arte do mapa '+s.map_id);
+  mapFinalId=s.map_id;if(mapCommittedId!==s.map_id||!L.pre){if(!await applyMap(s.map_id,{strict:true}))throw Error('Não foi possível carregar a arte do mapa '+s.map_id)}if(curMapId!==s.map_id)throw Error('Não foi possível carregar a arte do mapa '+s.map_id);
   pbClear();prebattle.classList.add('hidden');game.classList.remove('hidden');document.body.classList.add('playing');
   keepItemsOnce=true;reset();PROG_M.done=true;surrenderSide='';fellSide='';L.started=true;L.pre=false;applyTerrain();
 }
@@ -6719,7 +6772,7 @@ function home(){
 }
 window.authLeave=()=>{if(!AUTH.v2)return original.leave();if(L.presenting)return;if(L.phase==='finished')home();else if(L.phase==='prebattle')run(async()=>{await ingest(await rpc('leave',{session_id:L.session}));home()});else notice('Use rendição para encerrar esta partida.')};
 $('v2Leave').onclick=()=>window.authLeave();
-$('v2Sync').onclick=()=>run(async()=>{await sync();if(L.pre&&!L.ready&&L.readyAt===Infinity){await applyMap(L.state.map_id);if(curMapId!==L.state.map_id)throw Error('Mapa indisponível');L.readyAt=Date.now()+700}});
+$('v2Sync').onclick=()=>run(async()=>{await sync();if(L.pre&&L.phase==='prebattle'&&!L.preparing&&L.readyAt===Infinity)prebattleShow(L.state)});
 $('v2Retry2').onclick=()=>run(retry);
 accRenderWin=function(){original.accRenderWin.apply(this,arguments);const st=$('lbAccSt');if(!st||!ACC.user||!ACC.ready)return;const row=document.createElement('div');row.style.cssText='margin-top:8px;overflow-wrap:anywhere;font-size:11px';row.textContent='ID do jogador: '+ACC.user.id+' ';const copy=document.createElement('button');copy.type='button';copy.className='lbOk';copy.textContent='COPIAR ID';copy.onclick=()=>{const id=ACC.user?.id;if(id)navigator.clipboard.writeText(id).then(()=>lbToast('ID copiado')).catch(()=>window.prompt('Copie o ID:',id))};row.appendChild(copy);st.appendChild(row)};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

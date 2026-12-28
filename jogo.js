@@ -716,7 +716,7 @@ function addCrater(x,y,power=1,rOverride=0){
 function drawTerrainLayer(){
   const ready=groundImg.complete&&groundImg.naturalWidth>0;
   if(!terrainLayer||terrainCutCount!==craters.length||(ready&&!terrainLayerHasImage))buildTerrainLayer();
-  cx.drawImage(terrainLayer,CAM.x,0,VIEW_W,GM_H,CAM.x,0,VIEW_W,GM_H);   // V146: so o trecho visivel do mundo
+  cx.drawImage(terrainLayer,CAM.x,0,CAM.w,GM_H,CAM.x,0,CAM.w,GM_H);   // V146: so o trecho visivel do mundo
 }
 // ===== V16: ilhas flutuantes (terreno destrutível no AR, estilo Gunbound) =====
 // Cada ilha é um terreno independente: imagem + máscara de colisão + buracos próprios. Tiros batem nela (atrapalham a mira) e abrem buracos até ela sumir.
@@ -820,12 +820,14 @@ const MAPS={
       chao:{x:0,y:170,w:900,h:300,mask:CEU_FLOOR_MASK},plats:[],islands:true,walkLo:8,walkHi:892,
       weight:()=>1}
 };
-// CEN05A: catalogo exclusivo do Treino, sem alterar MAPS oficial nem o gateway.
+// CEN05B2: novo catálogo do treino e do multiplayer oficial V2. MAPS legado apenas para compatibilidade.
 let cen05Active=null;
 function fbCen05Local(){return !online&&!AUTH.on}
-function fbCen05Stage(){return fbCen05Local()&&cen05Active?.m.id===curMapId?cen05Active:null}
-function fbMapFor(id){return Object.hasOwn(MAPS,id)?MAPS[id]:(fbCen05Local()&&window.FrontlineCenarios&&Object.hasOwn(FrontlineCenarios.maps,id)?FrontlineCenarios.maps[id]:null)}
-function fbMapPool(finalMap){return fbCen05Local()&&window.FrontlineCenarios&&Object.hasOwn(FrontlineCenarios.maps,finalMap)?FrontlineCenarios.ids:Object.keys(MAPS).filter(id=>!MAPS[id].hidden||id===finalMap)}
+function fbCen05Enabled(){return fbCen05Local()||(online&&AUTH.on&&AUTH.v2)}
+function fbCen05Map(id){return window.FrontlineCenarios&&Object.hasOwn(FrontlineCenarios.maps,id)?FrontlineCenarios.maps[id]:null}
+function fbCen05Stage(){return fbCen05Enabled()&&cen05Active?.m.id===curMapId?cen05Active:null}
+function fbMapFor(id){return Object.hasOwn(MAPS,id)?MAPS[id]:(fbCen05Enabled()?fbCen05Map(id):null)}
+function fbMapPool(finalMap){return fbCen05Enabled()&&fbCen05Map(finalMap)?FrontlineCenarios.ids:Object.keys(MAPS).filter(id=>!MAPS[id].hidden||id===finalMap)}
 let curMapId='ceu',mapFinalId='ceu',mapReadyP=Promise.resolve(),mapLoadGeneration=0,mapCommittedId=null;
   CHAO=thickenFloor(MAPS.ceu);   // V85: piso inicial (antes era o campo clássico, removido)
 // COM01: stage images independently; a late request must not replace a newer arena.
@@ -873,8 +875,8 @@ async function applyMap(id,{strict=false,current=()=>true}={}){
   if(!m){if(strict||String(id).startsWith('cen05_'))return false;return applyMap('ceu',{current})}
   const valid=()=>generation===mapLoadGeneration&&current();
   if(m.cen05){
-    const a=await FrontlineCenarios.prepare(m,loadMapImg,()=>valid()&&fbCen05Local());
-    if(!a||!valid()||!fbCen05Local()){if(valid())netLog('mapa '+id+' não carregou');return false}
+    const a=await FrontlineCenarios.prepare(m,loadMapImg,()=>valid()&&fbCen05Enabled());
+    if(!a||!valid()||!fbCen05Enabled()){if(valid())netLog('mapa '+id+' não carregou');return false}
     skyImg=a.images.bg;groundImg=a.images.floor;cen05Active=a;
     curMapId=m.id;mapCommittedId=m.id;CHAO=m.chao;MAPW={lo:m.walkLo,hi:m.walkHi};
     PLATFORM_DEFS=[];SKY_TOP_FILL=m.skyTop;terrainLayer=null;
@@ -897,7 +899,7 @@ async function applyMap(id,{strict=false,current=()=>true}={}){
 function pickMap(){
   if(fbCen05Local()&&window.FrontlineCenarios){
     const forced=new URLSearchParams(location.search).get('cenario');
-    if(forced!=='classico')return FrontlineCenarios.choose(gameRng,forced);
+    return FrontlineCenarios.choose(gameRng,forced);
   }
   const ids=Object.keys(MAPS).filter(id=>!MAPS[id].hidden);
   // Current V2 gateway draws uniformly from the official catalogue. Keep legacy P2P weights unchanged.
@@ -915,7 +917,7 @@ function mapThumbHTML(m){   // miniatura montada com as próprias imagens do map
   return h+'</div>';
 }
 function pbBuildMapBox(finalMap){const box=document.getElementById('pbMapBox'),nm=document.getElementById('pbMapName');box.className='pbMapBox spin';nm.className='';nm.textContent='\u00a0';box.innerHTML=fbMapPool(finalMap).map(id=>mapThumbHTML(fbMapFor(id))).join('')}
-setTimeout(()=>{try{for(const id of Object.keys(MAPS)){const m=MAPS[id];for(const u of [m.bg,m.floor].concat(m.plats.map(d=>d.src).filter(Boolean))){const i=new Image();i.src=u}}}catch(_){}},1500);   // pré-carrega as miniaturas
+setTimeout(()=>{try{for(const id of FrontlineCenarios.ids){const i=new Image();i.src=FrontlineCenarios.maps[id].thumb}}catch(_){}},1500); // somente miniaturas do catálogo novo
 function drawHpBars(){const now=performance.now();for(const side of ['player','enemy']){if(now>hpBarUntil[side])continue;const x=side==='player'?visX('player',px):visX('enemy',ex),hp=side==='player'?php:ehp,y=ground(x)+13,w=92,h=11;cx.save();cx.fillStyle='rgba(8,15,25,.88)';cx.fillRect(x-w/2-2,y-2,w+4,h+4);cx.fillStyle=hp>55?'#36d66b':hp>25?'#ffd43b':'#ff4d4d';cx.fillRect(x-w/2,y,w*(hp/100),h);cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1;cx.strokeRect(x-w/2,y,w,h);cx.font='bold 10px Arial';cx.textAlign='center';cx.fillStyle='#fff';cx.fillText(hp+'%',x,y+9);cx.restore();}}
 // ===== V24: o ESPECIAL enche +1 a CADA TURNO do jogador (acertando ou errando). Máximo 3. (O turno em que o especial é usado também conta.) =====
 const SPECIAL_PER_TURN=1;
@@ -1342,7 +1344,7 @@ function hitFeedbackPosition(g,f,size,txt,x,y,now){
     top=Math.min(top,l.dy-Math.max(l.size/2,m.actualBoundingBoxAscent||0)-pad);
     bottom=Math.max(bottom,l.dy+Math.max(l.size/2,m.actualBoundingBoxDescent||0)+pad);
   }}finally{g.restore()}
-  const w=g.canvas.width,h=g.canvas.height;
+  const w=g.canvas.width/CAM.z,h=g.canvas.height/CAM.z;
   return {x:Math.max(CAM.x+half,Math.min(CAM.x+w-half,x)),y:Math.max(CAM.y-top,Math.min(CAM.y+h-bottom,y))};
 }
 const DMG_COUNT_MS=550;   // V135: duracao da contagem 0 -> dano
@@ -1744,6 +1746,37 @@ function fbVenexWarm(){
  if(!api||typeof api.loadVenexAtlases!=='function'){FB_VENEX_VIS.failed=true;return}
  FB_VENEX_VIS.pending=Promise.resolve().then(()=>api.loadVenexAtlases()).then(r=>{FB_VENEX_VIS.runtime=r}).catch(e=>{FB_VENEX_VIS.failed=true;logErr('Venex modular',e)});
 }
+// CEN05R4: visual-only temporal stabilization, independent for each mount canvas.
+let fbContactEpoch=0;
+function fbPartialVisualSupport(x){
+  const y=ground(x);
+  return [-30,-22,22,30].some(d=>{
+    const wx=x+d,gy=ground(wx);
+    return gy>=FALL_Y||!solidAt(wx,gy+2)||gy-y>32;
+  });
+}
+function fbStableContact(hv,name,x,base,face,pose,sx,sy,now,moving,locked,enabled){
+  if(!enabled){delete hv._fbContactState;return {tilt:base,offset:0};}
+  const old=hv._fbContactState;
+  const fresh=!old||old.epoch!==fbContactEpoch||old.name!==name||Math.abs(x-old.x)>45||now-old.t>250||now<old.t;
+  const dt=fresh?0:Math.max(0,now-old.t);
+  // Walking uses a fixed sole profile for tilt, rather than alternating lifted feet.
+  // CEN05R5: retain the last displayed support when entering aim/fire.
+  if(locked&&!fresh&&Math.abs(x-old.x)<.01){
+    old.t=now;return {tilt:old.tilt,offset:old.offset};
+  }
+  // CEN05R6: partial support must not alternate between slope candidates.
+  const edge=fbPartialVisualSupport(x);
+  if(edge&&!fresh){
+    old.x=x;old.t=now;return {tilt:old.tilt,offset:old.offset};
+  }
+  const goal=FrontlineCenarios.contactTilt(name,x,base,face,ground,solidAt,(moving||edge)?null:pose,sx,sy);
+  const tilt=fresh?goal:old.tilt+(goal-old.tilt)*(1-Math.exp(-dt/100));
+  const raw=FrontlineCenarios.contactOffset(cx,name,x,tilt,face,ground,solidAt,edge?null:pose,sx,sy);
+  const offset=fresh?raw:Math.min(raw+2,Math.max(raw-4,old.offset+(raw-old.offset)*(1-Math.exp(-dt/85))));
+  hv._fbContactState={epoch:fbContactEpoch,name,x,t:now,tilt,offset};
+  return {tilt,offset};
+}
 function fbVenexPaint(hv,el,info){
  const {x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop}=info;
  if(name!=='Venex'||DEFS[side]||!document.body.classList.contains('playing')){
@@ -1770,22 +1803,25 @@ function fbVenexPaint(hv,el,info){
  try{
   if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
   FB_RENDER_CACHE.delete(hv);
+  const contactEnabled=!!fbCen05Stage()&&!fallStart[side],contacts=contactEnabled?[]:null;
   const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   g.save();
   try{
    g.scale(pw/W,ph/H);
-   r.draw('Venex',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
+   r.draw('Venex',g,{contacts,x:OX-AX*K,y:OY-AY*K,scale:K,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbVenexModeAt)/1000),
     fireElapsed:firing?fireAge:null,gender:pilotOf(side)==='f'?'F':'M',
     power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Venex')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
-  const contact=fbCen05Stage()&&!fallStart[side]?FrontlineCenarios.contactOffset(cx,'Venex',x,(side==='enemy'&&(aiming||firing))?0:slope,face,ground,solidAt):0;
+  const pose=contacts?.map(p=>[p[0]*W/pw-OX,p[1]*H/ph-OY]);
+  const baseTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  const {tilt:targetTilt,offset:contact}=fbStableContact(hv,'Venex',x,baseTilt,face,pose,sx,sy,now,moving,aiming||firing,contactEnabled);
   hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+contact*sy+'px';
   hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
   // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
-  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv._fbTilt=targetTilt;
   hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
   if(hv._def){hv.style.filter='';hv._def=false}
   if(hv._defImg)hv._defImg.style.visibility='hidden';
@@ -1834,22 +1870,25 @@ function fbIgnarokPaint(hv,el,info){
  try{
   if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
   FB_RENDER_CACHE.delete(hv);
+  const contactEnabled=!!fbCen05Stage()&&!fallStart[side],contacts=contactEnabled?[]:null;
   const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   g.save();
   try{
    g.scale(pw/W,ph/H);
-   r.draw('Ignarok',g,{x:OX-AX*K,y:OY-AY*K,scale:K,pilotCompensation,
+   r.draw('Ignarok',g,{contacts,x:OX-AX*K,y:OY-AY*K,scale:K,pilotCompensation,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbIgnarokModeAt)/1000),
     fireElapsed:firing?fireAge+.12:null,gender:pilotOf(side)==='f'?'F':'M',
     power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Ignarok')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
-  const contact=fbCen05Stage()&&!fallStart[side]?FrontlineCenarios.contactOffset(cx,'Ignarok',x,(side==='enemy'&&(aiming||firing))?0:slope,face,ground,solidAt):0;
+  const pose=contacts?.map(p=>[p[0]*W/pw-OX,p[1]*H/ph-OY]);
+  const baseTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  const {tilt:targetTilt,offset:contact}=fbStableContact(hv,'Ignarok',x,baseTilt,face,pose,sx,sy,now,moving,aiming||firing,contactEnabled);
   hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+contact*sy+'px';
   hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
   // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
-  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv._fbTilt=targetTilt;
   hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
   if(hv._def){hv.style.filter='';hv._def=false}
   if(hv._defImg)hv._defImg.style.visibility='hidden';
@@ -1898,22 +1937,25 @@ function fbLithornPaint(hv,el,info){
  try{
   if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
   FB_RENDER_CACHE.delete(hv);
+  const contactEnabled=!!fbCen05Stage()&&!fallStart[side],contacts=contactEnabled?[]:null;
   const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   g.save();
   try{
    g.scale(pw/W,ph/H);
-   r.draw('Lithorn',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
+   r.draw('Lithorn',g,{contacts,x:OX-AX*K,y:OY-AY*K,scale:K,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbLithornModeAt)/1000),
     fireElapsed:firing?fireAge+.26:null,gender:pilotOf(side)==='f'?'F':'M',
     power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Lithorn')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
-  const contact=fbCen05Stage()&&!fallStart[side]?FrontlineCenarios.contactOffset(cx,'Lithorn',x,(side==='enemy'&&(aiming||firing))?0:slope,face,ground,solidAt):0;
+  const pose=contacts?.map(p=>[p[0]*W/pw-OX,p[1]*H/ph-OY]);
+  const baseTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  const {tilt:targetTilt,offset:contact}=fbStableContact(hv,'Lithorn',x,baseTilt,face,pose,sx,sy,now,moving,aiming||firing,contactEnabled);
   hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+contact*sy+'px';
   hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
   // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
-  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv._fbTilt=targetTilt;
   hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
   if(hv._def){hv.style.filter='';hv._def=false}
   if(hv._defImg)hv._defImg.style.visibility='hidden';
@@ -2000,22 +2042,25 @@ function fbCryonPaint(hv,el,info){
  try{
   if(hv.width!==pw||hv.height!==ph){hv.width=pw;hv.height=ph}
   FB_RENDER_CACHE.delete(hv);
+  const contactEnabled=!!fbCen05Stage()&&!fallStart[side],contacts=contactEnabled?[]:null;
   const g=hv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   g.save();
   try{
    g.scale(pw/W,ph/H);
-   r.draw('Cryon',g,{x:OX-AX*K,y:OY-AY*K,scale:K,
+   r.draw('Cryon',g,{contacts,x:OX-AX*K,y:OY-AY*K,scale:K,
     mode:key==='fire'?'aim':key,time:now/1000,elapsed:key==='damage'?hurtAge:Math.max(0,(now-A.fbCryonModeAt)/1000),
     fireElapsed:firing?fireAge+.26:null,gender:pilotOf(side)==='f'?'F':'M',
     power:clampP(charge),shotPower:clampP(recoilPower),showPilot:true,showFX:!(fbVfxHas('Cryon')&&(key==='aim'||key==='fire')),demoProjectile:false});
   }finally{g.restore()}
   hv.style.width=W*sx+'px';hv.style.height=H*sy+'px';
-  const contact=fbCen05Stage()&&!fallStart[side]?FrontlineCenarios.contactOffset(cx,'Cryon',x,(side==='enemy'&&(aiming||firing))?0:slope,face,ground,solidAt):0;
+  const pose=contacts?.map(p=>[p[0]*W/pw-OX,p[1]*H/ph-OY]);
+  const baseTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  const {tilt:targetTilt,offset:contact}=fbStableContact(hv,'Cryon',x,baseTilt,face,pose,sx,sy,now,moving,aiming||firing,contactEnabled);
   hv.style.left=bx-OX*sx+'px';hv.style.top=by-OY*sy+contact*sy+'px';
   hv.style.transformOrigin=OX*sx+'px '+OY*sy+'px';
   // IA lança sem tilt na V149; na sua fase de mira/tiro alinhar arte ao mesmo referencial.
-  hv._fbTilt=(side==='enemy'&&(aiming||firing))?0:slope;
+  hv._fbTilt=targetTilt;
   hv.style.transform='rotate('+hv._fbTilt.toFixed(2)+'deg) scaleX('+(face?-1:1)+')';
   if(hv._def){hv.style.filter='';hv._def=false}
   if(hv._defImg)hv._defImg.style.visibility='hidden';
@@ -2029,12 +2074,13 @@ function fbCryonPaint(hv,el,info){
 // MP08: carregar todos os atlases antes das transições de tela; card atual cobre qualquer falha.
 fbZephyWarm();fbVenexWarm();fbIgnarokWarm();fbLithornWarm();fbCryonWarm(true);
 function syncDomCharacters(){
- const offsetLeft=cv.offsetLeft,offsetTop=cv.offsetTop,rect=cv.getBoundingClientRect(),sx=rect.width/900,sy=rect.height/470,S=CHAR_SCALE,now=performance.now();
+ const offsetLeft=cv.offsetLeft,offsetTop=cv.offsetTop,rect=cv.getBoundingClientRect(),sx=rect.width/900*CAM.z,sy=rect.height/470*CAM.z,S=CHAR_SCALE,now=performance.now();
  const setSrc=(el,file)=>{if(!el.src.endsWith(file))el.src=file};
  const set=(el,x,y,name,face,moving=false,mdir=0,tkey='p')=>{
     const sp=sprOf(name,tkey==='p'?'player':'enemy'),slope=slopeFor(tkey,x,sp.w*S);
     if(!moving)gaitFrame(tkey,x,false,name);
     const hv=HERO_CV[tkey],cn='domSprite'+(moving?' walking':'');
+    const grounded=!!fbCen05Stage()&&name!=='Zephy';if(grounded){if(hv.dataset.fbContact!=='1')hv.dataset.fbContact='1'}else if(hv.dataset.fbContact)delete hv.dataset.fbContact;
     if(el.className!==cn)el.className=cn;if(hv.className!==cn)hv.className=cn;
     const w=sp.w*S*sx*BATTLE_VIS,h=sp.h*S*sy*BATTLE_VIS,yb=y+sp.pb*S;
     const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
@@ -2099,7 +2145,7 @@ function muzzle(side,fireDir,x,noTilt){   // boca do canhão / ferrão, girada j
   const o=muzOff(side==='enemy'?enemyHero:hero,side),t=(noTilt?0:combatTilt(side,x))*Math.PI/180,dx=fireDir*o.dx,dy=-o.dy,c=Math.cos(t),sn=Math.sin(t);
   return{x:x+dx*c-dy*sn,y:ground(x)+dx*sn+dy*c};
 }
-function resetPose(){for(const k of ['p','e']){slopeS[k].t=0;slopeS[k].a=0;gait[k].on=false;gait[k].carry=0;gait[k].dist=0}}
+function resetPose(){fbContactEpoch++;for(const k of ['p','e']){slopeS[k].t=0;slopeS[k].a=0;gait[k].on=false;gait[k].carry=0;gait[k].dist=0}}
 // ===== V23: poeira dos passos das montarias (kFx) =====
 let kFx=[];
 function drawKaelenFx(){
@@ -2125,23 +2171,30 @@ let skyImg=new Image();skyImg.src='imagens/cenario_ceu_lyra_largo.jpg';   // V14
 // Só entra em ação quando o projétil sobe acima do topo da tela: a câmera sobe junto, mantendo-o visível. Nas laterais NÃO acompanha.
 // Com o projétil em altura normal a câmera fica parada (idêntica à V26). Ao terminar o tiro, volta suavemente ao enquadramento normal.
 const CAM_TOP_MARGIN=70,CAM_HARD_MARGIN=24,CAM_FOLLOW=.28,CAM_RETURN=.12;   // margem desejada | margem mínima (o projétil nunca passa dela) | suavidade ao seguir | ao voltar
-let CAM={x:0,fx:0,y:0,on:false,last:0,lastTx:450,holdUntil:0};   // V146: x = camera horizontal (inteira, para tudo alinhar); fx = valor suave
+let CAM={x:0,fx:0,y:0,z:1,w:900,h:470,on:false,last:0,lastTx:450,holdUntil:0};   // V146: x = camera horizontal (inteira, para tudo alinhar); fx = valor suave
 function camUpdate(){
   const now=performance.now(),dt=Math.min(64,CAM.last?now-CAM.last:16.7);CAM.last=now;
   const trk=shot?shot:(bombs.length?bombs.reduce((a,b)=>b.y<a.y?b:a):null);   // V36: sem tiro em voo, acompanha a bomba mais alta
   const active=!!(trk&&!gameOver);
-  const ty=active?Math.min(0,trk.y-CAM_TOP_MARGIN):0,k=1-Math.pow(1-(active?CAM_FOLLOW:CAM_RETURN),dt/16.667);
-  CAM.y+=(ty-CAM.y)*k;
+  const newStage=!!fbCen05Stage(),locked=newStage&&!!aimDrag&&!active;
+  const overview=newStage&&!active&&!gameOver&&(now>=CAM.holdUntil||aimPanel||charging)&&(!holdState.dir||aimPanel||charging);
+  const desired=overview?Math.min(1,VIEW_W/Math.min(WORLD_W,Math.max(VIEW_W,Math.abs(px-ex)+180))):1;
+  // Keep pointer-to-world mapping stable during a sling gesture.
+  if(!locked){CAM.z=newStage?CAM.z+(desired-CAM.z)*(1-Math.exp(-dt/105)):1;if(Math.abs(CAM.z-desired)<.001)CAM.z=desired;CAM.w=VIEW_W/CAM.z;CAM.h=470/CAM.z}
+  const baseY=470-CAM.h;
+  const ty=active?Math.min(baseY,trk.y-CAM_TOP_MARGIN):baseY,k=1-Math.pow(1-(active?CAM_FOLLOW:CAM_RETURN),dt/16.667);
+  if(!locked)CAM.y+=(ty-CAM.y)*k;
   if(active&&trk.y-CAM.y<CAM_HARD_MARGIN)CAM.y=trk.y-CAM_HARD_MARGIN;   // nunca deixa o projétil sair pelo topo
-  if(!active&&CAM.y>-.5)CAM.y=0;
+  if(!active){if(CAM.y>baseY||Math.abs(CAM.y-baseY)<.5)CAM.y=baseY;}
   // V146: horizontal. Com tiro em voo acompanha o projétil; 0,8 s depois do impacto ainda mostra a explosão; depois enquadra o jogador da vez (e o adversário, se couber).
   let tx;
   if(active){CAM.lastTx=trk.x;CAM.holdUntil=now+800;tx=Math.max(0,Math.min(WORLD_W-VIEW_W,trk.x-VIEW_W/2))}
   else if(now<CAM.holdUntil)tx=Math.max(0,Math.min(WORLD_W-VIEW_W,CAM.lastTx-VIEW_W/2));
   else tx=camFocusX(false);
+  if(overview)tx=Math.max(0,Math.min(WORLD_W-CAM.w,(px+ex-CAM.w)/2));
   const kx=1-Math.pow(1-(active?CAM_FOLLOW:.08),dt/16.667);
   CAM.fx+=(tx-CAM.fx)*kx;if(Math.abs(tx-CAM.fx)<.3)CAM.fx=tx;
-  CAM.x=Math.round(CAM.fx);
+  if(!locked){CAM.x=Math.max(0,Math.min(WORLD_W-CAM.w,Math.round(CAM.fx)));if(overview&&Math.abs(CAM.z-desired)<.001){const lo=Math.max(0,Math.max(px,ex)+90-CAM.w),hi=Math.min(WORLD_W-CAM.w,Math.min(px,ex)-90);if(lo<=hi)CAM.x=Math.max(lo,Math.min(hi,CAM.x));CAM.fx=CAM.x}}
   CAM.on=CAM.y!==0||CAM.x!==0;
 }
 function camFocusX(raw){   // enquadramento da vez: o jogador ativo; se os dois cabem na tela (com 45 de margem) centraliza entre os dois
@@ -2150,7 +2203,7 @@ function camFocusX(raw){   // enquadramento da vez: o jogador ativo; se os dois 
   if(span<=VIEW_W-2*M)left=(pa+po)/2-VIEW_W/2;else left=pa-(po>pa?.3:.7)*VIEW_W;   // longe demais: o ativo fica num dos lados e a tela mostra o lado do adversário
   return Math.max(0,Math.min(WORLD_W-VIEW_W,left));
 }
-function camSnap(){CAM.fx=camFocusX(true);CAM.x=Math.round(CAM.fx);CAM.y=0;CAM.holdUntil=0;CAM.on=CAM.x!==0}
+function camSnap(){CAM.z=1;CAM.w=VIEW_W;CAM.h=470;CAM.fx=camFocusX(true);CAM.x=Math.round(CAM.fx);CAM.y=0;CAM.holdUntil=0;CAM.on=CAM.x!==0}
 // COM04A: isolate canvas state; a failed impact/particle renderer must never
 // leave a camera translation, clip or alpha active on subsequent frames.
 const FB_CANVAS_STACK=new WeakMap();
@@ -2174,7 +2227,7 @@ function canvasLayer(g,paint){
   // Clear in DEVICE/canvas coordinates, not world coordinates (even when the camera moves).
   g.setTransform(1,0,0,1,0,0);
   g.clearRect(0,0,g.canvas.width,g.canvas.height);g.beginPath();
-  try{canvasScope(g,()=>{g.translate(-CAM.x,-CAM.y);paint()})}
+  try{canvasScope(g,()=>{g.scale(CAM.z,CAM.z);g.translate(-CAM.x,-CAM.y);paint()})}
   finally{g.setTransform(1,0,0,1,0,0)}
 }
 function canvasFx(g,tag,paint){try{canvasScope(g,paint)}catch(e){logErr(tag,e)}}
@@ -2227,7 +2280,7 @@ function draw0(){
     drawDebrisFx();drawKaelenFx();drawBoomFx();drawQuakeFx();drawBurstFx();drawItemFx();drawRockFx();
     canvasFx(fxCx,'nfx',drawNfx);
     canvasFx(fxCx,'elemental-vfx',()=>fbVfxOverlay(fxCx,tn));
-    drawAimOverlay();drawEmoFx();drawHitFx();fbDrawHitboxes(fxCx);
+    drawAimOverlay();drawEmoFx();fbDrawEdgeWarning(fxCx,tn);drawHitFx();fbDrawHitboxes(fxCx);
   });
   canvasLayer(aimCx,drawSling);
   applyShake();requestAnimationFrame(draw)
@@ -2250,6 +2303,48 @@ function obstacleBlocks(x){
   return false;
 }
 function walkReach(x,dir,dist,minX,maxX){let cur=x,left=dist;while(left>1e-6){const s=Math.min(1,left),nx=cur+dir*s;if(nx<minX||nx>maxX)break;if(wallAhead(cur,dir)>CLIMB_MAX)break;if(obstacleBlocks(nx))break;cur=nx;left-=s}return cur}
+// CEN05R5: local advisory only; same step and fall predicates as move().
+function fbEdgeSteps(x,dir,sp,lo,hi){
+  for(let n=1;n<=2;n++){
+    const next=walkReach(x,dir,sp,lo,hi);
+    if(Math.abs(next-x)<2)return 0;
+    if(slippingOffLedge(next,dir))return n;
+    x=next;
+  }
+  return 0;
+}
+let fbEdgeCache=null;
+const fbEdgeIcon=new Image();
+fbEdgeIcon.src='imagens/alerta_queda_cen05r6.png';
+function fbDrawEdgeWarning(g,now){
+  const side=online?mySide:'player';
+  if(!fbCen05Stage()||gameOver||turn!==side||fallStart[side]||shot||turnFired||turnIntro){fbEdgeCache=null;return;}
+  // Durante a confirmação de um passo pelo servidor, preservar aviso e som anteriores.
+  if(!canAct()&&!(AUTH.v2&&fbEdgeCache))return;
+  const x=side==='player'?px:ex,dir=aimDir[side]<0?-1:1,sp=stepPx(side);
+  const lo=side==='player'?MAPW.lo:px+130,hi=side==='player'?ex-130:MAPW.hi;
+  const key=[matchToken,turnNo,side,x,dir,sp,lo,hi,craters.length].join('|');
+  if(!fbEdgeCache||fbEdgeCache.key!==key||fbEdgeCache.layer!==terrainLayer){
+    const old=fbEdgeCache,level=fbEdgeSteps(x,dir,sp,lo,hi);
+    fbEdgeCache={key,layer:terrainLayer,level};
+    if(level&&(!old||!old.level))sndPlay('emoji_pop',{pan:sfxPan(x),rate:1});
+  }
+  const level=fbEdgeCache.level;if(!level)return;
+  const b=charBox(side),r=13/Math.max(.5,CAM.z||1);
+  const y=Math.max(CAM.y+r+8,b.yb-b.h-r-10);
+  const pulse=1+(level===1?.16:.07)*Math.sin(now/(level===1?95:220));
+  g.save();g.translate(b.x,y);g.globalAlpha=.92+.08*Math.sin(now/(level===1?95:220));
+  const h=r*2.5*pulse;
+  if(fbEdgeIcon.complete&&fbEdgeIcon.naturalWidth){
+    const w=h*fbEdgeIcon.naturalWidth/fbEdgeIcon.naturalHeight;
+    g.drawImage(fbEdgeIcon,-w/2,-h/2,w,h);
+  }else{
+    g.fillStyle='#ffc329';g.strokeStyle='#633511';g.lineWidth=2;
+    g.font='bold '+Math.round(h)+'px Arial';g.textAlign='center';g.textBaseline='middle';
+    g.strokeText('!',0,0);g.fillText('!',0,0);
+  }
+  g.restore();
+}
 function visX(side,x){
   let w=walkVis[side];if(!w)return x;const now=performance.now();
   while(w.next&&now>=w.start+w.dur){w=w.next;walkVis[side]=w}
@@ -2318,7 +2413,7 @@ let aimDrag=null,aimHintShown=false,aimPanel=false,slingUses=0,slingPulseAt=0,sl
 try{slingUses=Math.max(0,parseInt(localStorage.getItem('fb_sling_uses')||'0',10)||0)}catch(_){}
 function aimHintOnce(side){if(aimHintShown||side!==progMe())return;aimHintShown=true;showToast('\u261D Puxe para trás em qualquer ponto da tela (estilingue) · toque no herói para voltar a andar',4200)}
 cv.style.touchAction='none';
-function worldPt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*VIEW_W+CAM.x,y:(e.clientY-r.top)/r.height*470+CAM.y}}
+function worldPt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*CAM.w+CAM.x,y:(e.clientY-r.top)/r.height*CAM.h+CAM.y}}
 function setPower(p){   // potência 0..100 (mesma escala de antes: DIST = potência x 9)
   p=Math.max(0,Math.min(100,+p||0));if(p<2)p=0;p=Math.round(p*10)/10;power=p;
 }
@@ -2425,7 +2520,7 @@ function slingBand(g,ax,ay,fx,fy,col,K,alpha,ghost){   // elástico: da âncora 
   g.restore();
 }
 function slingHintDraw(g,side,fd,K,now){   // dica animada: um "dedo fantasma" puxa para trás e solta; as bolinhas mostram o tiro
-  const T=(now%2800)/2800,A={x:CAM.x+450,y:CAM.y+150};let prog,alpha;
+  const T=(now%2800)/2800,A={x:CAM.x+CAM.w/2,y:CAM.y+150};let prog,alpha;
   if(T<.12){prog=0;alpha=T/.12}else if(T<.6){const u=(T-.12)/.48;prog=u*u*(3-2*u);alpha=1}else if(T<.78){prog=1;alpha=1}else{prog=1;alpha=1-(T-.78)/.22}
   const fx=A.x-fd*90*prog,fy=A.y+78*prog,len=Math.hypot(fx-A.x,fy-A.y),f=Math.max(0,Math.min(1,(len-SLING_CANCEL)/(SLING_PULL-SLING_CANCEL))),col=slingCol(f);
   slingBand(g,A.x,A.y,fx,fy,col,K,alpha*.92,true);
@@ -2466,7 +2561,7 @@ function drawLastImpact(side,layer){
   const col=li.kind==='short'?'#ffb347':li.kind==='long'?'#7dd3fc':li.kind==='hit'?'#4ade80':'#cbd5e1';
   if(layer==='ground'){gx=cx;drawFlag(li.x,li.y,col);return}
   gx=fxCx;
-  const lx=Math.max(CAM.x+50,Math.min(CAM.x+VIEW_W-50,li.x+8));
+  const lx=Math.max(CAM.x+50,Math.min(CAM.x+CAM.w-50,li.x+8));
   aimText(li.lab,lx,li.y-40,13,col);
   if(li.angle)aimText(li.angle+'\u00b0 \u00b7 '+li.dist,lx,li.y-54,10,'#e8f2ff');
 }
@@ -3362,10 +3457,10 @@ function drawEmoFx(){
   emoFx=emoFx.filter(f=>now-f.start<EMO_MS);
   for(const f of emoFx){
     const t=now-f.start,u=t/EMO_MS,x0=t/260,c1=1.70158,c3=c1+1,pop=t<260?(1+c3*Math.pow(x0-1,3)+c1*Math.pow(x0-1,2)):1,al=u>.8?1-(u-.8)/.2:1;
-    const b=charBox(f.side),sz=62*K*Math.max(.05,pop),bx=Math.max(CAM.x+sz*.6,Math.min(CAM.x+VIEW_W-sz*.6,b.x)),by=Math.max(CAM.y+sz*.6+6,b.yb-b.h-36*K-6*K*Math.sin(Math.min(1,u*1.4)*PI)),rot=t<700?Math.sin(t/70)*.12*(1-t/700):0;
+    const b=charBox(f.side),sz=62*K*Math.max(.05,pop),bx=Math.max(CAM.x+sz*.6,Math.min(CAM.x+CAM.w-sz*.6,b.x)),by=Math.max(CAM.y+sz*.6+6,b.yb-b.h-36*K-6*K*Math.sin(Math.min(1,u*1.4)*PI)),rot=t<700?Math.sin(t/70)*.12*(1-t/700):0;
     if(f.e.txt){   // V145: frase rapida = balao de texto
       const fs=Math.round(15*Math.min(K,1.5)),tx=f.e.txt;g.save();g.globalAlpha=al;g.font='900 '+fs+'px Arial';
-      const tw=g.measureText(tx).width,bw=tw+fs*1.4,bh=fs*1.9,px=Math.max(CAM.x+bw/2+4,Math.min(CAM.x+VIEW_W-bw/2-4,b.x)),py=Math.max(CAM.y+bh/2+6,b.yb-b.h-30*K-6*K*Math.sin(Math.min(1,u*1.4)*PI)),s2=pop;
+      const tw=g.measureText(tx).width,bw=tw+fs*1.4,bh=fs*1.9,px=Math.max(CAM.x+bw/2+4,Math.min(CAM.x+CAM.w-bw/2-4,b.x)),py=Math.max(CAM.y+bh/2+6,b.yb-b.h-30*K-6*K*Math.sin(Math.min(1,u*1.4)*PI)),s2=pop;
       g.translate(px,py);g.scale(s2,s2);g.rotate(rot*.6);
       g.beginPath();if(g.roundRect)g.roundRect(-bw/2,-bh/2,bw,bh,bh/2);else g.rect(-bw/2,-bh/2,bw,bh);g.moveTo(-fs*.4,bh/2-1);g.lineTo(0,bh/2+fs*.7);g.lineTo(fs*.4,bh/2-1);g.closePath();
       g.fillStyle='rgba(255,255,255,.95)';g.fill();g.lineWidth=2.2;g.strokeStyle='rgba(7,16,31,.9)';g.lineJoin='round';g.stroke();
@@ -3439,7 +3534,7 @@ function pbPrepare(finalItems,finalMap,{current=()=>true,alreadyReady=false,onRe
 }
 function startPreBattle(){
   pbClear();drawItems();
-  const map=fbCryonTest()&&FB_CRYON_VIS.compare?'caverna':pickMap(),finalItems=items.player.map(i=>i.key);
+  const map=pickMap(),finalItems=items.player.map(i=>i.key);
   pbFillSide('L',hero,online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ');pbFillSide('R',enemyHero,online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA');
   const prepare=()=>{
     pbClear();
@@ -4858,12 +4953,10 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
     img.style.setProperty('--dx',(dir||0)*24+'px');img.classList.remove('swap');if(dir){void img.offsetWidth;img.classList.add('swap')}
     const pill=document.querySelector('#lobby .lbPill'),det=$lb('lbDetBtn');
     if(LB.cryon){
-      const pilot=myPilot();img.src=fbCryonPreview(pilot)||stageOf('Cryon',null,pilot);fbUiBind(img,'Cryon',pilot,true,'quartel');
+      const pilot=myPilot();img.src=stageOf('Cryon',null,pilot);fbUiBind(img,'Cryon',pilot,true,'quartel');
       $lb('lbQName').textContent='CRYON';fbElQuartel('Cryon');
       if(pill)pill.style.display='';const m=mastRank(lbHeroStats('Cryon').mp);$lb('lbMedalS').innerHTML=lbMedalSvg(m.t,m.i,'s');$lb('lbPillTx').textContent='MAESTRIA '+m.name;det.textContent='TROCAR MONTARIA';
-      fbCryonWarm(true);Promise.resolve(FB_CRYON_VIS.pending).then(()=>{if(LB.cryon&&myPilot()===pilot){
-        const card=fbCryonPreview(pilot);if(card)img.src=card;else $lb('lbQSub').textContent='EXPERIMENTAL · ARTE INDISPONÍVEL';
-      }});
+      // FB_UI handles the idle preview and card fallback. Asset failures cannot overwrite elemental metadata.
       return;
     }
     if(!mnt){   // só o piloto
@@ -6653,13 +6746,18 @@ function bytes(s){const b=atob(s);if(b.length!==N)throw Error('Máscara V2 incom
 function validate(r){
   const s=r.state;
   if(!s||typeof s.is_test!=='boolean'||s.id!==r.session_id||s.world_width!==W||s.world_height!==H||!Number.isSafeInteger(s.revision)||![1,2].includes(r.slot)||!Array.isArray(s.players)||s.players.length!==2||!['prebattle','battle','finished'].includes(r.phase))throw Error('Estado V2 inválido');
-  if(!MAPS[s.map_id])throw Error('Mapa V2 não instalado: '+s.map_id);
+  if(!Object.hasOwn(MAPS,s.map_id)&&!fbCen05Map(s.map_id))throw Error('Mapa V2 não instalado: '+s.map_id);
   if(new Set(s.players.map(p=>p.slot)).size!==2||!s.players.every(p=>[1,2].includes(p.slot)&&HEROES.includes(p.hero)&&['m','f'].includes(p.pilot)&&[p.x,p.y,p.hp,p.max_hp,p.energy].every(Number.isFinite)&&p.max_hp>0&&p.x>=0&&p.x<=W&&p.hp>=0&&p.hp<=p.max_hp&&Array.isArray(p.items)&&p.items.length===2))throw Error('Jogadores V2 inválidos');
 }
 function readTerrain(r){
   const t=r.terrain,s=r.state;
   if(t){if(t.width!==W||t.height!==H||t.format!=='byte-mask-base64-v1'||t.floor_md5!==s.terrain_md5||t.obstacle_md5!==s.obstacle_md5)throw Error('Dimensões ou revisão do terreno inválidas');
-    const f=bytes(t.floor),o=bytes(t.obstacles);L.floor=f;L.obstacles=o;L.fHash=t.floor_md5;L.oHash=t.obstacle_md5;return true}
+    const f=bytes(t.floor),o=bytes(t.obstacles);
+    const m=fbCen05Map(s.map_id);
+    if(m){const initial=FrontlineCenarios.decode(m);
+      for(let i=0;i<N;i++)if(o[i]!==0||f[i]>1||f[i]>initial[i]||(r.phase==='prebattle'&&f[i]!==initial[i]))throw Error('Máscara oficial CEN05 incompatível com a arte instalada');
+    }
+    L.floor=f;L.obstacles=o;L.fHash=t.floor_md5;L.oHash=t.obstacle_md5;return true}
   if(!L.floor||!L.obstacles||L.fHash!==s.terrain_md5||L.oHash!==s.obstacle_md5)throw Error('Servidor não enviou a máscara atual; sincronize novamente');
   return false;
 }
@@ -6672,6 +6770,7 @@ function maskCanvas(mask,w,h,color=[87,115,68]){
 window.fbV2Floor=function(g){
   const floor=L.renderFloor||L.floor;if(!floor)return;
   const originalFloor=GM;GM=floor.slice();for(let x=0;x<W;x++)colTop[x]=scanCol(x);colTop[W]=colTop[W-1];
+  if(fbCen05Stage())return; // syncRemoved cuida do recorte e da borda sem duplicar a sombra
   // Preserve the original alpha, including grass/rock fringes. Erase only actual damage.
   const removed=Uint8Array.from(originalFloor,(v,i)=>v&&!floor[i]?1:0);
   if(!removed.some(Boolean))return;
@@ -7019,7 +7118,10 @@ function startNative(msg,mode=Q.ranked?'ranked':'casual',action='search',code=''
     if(L.pending){await retry();if(L.started||L.pre)return}
     if(L.cancelRequested){home();return}
     // Negotiate only for new matches; old gateway returns P0001 for unknown action.
-    try{const c=await rpc('capabilities');if(c?.clock_v2===true)L.selection.clock_v2=true}catch(e){if(e.code!=='P0001'&&!/Acao ou parametros invalidos/i.test(e.message))throw e}
+    const c=await rpc('capabilities');
+    if(c?.cen05!==true)throw Error('Servidor do novo catálogo ainda indisponível. Tente novamente.');
+    L.selection.cen05=true;
+    if(c?.clock_v2===true)L.selection.clock_v2=true;
     if(L.cancelRequested){home();return}
     const payload={...L.selection};if(action==='search')payload.mode=mode;if(action==='join')payload.code=code;
     await ingest(await rpc(action,payload));if(L.cancelRequested)await cancelNow();
@@ -7034,7 +7136,7 @@ setInterval(()=>{
   if(L.busy||L.presenting||!L.user||Date.now()-L.pollAt<1200)return;
   L.pollAt=Date.now();
   if(L.cancelRequested){L.cancelRequested=false;run(cancelNow)}
-  else if(L.searching)run(async()=>{if(Date.now()-L.searchAt>60000){const r=await rpc('cancel');await ingest(r);if(!L.pre&&!L.started){L.searching=false;L.waiting=false;L.error='Nenhum oponente encontrado. Tente novamente.';throw Error(L.error)}}else if(L.waiting)await ingest(await rpc('wait',{code:L.room}));else await ingest(await rpc('search',{...L.selection,mode:L.mode}))});
+  else if(L.searching)run(async()=>{if(Date.now()-L.searchAt>60000){const r=await rpc('cancel');await ingest(r);if(!L.pre&&!L.started){L.searching=false;L.waiting=false;L.error='Nenhum oponente encontrado. Tente novamente.';throw Error(L.error)}}else if(L.waiting)await ingest(await rpc('wait',{code:L.room,cen05:L.selection?.cen05===true}));else await ingest(await rpc('search',{...L.selection,mode:L.mode}))});
   else if(maybeTurnReady())return;
   else if(L.session&&L.phase==='battle'&&expired()&&!L.pending&&(L.state.turn_slot===L.slot||Date.now()+L.offset>=Date.parse(L.state.deadline)+2000)&&L.timeoutRev!==L.state.revision){L.timeoutRev=L.state.revision;command('timeout',{},true)}
   else if(L.session&&L.phase==='battle'&&L.started){const moving=holdState.dir&&turn===mySide&&canAct()&&stepsThisTurn<(me()?.freeze_turns?6:10)&&aimDir[side(L.slot)]===holdState.dir&&performance.now()>=walkEnd[side(L.slot)]-moveLead()-100;if(!moving||Date.now()-L.lastOK>1500)pollBattle();}

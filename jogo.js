@@ -706,25 +706,9 @@ function addCrater(x,y,power=1,rOverride=0){
   if(!terrainLayer)buildTerrainLayer();
   else{const tc=terrainLayer.getContext('2d'),scenario=fbCen05Stage();if(!scenario)carveCrater(tc,c);carveMask(c,tc);if(scenario)FrontlineCenarios.syncRemoved(scenario,tc,GM);terrainCutCount=craters.length}
 }
-// CEN05B3.3: arte lateral exclusiva do Ignarok, fora da superficie caminhavel.
-const fbIgnEdgeArt=['esq','dir'].map(side=>{const img=new Image();img.src='imagens/cenarios/caldeira_ignarok/precipicio_'+side+'_b33.png';return img});
-function fbDrawIgnEdgeArt(){
-  if(curMapId!=='cen05_ignarok'||!fbCen05Stage()||!GM)return;
-  for(let side=0;side<2;side++){
-    const img=fbIgnEdgeArt[side],edge=side?GM_W-1:0,dx=side?GM_W:-48;
-    if(!img.complete||img.naturalWidth!==48||img.naturalHeight!==GM_H||CAM.x>=dx+48||CAM.x+CAM.w<=dx)continue;
-    let start=-1;
-    for(let y=0;y<=GM_H;y++){
-      const solid=y<GM_H&&GM[y*GM_W+edge];
-      if(solid&&start<0)start=y;
-      if(!solid&&start>=0){cx.drawImage(img,0,start,48,y-start,dx,start,48,y-start);start=-1}
-    }
-  }
-}
 function drawTerrainLayer(){
   const ready=groundImg.complete&&groundImg.naturalWidth>0;
   if(!terrainLayer||terrainCutCount!==craters.length||(ready&&!terrainLayerHasImage))buildTerrainLayer();
-  fbDrawIgnEdgeArt();
   const l=Math.max(0,CAM.x),r=Math.min(WORLD_W,CAM.x+CAM.w);if(r>l)cx.drawImage(terrainLayer,l,0,r-l,GM_H,l,0,r-l,GM_H);   // V146: so o trecho visivel do mundo
 }
 // ===== V16: ilhas flutuantes (terreno destrutível no AR, estilo Gunbound) =====
@@ -2101,9 +2085,11 @@ const CAM_TOP_MARGIN=70,CAM_HARD_MARGIN=24,CAM_FOLLOW=.28,CAM_RETURN=.12;   // m
 let CAM={x:0,fx:0,y:0,z:1,w:900,h:470,on:false,last:0,lastTx:450,holdUntil:0};   // V146: x = camera horizontal (inteira, para tudo alinhar); fx = valor suave
 // CEN05B3.1: margem exclusivamente visual; nunca altera coordenadas fisicas.
 const CAM_EDGE_PAD=120;
-function camBounds(w,newStage){const pad=newStage?CAM_EDGE_PAD:0;return [-pad,WORLD_W+pad-w]}
+function fbNativeCaldeira(){return fbCen05Stage()?.m.kind==='caldeira'}
+function camBounds(w,newStage){const pad=newStage&&!fbNativeCaldeira()?CAM_EDGE_PAD:0;return [-pad,WORLD_W+pad-w]}
 function camClamp(x,w,newStage){const [lo,hi]=camBounds(w,newStage);return Math.max(lo,Math.min(hi,x))}
 function camSafeFrame(a,b,overview){
+  if(fbNativeCaldeira())return {left:Math.max(0,(overview?Math.min(a,b):a)-90),right:Math.min(WORLD_W,(overview?Math.max(a,b):a)+90)};
   const nearLeft=Math.min(a,b)<CAM_EDGE_PAD,nearRight=Math.max(a,b)>WORLD_W-CAM_EDGE_PAD;
   const left=overview?Math.min(a,b)-90:a-90,right=overview?Math.max(a,b)+90:a+90;
   return {left:nearLeft&& (overview||a<CAM_EDGE_PAD)?Math.min(left,-CAM_EDGE_PAD):left,right:nearRight&&(overview||a>WORLD_W-CAM_EDGE_PAD)?Math.max(right,WORLD_W+CAM_EDGE_PAD):right};
@@ -2129,7 +2115,7 @@ function camUpdate(){
   else if(now<CAM.holdUntil)tx=Math.max(0,Math.min(WORLD_W-VIEW_W,CAM.lastTx-VIEW_W/2));
   else tx=camFocusX(false);
   if(overview)tx=camClamp((frame.left+frame.right-CAM.w)/2,CAM.w,newStage);
-  else if(newStage&&!active&&now>=CAM.holdUntil&&!gameOver){
+  else if(newStage&&!fbNativeCaldeira()&&!active&&now>=CAM.holdUntil&&!gameOver){
     if(a<CAM_EDGE_PAD)tx=Math.min(tx,-CAM_EDGE_PAD*(1-a/CAM_EDGE_PAD));
     if(a>WORLD_W-CAM_EDGE_PAD)tx=Math.max(tx,WORLD_W-CAM.w+CAM_EDGE_PAD*(1-(WORLD_W-a)/CAM_EDGE_PAD));
   }
@@ -2218,7 +2204,7 @@ function draw0(){
   syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();
   canvasLayer(cx,()=>{
     const scenario=fbCen05Stage();
-    if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);fbCameraExtendBackground(cx,scenario)});else drawSky(cx);
+    if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);if(scenario.m.kind!=='caldeira')fbCameraExtendBackground(cx,scenario)});else drawSky(cx);
     drawPlatforms(true);drawTerrainLayer();
     if(scenario)canvasFx(cx,'cen05-frente',()=>FrontlineCenarios.drawFront(cx,scenario,CAM,tn,PERF.k,GM));
     drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();
@@ -6670,6 +6656,7 @@ function restore(){try{const x=JSON.parse(sessionStorage.getItem('fb-mp07b-pendi
 function saveSession(id){try{if(id)sessionStorage.setItem('fb-mp13-session',JSON.stringify({user:L.user,id}));else sessionStorage.removeItem('fb-mp13-session')}catch(_){}}
 function restoreSession(){try{const x=JSON.parse(sessionStorage.getItem('fb-mp13-session')||'null');return x?.user===L.user&&typeof x.id==='string'?x.id:null}catch(_){return null}}
 async function rpc(action,payload={}){
+  if(['search','create','join','wait'].includes(action))payload={...payload,cen05_revision:'B5'};
   if(!ACC.sb||!ACC.user||ACC.user.id!==L.user)throw Error('Sessão indisponível ou conta alterada. Recarregue.');
   const r=await ACC.sb.rpc('fb_v2_mp09',{p_action:action,p_payload:payload});
   if(r.error){const e=Error(/Conta nao autorizada|Sessao nao autorizada/.test(r.error.message)?'Servidor de combate indisponível ou conta não autorizada. Nenhum motor legado foi iniciado.':r.error.message);e.code=r.error.code;throw e}L.lastOK=Date.now();if(r.data&&typeof r.data==='object')r.data._receivedAt=L.lastOK;return r.data;

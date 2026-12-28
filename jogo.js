@@ -423,7 +423,7 @@ function carveMask(c,tc){
   for(let x=x0;x<=x1;x++)colTop[x]=scanCol(x);
   colTop[GM_W]=colTop[GM_W-1];fbApplyTrim(c,before,tc);
 }
-const ground=x=>{if(!terrainLayer)buildTerrainLayer();const xi=Math.max(0,Math.min(GM_W-1,Math.floor(x))),f=Math.max(0,Math.min(1,x-xi));return Math.min(465,colTop[xi]*(1-f)+colTop[xi+1]*f)};
+const ground=x=>{if(fbCen05Stage()&&(x<0||x>=GM_W))return 465;if(!terrainLayer)buildTerrainLayer();const xi=Math.max(0,Math.min(GM_W-1,Math.floor(x))),f=Math.max(0,Math.min(1,x-xi));return Math.min(465,colTop[xi]*(1-f)+colTop[xi+1]*f)};
 function solidAt(x,y){const xi=Math.floor(x),yi=Math.floor(y);return xi>=0&&xi<GM_W&&yi>=0&&yi<GM_H&&GM[yi*GM_W+xi]===1}
 function hitsGround(x,y,r){
   if(!terrainLayer)buildTerrainLayer();
@@ -2325,7 +2325,7 @@ function fbDrawEdgeWarning(g,now){
   const lo=side==='player'?MAPW.lo:px+130,hi=side==='player'?ex-130:MAPW.hi;
   const key=[matchToken,turnNo,side,x,dir,sp,lo,hi,craters.length].join('|');
   if(!fbEdgeCache||fbEdgeCache.key!==key||fbEdgeCache.layer!==terrainLayer){
-    const old=fbEdgeCache,level=fbEdgeSteps(x,dir,sp,lo,hi);
+    const old=fbEdgeCache,a=fbEdgeSteps(x,dir,sp,lo,hi),b=fbEdgeSteps(x,-dir,sp,lo,hi),level=a&&b?Math.min(a,b):a||b;
     fbEdgeCache={key,layer:terrainLayer,level};
     if(level&&(!old||!old.level))sndPlay('emoji_pop',{pan:sfxPan(x),rate:1});
   }
@@ -2434,9 +2434,9 @@ function slingApply(d){
   syncAngleLimit(side);
   const aReal=Math.atan2(vy,fd*vx)*180/Math.PI,rel=Math.max(+angle.min,Math.min(+angle.max,Math.round(aReal-leanOf(tilt,fd))));
   if(String(rel)!==angle.value){angle.value=String(rel);angleLabel.textContent=rel+'\u00B0'}
-  const f=Math.max(0,Math.min(1,(len-cr)/(SLING_PULL-cr))),dist=Math.round(f*PWR_MAX_DIST),old=Math.round(power*PWR_MAX_DIST/100);
+  const f=Math.max(0,Math.min(1,(len-cr)/(SLING_PULL-cr))),dist=Math.round(f*fbPowerMaxDist()),old=Math.round(power*fbPowerMaxDist()/100);
   if(Math.floor(dist/100)!==Math.floor(old/100)){slingPulseAt=performance.now();try{if(navigator.vibrate)navigator.vibrate(10)}catch(_){}}   // a cada 100 de DIST: número "pula" e o aparelho vibra de leve
-  setPower(dist/(PWR_MAX_DIST/100));
+  setPower(dist/(fbPowerMaxDist()/100));
 }
 cv.addEventListener('pointerdown',e=>{
   if(aimDrag||shot||charging||!canAct())return;
@@ -2465,7 +2465,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventLi
 function combatVector(side,rel,pw,fd,sx,mode){
   const tilt=combatTilt(side,sx),aDeg=launchAngle(rel,tilt,fd),a=aDeg*Math.PI/180,hr=side==='enemy'?enemyHero:hero,mz=muzzle(side,fd,sx,false),
     rad=projectileSpec({attack:mode==='special'?'special':'normal',hero:hr}).radius,
-    str=speedForRange(pw*PWR_MAX_DIST/100,(aDeg>90?180-aDeg:aDeg),rad,(aDeg>90?-1:1)*fd*(mz.x-sx),ground(sx)-mz.y);
+    str=speedForRange(pw*fbPowerMaxDist()/100,(aDeg>90?180-aDeg:aDeg),rad,(aDeg>90?-1:1)*fd*(mz.x-sx),ground(sx)-mz.y);
   return{fd,aDeg,mz,sx,rad,vx:fd*Math.cos(a)*str,vy:-Math.sin(a)*str,str};
 }
 function slingData(side,rel,pw){return combatVector(side,rel,pw,aimDir[side],side==='enemy'?ex:px,attackMode)}
@@ -2651,7 +2651,8 @@ function drawAimOverlay(){
 // ===== V21: POTÊNCIA = DISTÂNCIA (mesma unidade da régua) =====
 // Cada traço da barra de potência vale PWR_TICK (100) da régua. Com vento 0 e o personagem em terreno plano, soltar no 3º traço faz o tiro cair em DIST 300.
 // CHARGE_RATE = velocidade da barra em % por quadro de 60 fps (medida em tempo real). MENOR = mais lenta.
-const PWR_MAX_DIST=900,PWR_TICK=100,CHARGE_RATE=1.1;
+function fbPowerMaxDist(){return fbCen05Stage()?WORLD_W:900}
+const PWR_TICK=100,CHARGE_RATE=1.1;
 const AIM_GUIDE_MS=4500;   // por quanto tempo a mira (DIST, régua e ângulo) fica visível depois de mexer no ângulo/direção
 // V27: velocidade necessária para o tiro cair em D (mesma unidade da régua), medido a partir do atirador, NO NÍVEL DO CHÃO DELE.
 // launchDeg = ângulo REAL de saída (já somado à inclinação do personagem) | mzFwd/mzUp = posição REAL da boca do canhão (para a frente / para cima do chão do atirador).
@@ -2701,7 +2702,7 @@ function projectileSpec(p){
 function launch(player,p){if(gameOver||turnFired)return;const enemyTurn=online&&turn==='enemy';if(enemyTurn)player=false;
     // V12: jogador humano atira na direção escolhida (aimDir); a IA continua atirando para a esquerda. Online: o oponente humano é o lado 'enemy'.
 const human=player||enemyTurn,humanSide=enemyTurn?'enemy':'player';
-  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:enemyFacing,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=combatTilt(sd0,sx),aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,false),str=speedForRange(p*PWR_MAX_DIST/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y),currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*PWR_MAX_DIST/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,actualHero:fbBalanceActive()?fbBalanceHero(sd0):shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;takeItemShots(sd0,shot);if(usingSpecial){try{enSpend(player?'player':'enemy')}catch(e){logErr('energia',e)}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
+  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:enemyFacing,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=combatTilt(sd0,sx),aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,false),str=speedForRange(p*fbPowerMaxDist()/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y),currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*fbPowerMaxDist()/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,actualHero:fbBalanceActive()?fbBalanceHero(sd0):shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;takeItemShots(sd0,shot);if(usingSpecial){try{enSpend(player?'player':'enemy')}catch(e){logErr('energia',e)}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
 // ===================================================================================================================
 // V67: fogo realista do ícone do especial (partículas com brilho aditivo; nada de arquivo de imagem)
 const SPFIRE=(function(){
@@ -2870,7 +2871,7 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   }
   if(nrm&&!nrm.hit){try{addMissFx(impactX,impactY)}catch(_){}}   // V124: errou o alvo: MISS!
   // V12: Curto/Longo usa a direção real do tiro (shot.dir). Se o tiro foi para o lado oposto ao oponente, mostra o alcance a partir do atirador.
-  {const sd=wasPlayer?'player':'enemy',dirS=shot.dir||(wasPlayer?1:-1),shx=(shot.sx!==undefined?shot.sx:(wasPlayer?px:ex)),info=lastAim[sd]||{angle:0,power:0},cxp=Math.max(6,Math.min(894,impactX));
+  {const sd=wasPlayer?'player':'enemy',dirS=shot.dir||(wasPlayer?1:-1),shx=(shot.sx!==undefined?shot.sx:(wasPlayer?px:ex)),info=lastAim[sd]||{angle:0,power:0},cxp=Math.max(6,Math.min(fbPowerMaxDist()-6,impactX));
    let lab,kind;
    if(impactType==='outside'){lab='OUT';kind='out'}
    else if(hit){lab='HIT!';kind='hit'}
@@ -3159,7 +3160,7 @@ document.querySelectorAll('.itemSlot').forEach(el=>el.addEventListener('click',e
 const STORM_ONE={markAt:80,firstAt:420,stepAt:0,finalAt:760,doneAt:800,endAt:1250};
 const STORM={n:4,span:35,offs:[-17.5,17.5,-17.5,17.5],rad:25,markAt:250,firstAt:950,stepAt:300,finalAt:2100,doneAt:2150,endAt:2800,order:[0,1,2,3]};   // V116: 4 raios alternando 2 pontos (±17,5 px), 1 a cada 300 ms, raio de dano 25 (regras aprovadas)
 let storms=[],stormRun=null;
-function stormX(i,x0){return Math.max(8,Math.min(WORLD_W-8,x0+STORM.offs[i]))}
+function stormX(i,x0){return Math.max(8,Math.min(fbPowerMaxDist()-8,x0+STORM.offs[i]))}
 function stormZig(x0,y0,x1,y1){   // polilinha em zigue-zague, de cima (y0) até o chão (y1)
   const n=Math.max(6,Math.round((y1-y0)/15)),pts=[[x0,y0]];
   for(let k=1;k<n;k++){const u=k/n;pts.push([x0+(x1-x0)*u+(Math.random()-.5)*24*Math.sin(u*Math.PI),y0+(y1-y0)*u])}
@@ -3178,7 +3179,7 @@ function stormHitsSide(side,bx){   // o raio (coluna de largura 2*rad) toca a si
 function runStorm(plan,done){
   const now=performance.now(),R=Math.random,X=Math.max(20,Math.min(WORLD_W-20,plan.x)),owner=plan.player?'player':'enemy',bolts=[],ONE=!!plan.single,TT=ONE?STORM_ONE:STORM,NB=ONE?1:STORM.n;
   for(let i=0;i<NB;i++){
-    const bx=ONE?Math.max(8,Math.min(892,X)):stormX(i,X),g0=ground(bx);
+    const bx=ONE?Math.max(8,Math.min(fbPowerMaxDist()-8,X)):stormX(i,X),g0=ground(bx);
     bolts.push({i,x:bx,gy:g0,voidCol:g0>=FALL_Y-4,at:ONE?TT.firstAt:STORM.firstAt+STORM.stepAt*STORM.order.indexOf(i),fired:0,pts:null,br:null});
   }
   const cols=bolts.filter(b=>!b.voidCol).map(b=>b.gy),gyC=cols.length?Math.min.apply(null,cols):Math.min(300,ground(X)),Wd=(ONE?0:STORM.span)+(ONE?110:170),puffs=[];
@@ -5888,8 +5889,8 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
   else if(ev&&ev.path){const e=ev.path[ev.path.length-1];imp={x:e.x,y:e.y};type=dmgFoe>0?'character':(s.terrain_revision!==prev.terrain_revision?'terrain':'outside')}
   else if(s.terrain_revision!==prev.terrain_revision&&AUTH.prevUnionNew){const c=centroid(AUTH.prevUnionOld,AUTH.prevUnionNew);if(c){imp={x:c.x,y:c.y};type='terrain'}}
   if(!imp&&dmgFoe>0){imp={x:tx,y:ty};type='character'}
-  if(!imp&&cmd){const d=Math.max(40,Math.min(850,cmd.power*PWR_MAX_DIST/100*.9));const ix=Math.max(8,Math.min(892,mz.x+dir*d));imp={x:ix,y:ground(ix)};type='outside'}
-  if(!imp){const ix=Math.max(8,Math.min(892,x0+dir*260));imp={x:ix,y:ground(ix)};type='outside'}
+  if(!imp&&cmd){const d=Math.max(40,Math.min(fbPowerMaxDist()-50,cmd.power*fbPowerMaxDist()/100*.9));const ix=Math.max(8,Math.min(fbPowerMaxDist()-8,mz.x+dir*d));imp={x:ix,y:ground(ix)};type='outside'}
+  if(!imp){const ix=Math.max(8,Math.min(fbPowerMaxDist()-8,x0+dir*260));imp={x:ix,y:ground(ix)};type='outside'}
   let path=ev&&ev.path;
   if(!path){const D=Math.abs(imp.x-mz.x),H=Math.max(30,Math.min(260,D*Math.tan(Math.min(1.35,Math.max(.2,ang)))/4)),N=Math.max(34,Math.min(88,Math.round(Math.hypot(imp.x-mz.x,imp.y-mz.y)/9)));path=[];for(let i=0;i<=N;i++){const t=i/N;path.push({x:mz.x+(imp.x-mz.x)*t,y:mz.y+(imp.y-mz.y)*t-4*H*t*(1-t)})}}
   const bomb=cmd?cmd.bomb:(a1.items&&a0.items&&a1.items.length<a0.items.length);
@@ -5923,7 +5924,7 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
   else if(type==='character'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y,start:now,heavy:special,k})}
   if(special&&pn.hero==='Zephy'&&type!=='outside'){for(let i=0;i<4;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i%2?17.5:-17.5),by=ground(bx);if(!(by<FALL_Y-4&&fbVfxCall('rayImpact','Zephy',bx,by,performance.now(),false)))hitFx.push({x:bx,y:by-6,start:performance.now(),heavy:false,k:1});try{spawnDust(bx,ground(bx),10)}catch(_){}if(i===0)try{sndPlay('z_eimp',{pan:sfxPan(bx)})}catch(_){}},i*300)}
   if(pn.bomb){setTimeout(()=>{if(!AUTH.on)return;try{sndPlay('bomba_lanca',{})}catch(_){}},400);for(let i=0;i<2;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i?24:-24);hitFx.push({x:bx,y:ground(bx)-6,start:performance.now(),heavy:false,k:1});try{sndPlay('bomba_impacto',{pan:sfxPan(bx)})}catch(_){}try{spawnDust(bx,ground(bx),10)}catch(_){}},1200+i*220)}
-  lastImpact[pn.side]={x:Math.max(6,Math.min(894,im.x)),y:im.y,lab:type==='character'?'HIT!':(type==='outside'?'OUT':'IMPACT'),kind:type==='character'?'hit':'out',angle:0,power:Math.round(pn.power),dist:0};
+  lastImpact[pn.side]={x:Math.max(6,Math.min(fbPowerMaxDist()-6,im.x)),y:im.y,lab:type==='character'?'HIT!':(type==='outside'?'OUT':'IMPACT'),kind:type==='character'?'hit':'out',angle:0,power:Math.round(pn.power),dist:0};
   const done=s.adone;shot=null;setTimeout(done,type==='outside'?60:Math.max(260,pn.bomb?1600:(special&&pn.hero==='Zephy'?1300:300)));
  }
  // dano/cura oficiais (diferenças de HP): só mostra; os valores vêm do servidor

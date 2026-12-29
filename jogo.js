@@ -2023,8 +2023,8 @@ function gaitFrame(key,x,walking,heroName){
 // COM03: deterministic combat slope; slopeFor remains visual only.
 function combatTilt(side,x=side==='enemy'?ex:px){
   const h=fbBalanceHero(side),f=pilotOf(side)==='f',w=.6*(h==='Ignarok'?(f?154:145):h==='Venex'?(f?219:210):h==='Zephy'?192:(f?169:172)),hw=w*.28;
-  // COM05A.1: V2 uses the same clamped edge interpolation as world_ground_interp.
-  const g=AUTH.v2?u=>ground(Math.max(0,Math.min(GM_W-1,u))):ground;
+  // COM05E.1: V2 uses the server outside-map sentinel, not edge clamping.
+  const g=AUTH.v2?u=>(u<0||u>=GM_W?465:ground(u)):ground;
   return Math.max(-38,Math.min(38,Math.atan2(g(x+hw)-g(x-hw),w*.56)*180/Math.PI));
 }
 function tiltOf(side){return combatTilt(side)}
@@ -3634,7 +3634,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  build:'V150-COM05E',
+  build:'V150-COM05E.1',
   ver:'V149'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,

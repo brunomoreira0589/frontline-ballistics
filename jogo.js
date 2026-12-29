@@ -465,18 +465,12 @@ function applyFall(el,side,sy){
 function stopTurnClock(){clearInterval(turnTimerHandle);turnTimerHandle=0}
 let endShown=false,endTimer=0,gameOver=false,sliderHeld=false,defeatFxTriggered=false;window.addEventListener('pointerup',()=>{if(sliderHeld){sliderHeld=false;aimGuideUntil=performance.now()+AIM_GUIDE_MS}});window.addEventListener('pointercancel',()=>{if(sliderHeld){sliderHeld=false;aimGuideUntil=performance.now()+AIM_GUIDE_MS}});const endOverlay=document.getElementById('endOverlay'),endWho=document.getElementById('endWho'),endAgain=document.getElementById('endAgain'),endChange=document.getElementById('endChange');
 // ===================================================================================================================
-// V84: PATENTE e MAESTRIA (o valor que vale é o do SERVIDOR: função fb_award no Supabase; sem servidor, o jogo calcula aqui no aparelho)
-//  PvP online: vitória +100 XP (+50 maestria) | derrota +50 XP (+25 maestria) | W.O. a favor = vitória | rendição, queda da SUA conexão e abandono = 0 (contam como derrota)
-//  Contra a IA: XP pela metade (vitória +50, derrota +25); maestria vitória +10, derrota +5. 2 jogadores no mesmo aparelho: sem XP.
-//  Participação mínima (igual à V67): disparar em pelo menos metade dos próprios turnos e no mínimo 2 vezes (1 se o oponente se rendeu/caiu). Sem isso: 0 e a partida não conta.
-//  PROG_XP_NEXT[i] = XP para sair da patente i e chegar à i+1. Total até Lendário III = 66.900.
-// ===================================================================================================================
-const PROG_GAIN={pvp:{win:{xp:100,mp:50},loss:{xp:50,mp:25}},ai:{win:{xp:50,mp:10},loss:{xp:25,mp:5}}},PROG_MIN_SHOTS=2,PROG_MIN_RATIO=.5;
+// CEN05B8.2: Patente, Maestria e economia de combate são liquidadas pelo servidor oficial. Treino não gera progresso.
 const PROG_TIERS=[['Novato','#a8713c','#5a3818'],['Aprendiz','#3fbf62','#1d6b34'],['Combatente','#3d8ef0','#1b4c96'],['Guerreiro','#f39a34','#a3520f'],['Elite','#a75ef0','#5a2496'],['Veterano','#d7dde5','#7d8896'],['Mestre','#ffd84a','#b07d0a'],['Lendário','#ff5f8f','#8a1238']];
 const PROG_XP_NEXT=[400,550,700,800,950,1100,1200,1400,1600,1800,2000,2200,2500,2800,3100,3500,3900,4300,4800,5400,6200,7200,8500];
 const PROG_ROM=['I','II','III'];
 // ===== V116: NOMES DOS HERÓIS = Ignarok | Lithorn | Venex | Zephy (jogo, código e perfil) =====
-// O servidor (Supabase) ainda guarda os nomes ANTIGOS até a migração do banco: com SRV_NEW_NAMES=false o cliente traduz ao ENVIAR (fb_award, fb_migrate);
+// O servidor (Supabase) ainda guarda os nomes ANTIGOS até a migração do banco: com SRV_NEW_NAMES=false o cliente traduz ao ENVIAR;
 // ao RECEBER (e ao ler o perfil salvo no aparelho) nomes antigos e novos são aceitos. Depois de migrar o banco, troque para true.
 const SRV_NEW_NAMES=true;
 const HERO_TO_OLD={Ignarok:'Kaelen',Lithorn:'Dolmen',Venex:'Vespera',Zephy:'Zephyron'};
@@ -507,37 +501,12 @@ function progMe(){return online?mySide:'player'}
 function progOnTurn(side){if(side===progMe())PROG_M.turns++}
 function progDmg(side,dmg){if(side===progMe()&&dmg>PROG_M.best)PROG_M.best=dmg}   // V73: maior dano num golpe (recorde do herói)
 function progOnShot(s){if(s&&(s.player?'player':'enemy')===progMe())PROG_M.shots++}
-function progAward(win){   // chamado UMA vez, ao mostrar o fim da partida (V84: valor final vem do servidor)
-  if(PROG_M.done)return;PROG_M.done=true;AWARD_P=null;
-  const box=document.getElementById('rkEnd');if(!box)return;
-const me=progMe(),quit=surrenderSide===me&&!NET.woSelf,oppQuit=surrenderSide&&surrenderSide!==me,minShots=oppQuit?1:PROG_MIN_SHOTS;
-  const active=PROG_M.shots>=minShots&&PROG_M.shots>=Math.ceil(PROG_M.turns*PROG_MIN_RATIO);
-  const mode=online?'pvp':'ai',res=NET.woSelf?'dc':(quit?'surrender':(win?'win':'loss'));
-  try{rkOnResult(res)}catch(_){}   // V139: relata o resultado ranqueado
-  const G=((res==='win'||res==='loss')&&active)?PROG_GAIN[mode][res]:{xp:0,mp:0},gain=G.xp;
-  let why='';if(res==='surrender')why='Rendição: sem XP';else if(res==='dc')why='Conexão perdida: sem XP';else if(!active)why='Sem XP: participação insuficiente';
-  const counted=active||res==='surrender'||res==='dc';   // rendição e queda contam como derrota no histórico
-  const before=progRank(PROG.xp),mh=fbBalanceActive()?fbBalanceHero(me):(online?(mySide==='enemy'?enemyHero:hero):hero);
-  const g0=PROG.games|0,w0=PROG.wins|0,trn=(mode==='ai'&&counted);   // V143: treino contra a IA NAO entra nas estatisticas
-  PROG.xp+=gain;if(counted){PROG.games++;if(res==='win')PROG.wins++}
-  const H=PROG.heroes[mh]||(PROG.heroes[mh]={mp:0,g:0,w:0,b:0});if(counted){H.g++;if(res==='win')H.w++}H.mp+=G.mp;if(PROG_M.best>H.b)H.b=PROG_M.best;
-  const g2=document.querySelector('.rkGainM');if(g2)g2.textContent=G.mp>0?'+'+G.mp+' maestria · '+heroDisp(mh):'';
-  progSave();
-  const g=box.querySelector('.rkGain'),fill=box.querySelector('.rkFill'),upEl=box.querySelector('.rkUp');
-  AWARD_P=accReport(res,mode,mh,active,PROG_M.best).then(r=>{   // o servidor pode reduzir (limites anti-abuso): mostra o valor real
-    if(trn){const dg=r.server?Math.max(0,(PROG.games|0)-g0):1,dw=r.server?Math.max(0,(PROG.wins|0)-w0):(res==='win'?1:0);PROG.tg=(PROG.tg|0)+dg;PROG.tw=(PROG.tw|0)+dw;progSave();try{lbRender()}catch(_){}}   // V143: guarda quantas partidas de treino entraram na contagem para descontar
-    if(r.server&&(r.xp!==gain||r.note)){g.textContent=r.xp>0?'+'+r.xp+' XP':(r.note||why||'+0 XP');g.classList.toggle('zero',r.xp<=0);if(g2)g2.textContent=r.mp>0?'+'+r.mp+' maestria · '+heroDisp(mh):''}
-    return r});
-  const after=progRank(PROG.xp),up=after.i>before.i;
-  progBadge(box.querySelector('.rkBadge'),before,true);box.querySelector('.rkName').textContent=before.name;box.querySelector('.rkSub').textContent=progSub(before);
-  g.textContent=gain>0?'+'+gain+' XP':why;g.classList.toggle('zero',gain<=0);upEl.classList.remove('show');
-  fill.style.transition='none';fill.style.width=(before.max?100:before.into/before.need*100)+'%';void fill.offsetWidth;fill.style.transition='';
-  box.classList.add('show');endOverlay.classList.add('hasRk');
-  setTimeout(()=>{
-    if(up){fill.style.width='100%';setTimeout(()=>{progBadge(box.querySelector('.rkBadge'),after,true);box.querySelector('.rkName').textContent=after.name;box.querySelector('.rkSub').textContent=progSub(after);upEl.textContent='\u2B06 PROMOVIDO A '+after.name.toUpperCase()+'!';upEl.classList.add('show');setTimeout(()=>lvPatente(before,after),900);
-      fill.style.transition='none';fill.style.width='0%';void fill.offsetWidth;fill.style.transition='';fill.style.width=(after.max?100:after.into/after.need*100)+'%'},950)}
-    else{box.querySelector('.rkSub').textContent=progSub(after);fill.style.width=(after.max?100:after.into/after.need*100)+'%'}
-  },700);
+// Treino e partidas locais não oficiais exibem apenas o resultado, sem registrar progresso.
+function peRewardVisibility(show){
+  for(const el of [endOverlay.querySelector('.peRw'),document.getElementById('rkEloEnd')]){
+    if(!el)continue;
+    if(show)el.style.removeProperty('display');else el.style.display='none';
+  }
 }
 function showEndScreen(){
   if(endShown||game.classList.contains('hidden'))return;
@@ -554,13 +523,12 @@ function showEndScreen(){
   if(online&&NET.wo)who='O OPONENTE SAIU \u00b7 VIT\u00d3RIA POR W.O.';if(online&&NET.woSelf)who='SUA CONEX\u00c3O CAIU';
     try{peRender(win,playerWon)}catch(e){logErr('pos-batalha',e)}
   endOverlay.className='endOverlay '+(win?'win':'lose')+' show';document.body.classList.add('endOn');endWho.textContent=who;
-  if(AUTH.on){try{authEndScreen(win)}catch(e){logErr('p09f-fim',e)}}   // P09F: recompensa SÓ do servidor (sem fb_award do cliente)
+  if(AUTH.on){try{authEndScreen(win)}catch(e){logErr('p09f-fim',e)}}   // P09F: recompensa SÓ do servidor
   else if(fbBalanceActive()&&hpR.player===0&&hpR.enemy===0&&!surrenderSide){
-    PROG_M.done=true;AWARD_P=Promise.resolve({gold:0,note:'Empate · sem recompensa'});endWho.textContent='EMPATE · SEM VENCEDOR';endOverlay.className='endOverlay lose show';document.getElementById('rkEnd').style.display='none';document.getElementById('peTitle').textContent='EMPATE';for(const id of ['peL','peR']){const el=document.getElementById(id);peStop(id);el.classList.remove('won');el.classList.add('lost');el.querySelector('img').src='imagens/lapide.png';el.querySelector('small').textContent='EMPATE'}
-  }else{try{progAward(win)}catch(e){logErr('progresso',e)}
-  if(!AUTH.on)try{econAward(win)}catch(e){logErr('ouro',e)}}
+    PROG_M.done=true;peRewardVisibility(false);endWho.textContent='EMPATE · SEM VENCEDOR';endOverlay.className='endOverlay lose show';document.getElementById('rkEnd').style.display='none';document.getElementById('peTitle').textContent='EMPATE';for(const id of ['peL','peR']){const el=document.getElementById(id);peStop(id);el.classList.remove('won');el.classList.add('lost');el.querySelector('img').src='imagens/lapide.png';el.querySelector('small').textContent='EMPATE'}
+  }else{PROG_M.done=true;peRewardVisibility(false)}
 }
-function hideEndScreen(){const ph=endOverlay.querySelector('.peHeroes');if(ph)ph.style.removeProperty('display');const rb=document.getElementById('rkEnd');if(rb)rb.style.removeProperty('display');try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
+function hideEndScreen(){peRewardVisibility(true);const ph=endOverlay.querySelector('.peHeroes');if(ph)ph.style.removeProperty('display');const rb=document.getElementById('rkEnd');if(rb)rb.style.removeProperty('display');try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
 endAgain.addEventListener('click',()=>{if(AUTH.on){authLeave();return}if(online){rmRequest();return}hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
 endChange.addEventListener('click',()=>{hideEndScreen();backSelect()});
 // COM02: same discrete wind sequence for the solo and negotiated online engine.
@@ -4949,7 +4917,7 @@ function lbRender(){
   $lb('lbXpFill').style.width=(r.max?100:r.into/r.need*100)+'%';$lb('lbXpTxt').textContent=r.max?lbFmt(PROG.xp)+' XP':lbFmt(r.into)+' / '+lbFmt(r.need)+' XP';
   $lb('lbAv').src='imagens/avatar_piloto_'+myPilot()+'.png';
   $lb('lbCoins').textContent=curFmt(PROG.coins);$lb('lbGems').textContent=curFmt(PROG.gems);
-  const sg=Math.max(0,(PROG.games|0)-(PROG.tg|0)),sw=Math.min(sg,Math.max(0,(PROG.wins|0)-(PROG.tw|0)));   // V143: estatisticas SEM o treino
+  const sg=Math.max(0,(PROG.games|0)-(PROG.tg|0)),sw=Math.min(sg,Math.max(0,(PROG.wins|0)-(PROG.tw|0)));   // Compatibilidade: desconta apenas contadores históricos do aparelho; nenhum novo registro de treino.
   const L=Math.max(0,sg-sw);$lb('lbG').textContent=sg;$lb('lbW').textContent=sw;$lb('lbL').textContent=L;$lb('lbR').textContent=sg?Math.round(sw/sg*100)+'%':'–';
   progBadge($lb('lbSBadge'),r,true);$lb('lbSRk').textContent=r.name.toUpperCase();$lb('lbSXp').textContent=lbFmt(PROG.xp)+' XP no total';
   const un=COMUNICADOS.filter(c=>PROG.read.indexOf(c.id)<0).length,b=$lb('lbMailBadge');b.textContent=un;b.classList.toggle('zero',!un);
@@ -5015,8 +4983,6 @@ function lbPlay(){
 // ===================================================================================================================
 // V83: ECONOMIA (ouro), LOJA DE MOLDURAS, CONTA (login anônimo + e-mail), QUEDA DE CONEXÃO (10 s), PÓS-BATALHA e REVANCHE
 // ===================================================================================================================
-// ----- regra do ouro (o valor que vale é o do servidor: função fb_award no Supabase; aqui é só para mostrar e para o modo local) -----
-const ECON={win:100,loss:40,quit:-20,ai:0};   // ai = ouro por partida contra a IA (0 = treino não dá ouro)
 const FRAMES=[   // hole = raio do furo da moldura em relação à metade do lado da imagem (a moldura é desenhada maior que o avatar)
   {id:'bronze',nm:'Bronze',price:1000,hole:.626,c:'#e0975a'},
   {id:'prata',nm:'Prata',price:5000,hole:.628,c:'#dfe6ee'},
@@ -5077,18 +5043,13 @@ async function accInit(){
     if(!ses){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;ses=r.data.session}
     ACC.user=ses.user;await accPull();
   }catch(e){ACC.server=false;ACC.err=(e&&e.message)||String(e);logErr('conta',e)}
-  ACC.ready=true;accPendingAbandon();accRenderWin();lbEconRefresh();try{accUrlNotice()}catch(_){}
+  ACC.ready=true;accRenderWin();lbEconRefresh();try{accUrlNotice()}catch(_){}
 }
 async function accPull(){
   let r=await ACC.sb.rpc('fb_get_profile',{p_name:PROG.name||''});
   if(r.error){ACC.server=false;ACC.err=r.error.message;netLog('perfil: '+r.error.message);return}
   let d=r.data||{};
-  if(!d.migrated){   // V84: primeira vez desta conta no servidor: leva o XP/maestria deste aparelho UMA vez (o servidor limita os valores)
-    let mig=false;try{mig=localStorage.getItem('fb_mig')==='1'}catch(_){}
-    const hs={};if(!mig)for(const k in (PROG.heroes||{})){const h=PROG.heroes[k]||{};hs[heroToSrv(k)]={mp:h.mp|0,g:h.g|0,w:h.w|0,b:h.b|0}}
-    const m=await ACC.sb.rpc('fb_migrate',{p_xp:mig?0:(PROG.xp|0),p_games:mig?0:(PROG.games|0),p_wins:mig?0:(PROG.wins|0),p_heroes:hs});
-    if(m.error)netLog('migração: '+m.error.message);else{try{localStorage.setItem('fb_mig','1')}catch(_){}d=m.data||d}
-  }
+  // Perfil do servidor é a única fonte de progressão; nenhum envio de valores locais.
   ACC.server=true;ACC.err='';
   PROG.coins=d.coins|0;PROG.frames=Array.isArray(d.frames)?d.frames:[];PROG.frame=d.frame||'';if(d.name&&!PROG.name)PROG.name=d.name;
   PROG.xp=d.xp|0;PROG.games=d.games|0;PROG.wins=d.wins|0;PROG.heroes=heroMapKeys((d.heroes&&typeof d.heroes==='object')?d.heroes:{});
@@ -5116,32 +5077,10 @@ async function accIdentity(){
   catch(e){ACC.p3=false}
 }
 async function accRpc(fn,args){if(!ACC.server||!ACC.sb)return null;const r=await ACC.sb.rpc(fn,args||{});if(r.error)throw r.error;return r.data}
-// ----- V84: UMA chamada ao servidor por partida registra XP da patente, maestria, histórico e ouro -----
-let AWARD_P=null;
-function econLocal(res,mode,active){if(mode==='ai')return ECON.ai;if(res==='surrender'||res==='abandon')return ECON.quit;if(res==='dc'||!active)return 0;return res==='win'?ECON.win:ECON.loss}
+// Aplicação de perfil recebido do servidor oficial (não concede crédito).
 function accApply(d,hr){
   if(!d)return;PROG.coins=d.coins|0;if(typeof d.xp==='number'){PROG.xp=d.xp;PROG.games=d.games|0;PROG.wins=d.wins|0}
   if(hr&&d.hero)PROG.heroes[hr]={mp:d.hero.mp|0,g:d.hero.g|0,w:d.hero.w|0,b:d.hero.b|0};progSave();
-}
-function accReport(res,mode,hr,active,best){   // res: win | loss | surrender | dc | abandon · mode: pvp | ai
-  liveSet(false);
-  const gold=econLocal(res,mode,active);
-  if(!ACC.server){PROG.coins=Math.max(0,(PROG.coins|0)+gold);progSave();lbEconRefresh();return Promise.resolve({server:false,gold,note:''})}
-  return accRpc('fb_award',{p_result:res,p_mode:mode,p_hero:heroToSrv(hr||''),p_active:!!active,p_best:Math.max(0,Math.round(best||0))})
-    .then(d=>{accApply(d,hr);lbEconRefresh();return{server:true,gold:d.gold|0,xp:d.xp_gained|0,mp:d.mp_gained|0,note:d.note||''}})
-    .catch(e=>{logErr('award',e);return{server:false,failed:true,gold:0,note:'Servidor indisponível: o resultado não foi registrado'}});
-}
-// ----- abandono: marca a partida online em andamento; se o jogo fechar no meio, o castigo (-20) é aplicado na próxima abertura -----
-function liveSet(on){try{if(on)localStorage.setItem('fb_live',String(Date.now()));else localStorage.removeItem('fb_live')}catch(_){}}
-function accPendingAbandon(){let t=0;try{t=+localStorage.getItem('fb_live')||0}catch(_){}if(!t)return;liveSet(false);accReport('abandon','pvp','',true,0).then(r=>{if(r.gold<0)setTimeout(()=>lbToast('Partida online abandonada: '+r.gold+' de ouro'),1200)})}
-function econAbandonNow(){try{if(NET.ranked)rkReport('surrender',true)}catch(_){}accReport('abandon','pvp','',true,0)}   // V139: sair no meio de partida ranqueada = rendicao
-// ----- ouro no fim da partida -----
-function econAward(win){
-  const row=document.getElementById('peGold');if(!row)return;
-  const val=document.getElementById('peGoldV'),why=document.getElementById('peGoldW');val.textContent='+0';val.className='';why.textContent='registrando...';
-  (AWARD_P||Promise.resolve({gold:0,note:''})).then(r=>{let n=r.note;
-    if(!n){if(!online)n=ECON.ai?'':'Treino contra a IA não dá ouro';else if(NET.woSelf)n='Conexão perdida: sem ouro';else if(surrenderSide===progMe())n='Rendição';else if(!r.gold)n='Sem ouro: participação insuficiente';else if(NET.wo)n='Vitória por W.O.'}
-    peGoldShow(r.gold|0,n)});
 }
 function peGoldShow(g,note){
   const val=document.getElementById('peGoldV'),why=document.getElementById('peGoldW');if(!val)return;
@@ -5461,12 +5400,10 @@ async function accAct(a){
   NET.wo=false;NET.woSelf=false;NET.rmMe=false;NET.rmPeer=false;DC.count=0;dcStop();NET.lastHb=performance.now();
   _e.apply(this,arguments);
   endAgain.textContent='REVANCHE';endAgain.disabled=false;endAgain.classList.remove('pulse');endChange.textContent='SAIR';endChange.style.display='';
-  if(online)liveSet(true);
-  try{if(online&&NET.ranked)rkJoin()}catch(_){}   // V139: registra a partida ranqueada no servidor
   try{const pl=document.getElementById('hudPAv'),en=document.getElementById('hudEAv'),me=online?mySide:'player';
     avFrameSet(pl&&pl.parentNode,me==='player'?PROG.frame:(online?NET.peerFrame:''));avFrameSet(en&&en.parentNode,me==='enemy'?PROG.frame:(online?NET.peerFrame:''))}catch(_){}
 }}
-{const _b=backSelect;backSelect=function(){if(online&&NET.battleOn&&!gameOver&&!game.classList.contains('hidden'))econAbandonNow();dcStop();return _b.apply(this,arguments)}}
+{const _b=backSelect;backSelect=function(){dcStop();return _b.apply(this,arguments)}}
 {const _c=canAct;canAct=function(){return !DC.on&&_c.apply(this,arguments)}}
 {const _lr=lbRender;lbRender=function(){_lr.apply(this,arguments);lbEconRefresh()}}
 setTimeout(accInit,400);
@@ -5899,7 +5836,7 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
   update();
   clearTimeout(endTimer);endTimer=setTimeout(showEndScreen,(P1.hp<=0||P2.hp<=0)?1300:700);
  }
- window.authEndScreen=function(win){ // chamado por showEndScreen (substitui progAward/econAward)
+ window.authEndScreen=function(win){ // chamado por showEndScreen para resultado oficial
   const info=AUTH.endInfo||{},reasonTxt={surrender:'RENDI\u00c7\u00c3O',timeout:'TEMPO ESGOTADO',disconnect:'DESCONEX\u00c3O',abandon:'ABANDONO',cancelled:'PARTIDA CANCELADA'};
   const why=reasonTxt[String(info.reason).toLowerCase()]||'';
   if(info.draw){endWho.textContent='PARTIDA ENCERRADA \u00b7 SEM VENCEDOR';try{document.getElementById('peTitle').textContent='ENCERRADA'}catch(_){}}
@@ -5910,7 +5847,6 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
   const box=document.getElementById('rkEnd'),g=box&&box.querySelector('.rkGain');
   if(g){g.textContent='Registrando resultado oficial...';g.classList.add('zero')}
   const me=pl(AUTH.state,AUTH.state.my_slot),mh=me&&me.hero,before={xp:PROG.xp|0,coins:PROG.coins|0,mp:((PROG.heroes[mh]||{}).mp)|0};
-  try{liveSet(false)}catch(_){}
   const row=document.getElementById('peGold');if(row){const v=document.getElementById('peGoldV'),w=document.getElementById('peGoldW');v.textContent='+0';w.textContent='registrando...'}
   (async()=>{
    let ok=false,after=before;
@@ -6136,13 +6072,12 @@ function hudRankSet(){const me=online?mySide:'player',mine=PROG.xp|0,peer=(onlin
 // V140: MODO RANQUEADO (cliente). Servidor: sql/07_ranqueado.sql. Telas: lobby > RANQUEADO > JOGAR > (1 contra 1 | 2 contra 2 EM BREVE).
 // - pontos FIXOS por partida (1v1 +10/-8), 7 ligas de 120 pontos por divisao, rebaixamento possivel, protecao de 1 partida ao subir de liga
 // - fila propria (canal 'fqr-<versao>'), pareia por pontos proximos (a janela cresce com a espera)
-// - no INICIO da batalha cada jogador registra a partida (fb_ranked_join); no FIM relata o resultado (fb_ranked_report)
+// - liquidação oficial pelo servidor, sem declaração de resultado do cliente
 // - pontos, ligas, temporadas (60 dias), bonus de +20% e molduras de premio sao calculados SO no servidor
 // ===================================================================================================================
 const RK_REWARDS_FALLBACK=[{min_rank:1,max_rank:1,frame:'lendario'},{min_rank:2,max_rank:10,frame:'diamante'},{min_rank:11,max_rank:20,frame:'ouro'},{min_rank:21,max_rank:30,frame:'prata'},{min_rank:31,max_rank:40,frame:'bronze'}];
 const RK_LG=[{n:'Bronze',c:'#e0975a',d:'#7a4a22'},{n:'Prata',c:'#eef2f7',d:'#6b7684'},{n:'Ouro',c:'#ffd84a',d:'#b07a08'},{n:'Platina',c:'#86f2dc',d:'#1c8a7b'},{n:'Diamante',c:'#9be9ff',d:'#2b70c9'},{n:'Mestre',c:'#ff8fcf',d:'#a01f68'},{n:'Lendário',c:'#dcb0ff',d:'#6b2cc0'}];
 let RK_UID=0;
-const rkSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function rkEsc(t){return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function rkDays(sec){sec=Math.max(0,sec|0);if(sec>=86400){const d=Math.ceil(sec/86400);return d+(d===1?' dia':' dias')}const h=Math.floor(sec/3600);return h>=1?h+' h':Math.max(1,Math.floor(sec/60))+' min'}   // dias arredondados para cima
 function rkD(){return(RK.data&&(RK.data.division_pts|0)>0)?RK.data.division_pts|0:120}
@@ -6307,55 +6242,7 @@ function rkStart(){
   document.getElementById('olTitle').textContent='PARTIDA RANQUEADA 1 CONTRA 1';document.getElementById('olSub').textContent=d.season.name+' · '+L.name+' · '+lbFmt(m1.pts)+' pontos';
   Q.ranked=true;Q.pts=m1.pts|0;
   chooseMode('online')}
-// ---- partida ranqueada: registrar no inicio, relatar no fim ----
-function rkEloLine(html,cls){const e=document.getElementById('rkEloEnd');if(!e)return;e.innerHTML=(String(html).indexOf('<div')===0)?html:'<div class="r1">'+html+'</div>';e.className='rkEloEnd show '+(cls||'')}
-async function rkJoin(){
-  NET.rkSeq=(NET.rkSeq|0)+1;
-  const c=RK.cur={room:NET.code+'#'+NET.rkSeq,joined:false,fail:false,reported:false,skip:false};
-  const e=document.getElementById('rkEloEnd');if(e){e.className='rkEloEnd';e.innerHTML=''}
-  if(!(ACC.server&&ACC.p3&&ACC.rk)||!NET.peerUid){c.skip=true;showToast('Partida ranqueada sem validação: você ou o adversário está sem conta no servidor. Não vale pontos.',4600);return}
-  for(let i=0;i<4&&RK.cur===c;i++){
-    try{await accRpc('fb_ranked_join',{p_room:c.room,p_opp:NET.peerUid});c.joined=true;return}
-    catch(er){const m=String((er&&er.message)||er);if(/match_conflict|invalid_|mode_unavailable/.test(m)){c.fail=true;showToast('Não foi possível registrar a partida ranqueada. Não vale pontos.',4600);return}await rkSleep([1200,2500,4000][i]||4000)}}
-  c.fail=true;if(RK.cur===c)showToast('Sem conexão para registrar a partida ranqueada. Não vale pontos.',4600)}
-function rkOnResult(res){if(!online||!NET.ranked)return;rkReport(res==='win'?'win':(res==='surrender'?'surrender':'loss'))}
-function rkShowResult(d,silent){
-  if(!d)return false;
-  if(d.status==='settled'){
-    if(d.rated){
-      Q.pts=d.pts|0;if(typeof d.xp==='number')PROG.xp=d.xp|0;if(typeof d.coins==='number')PROG.coins=d.coins|0;progSave();
-      const dl=d.delta|0,sign=dl>0?'+':(dl<0?'\u2212':'\u00b1'),cls=dl>0?'up':(dl<0?'down':'flat'),changed=d.league!==d.league_before;
-      let ex=[];
-      if(changed)ex.push((dl>0?'\u2B06 SUBIU PARA ':'\u2B07 CAIU PARA ')+String(d.league).toUpperCase());
-      else if(d.protected)ex.push('PROTEÇÃO DE LIGA: você não foi rebaixado');
-      if(d.shield_used){ex.unshift('ESCUDO DE ELO: seus pontos foram protegidos'+(typeof d.shield_left==='number'?' · restam '+(d.shield_left|0)+(d.shield_left===1?' derrota':' derrotas'):''));PROG.sh=Object.assign(PROG.sh||{},{armed:typeof d.shield_left==='number'?d.shield_left|0:Math.max(0,((PROG.sh||{}).armed|0)-1)});progSave()}   // V146
-      const bn=[];if((d.bonus_xp|0)>0)bn.push('+'+(d.bonus_xp|0)+' XP');if((d.bonus_gold|0)>0)bn.push('+'+(d.bonus_gold|0)+' ouro');
-      if(bn.length)ex.push('BÔNUS RANQUEADO '+bn.join(' · '));
-      const html='<div class="r1">'+lgBadge(lgInfo(d.pts),32)+'<small>RANQUEADO</small><b>'+sign+Math.abs(dl)+' PONTOS</b><span>'+rkEsc(String(d.league).toUpperCase())+' · '+lbFmt(d.pts)+' pts</span></div>'+(ex.length?'<div class="r2">'+rkEsc(ex.join('  ·  '))+'</div>':'');
-      if(!silent)rkEloLine(html,cls+(changed?(dl>0?' promo':' demo'):''));
-      if(!silent&&changed&&dl>0)setTimeout(()=>lvElo(d),700);   // V143: tela de promocao de ELO
-      else try{lbToast('Ranqueado: '+sign+Math.abs(dl)+' pts · '+d.league)}catch(_){}
-      setTimeout(()=>{rkMeQuiet()},1500);   // sincroniza XP, ouro e posicao com o servidor
-    }
-    else if(!silent)rkEloLine('<small>RANQUEADO</small><span>Não valeu pontos: limite de partidas contra o mesmo adversário em 24 h.</span>','warn');
-    return true}
-  if(d.status==='void'){if(!silent)rkEloLine('<small>RANQUEADO</small><span>Partida anulada: os resultados enviados não batem.</span>','warn');return true}
-  return false}
-async function rkReport(result,silent){
-  const c=RK.cur;if(!c||c.reported||c.skip||!NET.ranked)return;c.reported=true;
-  if(!silent)rkEloLine('<small>RANQUEADO</small><span>Calculando pontos...</span>','wait');
-  for(let i=0;i<22&&!c.joined&&!c.fail;i++)await rkSleep(300);
-  if(!c.joined){if(!silent)rkEloLine('<small>RANQUEADO</small><span>Partida sem validação: não valeu pontos.</span>','warn');return}
-  let d=null,ok=false;
-  for(let i=0;i<4&&!ok;i++){
-    try{d=await accRpc('fb_ranked_report',{p_room:c.room,p_result:result});ok=true}
-    catch(e){const m=String((e&&e.message)||e);if(/match_not_active|no_match|invalid_/.test(m)){if(!silent)rkEloLine('<small>RANQUEADO</small><span>Partida sem validação: não valeu pontos.</span>','warn');return}await rkSleep(900*(i+1))}}
-  if(ok&&rkShowResult(d,silent))return;
-  if(!silent)rkEloLine('<small>RANQUEADO</small><span>'+(ok?'Aguardando o adversário confirmar...':'Sem conexão: os pontos serão calculados quando o servidor responder.')+'</span>','wait');
-  rkPoll(c,silent)}
-async function rkPoll(c,silent){   // espera o servidor fechar (o adversario relata, ou passam 90 s e o servidor fecha sozinho)
-  for(let i=0;i<48;i++){await rkSleep(i===0?1200:(i<3?1800:3000));if(RK.cur!==c)return;
-    try{const d=await accRpc('fb_ranked_result',{p_room:c.room});if(d&&(d.status==='settled'||d.status==='void')){rkShowResult(d,silent||game.classList.contains('hidden'));return}}catch(_){}}}
+// CEN05B8: liquidação ranqueada exclusivamente pelo motor oficial.
 const RK_ICONS={a:'icone_ranking_a_trofeu.png',b:'icone_ranking_b_podio.png',c:'icone_ranking_c_brasao.png'};
 const RK_ICON='b';   // V142: icone do RANKING no lobby: 'a' troféu | 'b' pódio (padrao) | 'c' brasão (arquivos em imagens/ui)
 (function rkInit(){
@@ -6755,6 +6642,24 @@ async function rpc(action,payload={}){
   }
   if(r.error){const e=Error(/Conta nao autorizada|Sessao nao autorizada/.test(r.error.message)?'Servidor de combate indisponível ou conta não autorizada. Nenhum motor legado foi iniciado.':r.error.message);e.code=r.error.code;throw e}L.lastOK=Date.now();if(r.data&&typeof r.data==='object')r.data._receivedAt=L.lastOK;L.lastRtt=Math.max(0,performance.now()-startedAt);return r.data;
 }
+// CEN05B8.7 — authoritative unread results (cross-device).
+let b87AckTask=null;
+async function resultRpc(action,id=null){
+  const uid=L.user;
+  if(!uid||!ACC.sb||ACC.user?.id!==uid)throw Error('Conta alterada durante a recuperação.');
+  const r=await ACC.sb.rpc('fb_v2_result',{p_action:action,p_sid:id});
+  if(ACC.user?.id!==uid||L.user!==uid)throw Error('Conta alterada durante a recuperação.');
+  if(r.error)throw Error(r.error.message||'Não foi possível consultar o resultado.');
+  return r.data;
+}
+function ackResult(id){
+  const uid=L.user;
+  const task=resultRpc('ack',id).then(r=>{
+    if(r?.status!=='acknowledged'||r.session_id!==id)throw Error('Confirmação indisponível');
+    if(ACC.user?.id===uid&&L.user===uid)acknowledgeSession(id);
+  }).catch(e=>logErr('b87-confirmacao',e));
+  b87AckTask=task;void task.finally(()=>{if(b87AckTask===task)b87AckTask=null});
+}
 async function run(fn){
   if(L.busy)return;L.busy=true;AUTH.sending=!!AUTH.v2;paint();
   try{if(L.pollTask)await L.pollTask;await fn();notice('')}catch(e){notice(e.message||String(e))}finally{L.busy=false;AUTH.sending=false;L.pollAt=Date.now();paint();if(L.receiptOnly)$('b6ReceiptError').textContent=L.error||'';if(L.started&&!L.presenting)try{update()}catch(e){logErr('mp13-hud',e)}if(L.wakeRequested)queueMicrotask(kickWake)}
@@ -7063,6 +6968,36 @@ window.addEventListener('online',requestWake);
 window.addEventListener('focus',requestWake);
 window.addEventListener('pageshow',e=>{if(e.persisted)requestWake()});
 window.addEventListener('offline',()=>{if(L.active&&L.session&&L.phase==='battle'){holdState.dir=0;L.wakeRequested=true;notice('Sem conexão · aguardando retorno.')}});
+// CEN05B8.8: lightweight auxiliary presence during long visual/transport work.
+// The normal sync loop remains authoritative; never ingest or unblock commands from this response.
+let b88PresenceTask=null,b88LastAttempt=0,b88LastKey='';
+function b88PresenceTick(){
+  if(!L.active||!L.started||L.phase!=='battle'||L.state?.is_test!==false||!validId(L.session)||
+     !L.user||ACC.user?.id!==L.user||!ACC.sb||document.hidden||navigator.onLine===false||
+     !(L.presenting||L.busy||L.polling||L.wakeRequested))return;
+  const uid=L.user,sid=L.session,key=uid+':'+sid,now=Date.now();
+  if(b88LastKey!==key){b88LastKey=key;b88LastAttempt=0}
+  if(b88PresenceTask||now-L.lastOK<2500||now-b88LastAttempt<2500)return;
+  b88LastAttempt=now;
+  const task=(async()=>{
+    try{
+      const r=await ACC.sb.rpc('fb_v2_presence',{p_sid:sid});
+      if(ACC.user?.id!==uid||L.user!==uid||L.session!==sid||!L.active||L.phase!=='battle')return;
+      if(r.error)throw Error(r.error.message||'Presença indisponível');
+      const v=r.data;if(v?.status==='busy')return;
+      if(v?.session_id!==sid||!['active','finished'].includes(v.status))throw Error('Resposta de presença inválida');
+      const ts=x=>x?Date.parse(x):null;
+      const p=L.pause, q=v.pause;
+      const changed=v.status==='finished'||v.revision!==L.state?.revision||
+        ts(v.deadline)!==ts(L.state?.deadline)||ts(v.turn_open_at)!==ts(L.state?.turn_open_at)||
+        !!p!==!!q||(p&&q&&(p.missing!==q.missing||ts(p.until)!==ts(q.until)||ts(p.since)!==ts(q.since)));
+      if(changed)requestWake();
+      // Do not set lastOK, pollAt, pause, state or cursor from a presence-only response.
+    }catch(e){if(ACC.user?.id===uid&&L.user===uid&&L.session===sid)logErr('b88-presenca',e)}
+  })();
+  b88PresenceTask=task;void task.finally(()=>{if(b88PresenceTask===task)b88PresenceTask=null});
+}
+setInterval(b88PresenceTick,500);
 function pollBattle(){
   if(L.polling||L.busy||!L.started||!L.session)return;
   L.polling=true;const id=L.session;
@@ -7136,7 +7071,10 @@ window.authEndScreen=()=>{if(!AUTH.v2)return original.end();PROG_M.done=true;$('
 };
 function home(ack=true){
   const id=L.session;
-  if(ack&&L.phase==='finished'&&!receiptPending())acknowledgeSession(id);
+  if(ack&&L.phase==='finished'&&!receiptPending()){
+    if(L.state?.is_test===false&&['eliminated','draw','both_disconnected'].includes(L.state.reason)&&validId(id))ackResult(id);
+    else acknowledgeSession(id);
+  }
   if(L.phase==='finished')clearPending(id);
   if(receiptDialog.open)receiptDialog.close();
   AUTH.on=false;AUTH.v2=false;AUTH.state=null;AUTH.id=null;online=false;mySide='player';NET.battleOn=false;stopTurnClock();hideEndScreen();pbClear();prebattle.classList.add('hidden');game.classList.add('hidden');document.body.classList.remove('playing');FB_CRYON_VIS.sides={player:false,enemy:false};sndStopAll();gameOver=false;fresh();L.active=false;L.cancelRequested=false; $('onlineLobby').classList.add('hidden');$('lobby')?.classList.remove('hidden');modeScreen.classList.remove('hidden');chClose();CH.from=false;paint();
@@ -7171,21 +7109,15 @@ function startNative(msg,mode=Q.ranked?'ranked':'casual',action='search',code=''
   online=true;mySide='player';NET.battleOn=false;NET.ranked=false;olOnlyLobby();olShowAuto('Conectando ao servidor…',false);
   if(mode==='ranked')$('olSub').textContent='Ranqueado 1 contra 1';
   return run(async()=>{
-    await account();const remembered=restoreSession();
-    if(remembered){let recovered=null;try{recovered=await rpc('sync',{session_id:remembered,after:0,floor:null,obstacles:null})}catch(e){
-      // Only definitively invalid/non-member references may be forgotten; network and server failures retain them.
-      if(!(e.code==='22P02'||e.code==='P0001'&&/Nao participante MP09|Nao participante/.test(e.message)))throw e;
-      acknowledgeSession(remembered);clearPending(remembered);
-    }
-    if(recovered&&!recovered.state)throw Error('Servidor não retornou a sessão lembrada.');
-    if(recovered?.state){
-      if(recovered.session_id!==remembered)throw Error('Resposta de outra sessão.');
-      await ingest(recovered,true);
-      if(L.phase==='finished')return;
-      reconcilePending();if(L.pending)await retry();if(L.cancelRequested)await cancelNow();return;
-    }}
+    await account();if(b87AckTask)await b87AckTask;
+    const remembered=restoreSession();
     const r=await rpc('resume',{after:0,floor:null,obstacles:null});
     if(r?.status==='matched'||r?.phase==='finished'){await ingest(r,true);if(L.phase==='finished')return;reconcilePending();if(L.cancelRequested)await cancelNow();else if(L.pending)await retry();return}
+    const recovered=await resultRpc('next',remembered);
+    if(recovered?.status==='active'){const resumed=await rpc('resume',{after:0,floor:null,obstacles:null});if(resumed?.state){await ingest(resumed,true);if(L.phase!=='finished'){reconcilePending();if(L.cancelRequested)await cancelNow();else if(L.pending)await retry()}return}throw Error('Sessão alterada. Tente novamente.')}
+    if(recovered?.phase==='finished'){await ingest(recovered,true);return}
+    if(recovered?.status!=='idle')throw Error('Resposta de recuperação inválida.');
+    if(remembered){acknowledgeSession(remembered);clearPending(remembered)}
     if(L.pending){L.pending=null;persist()}
     if(L.cancelRequested){home();return}
     // Negotiate only for new matches; old gateway returns P0001 for unknown action.

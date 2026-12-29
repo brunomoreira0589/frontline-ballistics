@@ -353,8 +353,14 @@ let CHAO=null;   // V85: piso do mapa em uso (definido em applyMap)
 // V46 · BLOCO 1 — estado e utilitários (declarados cedo, para qualquer função poder usá-los)
 // ===================================================================================================================
 // DESEMPENHO: mede o tempo dos quadros; em aparelho lento PERF.k cai (1 → .62 → .35) e os efeitos usam menos partículas.
-const PERF={k:1,ema:16.7,last:0};
-function perfTick(now){if(PERF.last){const dt=Math.min(250,now-PERF.last);PERF.ema+=(dt-PERF.ema)*.05;PERF.k=PERF.ema>46?.35:(PERF.ema>30?.62:1)}PERF.last=now}
+const PERF={k:1,ema:16.7,last:0,changed:0};
+// COM05E: bounded, opt-in local telemetry; no account data or network uploads.
+const FB_PERF_ON=new URLSearchParams(location.search).get('perf')==='1';
+const FB_PERF_DATA=Object.create(null);
+function fbPerfSample(key,ms){if(!FB_PERF_ON||!Number.isFinite(ms)||ms<0)return;const a=FB_PERF_DATA[key]||(FB_PERF_DATA[key]={values:new Float64Array(600),count:0});a.values[a.count++%600]=ms;}
+function fbPerfReport(){const out={quality:PERF.k,metrics:{}};for(const [k,a] of Object.entries(FB_PERF_DATA)){const v=Array.from(a.values.slice(0,Math.min(a.count,600))).sort((x,y)=>x-y);out.metrics[k]={count:a.count,samples:v.length,p50:v[Math.floor((v.length-1)*.5)],p95:v[Math.floor((v.length-1)*.95)],max:v[v.length-1]};}return out;}
+if(FB_PERF_ON)window.frontlinePerf=Object.freeze({report:fbPerfReport,reset:()=>{for(const k of Object.keys(FB_PERF_DATA))delete FB_PERF_DATA[k]}});
+function perfTick(now){if(PERF.last){const dt=now-PERF.last;if(dt>0&&dt<500&&!document.hidden){fbPerfSample('frame_ms',dt);PERF.ema+=(dt-PERF.ema)*.05;if(now-PERF.changed>=2000){const k=PERF.k===1?(PERF.ema>25?.62:1):PERF.k===.62?(PERF.ema>39?.35:PERF.ema<19?1:.62):(PERF.ema<30?.62:.35);if(k!==PERF.k){PERF.k=k;PERF.changed=now;}}}}PERF.last=now}
 // DIAGNÓSTICO: erros e arquivos ausentes ficam registrados (abra o jogo com ?diag=1 para ver a lista na tela)
 const DIAG={errs:[],missing:new Set(),seen:{}};
 function logErr(tag,e){try{const m=tag+': '+(e&&e.message?e.message:e);if(DIAG.seen[m])return;DIAG.seen[m]=1;DIAG.errs.push(m);console.warn('[V46]',m)}catch(_){}}
@@ -2017,7 +2023,9 @@ function gaitFrame(key,x,walking,heroName){
 // COM03: deterministic combat slope; slopeFor remains visual only.
 function combatTilt(side,x=side==='enemy'?ex:px){
   const h=fbBalanceHero(side),f=pilotOf(side)==='f',w=.6*(h==='Ignarok'?(f?154:145):h==='Venex'?(f?219:210):h==='Zephy'?192:(f?169:172)),hw=w*.28;
-  return Math.max(-38,Math.min(38,Math.atan2(ground(x+hw)-ground(x-hw),2*hw)*180/Math.PI));
+  // COM05A.1: V2 uses the same clamped edge interpolation as world_ground_interp.
+  const g=AUTH.v2?u=>ground(Math.max(0,Math.min(GM_W-1,u))):ground;
+  return Math.max(-38,Math.min(38,Math.atan2(g(x+hw)-g(x-hw),w*.56)*180/Math.PI));
 }
 function tiltOf(side){return combatTilt(side)}
 function muzzle(side,fireDir,x,noTilt){   // boca do canhão / ferrão, girada junto com o sprite
@@ -2156,7 +2164,7 @@ function drawSky(g){
   if(skyTried!==skyImg.src)buildSkyBlur();
   if(vh>0){if(SKYB&&SKYB.src===skyImg.src)g.drawImage(SKYB.cv,sx0*SKYB.sx,(topW+extU)*sy*SKYB.sy,sxw*SKYB.sx,vh*sy*SKYB.sy,CAM.x,topW,VIEW_W,vh);else g.drawImage(skyImg,sx0,(topW+extU)*sy,sxw,vh*sy,CAM.x,topW,VIEW_W,vh)}
 }
-function draw(){if(game.classList.contains('hidden')){drawStarted=false;return}try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}}
+function draw(){if(game.classList.contains('hidden')){drawStarted=false;return}const t=FB_PERF_ON?performance.now():0;try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}finally{if(FB_PERF_ON)fbPerfSample('draw_ms',performance.now()-t)}}
 function fbCameraExtendBackground(g,scenario){
   // Extend only the decorative background, never the terrain or collision mask.
   const w=g.canvas.width,h=g.canvas.height,z=CAM.z;
@@ -2581,10 +2589,12 @@ function backExtra(tiltDeg,fireDir){return Math.max(0,leanOf(tiltDeg,fireDir)-BA
 function relMaxFor(tiltDeg,fireDir){return Math.min(BACK_REL_MAX,REL_MAX_FLAT+backExtra(tiltDeg,fireDir))}
 function launchAngle(relDeg,tiltDeg,fireDir){const lean=leanOf(tiltDeg,fireDir),ex_=backExtra(tiltDeg,fireDir),wMax=ex_>0?Math.min(BACK_W_MAX,Math.max(LAUNCH_MAX,REL_MAX_FLAT+lean+ex_)):LAUNCH_MAX;return Math.max(LAUNCH_MIN,Math.min(wMax,relDeg+lean))}
 function shotDirOf(side){const fd=aimDir[side],a=launchAngle(+angle.value,tiltOf(side),fd);return a>90?-fd:fd}   // lado REAL do tiro (muda quando o ângulo passa da vertical)
+function aimIntegerLimit(tilt,dir){return Math.floor(relMaxFor(tilt,dir))}
 function syncAngleLimit(side){   // o teto do controle de ângulo acompanha a inclinação do personagem
-  side=side||uiSide();const m=Math.round(relMaxFor(tiltOf(side),aimDir[side]));
+  side=side||uiSide();const m=aimIntegerLimit(tiltOf(side),aimDir[side]);
   if(+angle.max!==m)angle.max=String(m);
-  if(+angle.value>m){angle.value=String(m);angleLabel.textContent=m+'\u00b0'}
+  if(+angle.value>m)angle.value=String(m);
+  const label=angle.value+'\u00b0';if(angleLabel.textContent!==label)angleLabel.textContent=label;
 }
 // ===== V21: multiplicador de dano pela ALTURA do tiro =====
 const HEIGHT_DMG={per100:.15,max:2};   // V29: +15% de dano a cada 100 de altura do tiro; teto de 2x (na V26 o teto era 1,75x). O teto é atingido com altura >= 667
@@ -3624,7 +3634,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  build:'V150-COM05A',
+  build:'V150-COM05E',
   ver:'V149'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
@@ -6635,7 +6645,7 @@ async function rpc(action,payload={}){
   if(['search','create','join','wait'].includes(action))payload={...payload,cen05_revision:'B7'};
   if(!ACC.sb||!ACC.user||ACC.user.id!==L.user)throw Error('Sessão indisponível ou conta alterada. Recarregue.');
   const uid=L.user,startedAt=performance.now();
-  const r=await ACC.sb.rpc('fb_v2_mp09',{p_action:action,p_payload:payload});
+  let r;try{r=await ACC.sb.rpc('fb_v2_mp09',{p_action:action,p_payload:payload});}finally{if(typeof FB_PERF_ON!=='undefined'&&FB_PERF_ON)fbPerfSample('rpc_'+(['search','create','join','wait','sync','move','normal','special','command','ready','leave'].includes(action)?action:'other')+'_ms',performance.now()-startedAt);}
   if(ACC.user?.id!==uid||L.user!==uid)throw Error('Conta alterada durante a sincronização.');
   if(r.error&&(r.error.code==='57014'||/statement timeout/i.test(r.error.message))){
     const e=Error('Servidor demorou a responder. Sincronizando…');e.code='57014';throw e
@@ -7014,7 +7024,11 @@ async function retry(){
   catch(e){if(e.code==='57014'&&++L.timeoutCount>=2){
     L.pending=null;persist();L.timeoutRev=null;L.wakeRequested=false;
     await sync(true);throw Error('Tempo de resposta excedido. Confira a posição e tente novamente.')
-  }if(['P0001','22P02','22003','42501'].includes(e.code)){L.pending=null;L.timeoutRev=null;persist();try{await sync()}catch(_){} }else if(L.active&&L.session&&L.phase==='battle'&&L.pending&&ACC.user?.id===L.user){L.wakeRequested=true;L.wakeDue=Date.now()+2000}throw e}
+  }if(['P0001','22P02','22003','42501'].includes(e.code)){L.pending=null;L.timeoutRev=null;persist();
+    if(e.code==='P0001'&&['normal','special'].includes(p.kind)&&/^(?:Angulo|Ângulo|Mira) invalid[oa]$/i.test(e.message)){
+      await sync(true);syncAngleLimit();showToast('Mira ajustada. Confira o ângulo e tente novamente.');return;
+    }
+    try{await sync()}catch(_){} }else if(L.active&&L.session&&L.phase==='battle'&&L.pending&&ACC.user?.id===L.user){L.wakeRequested=true;L.wakeDue=Date.now()+2000}throw e}
 }
 async function send(kind,cmd={}){
   if(L.pause||!L.session||L.phase!=='battle'||!L.state||L.pending)return;
@@ -7028,7 +7042,7 @@ window.authMove=d=>{
   return command('move',{dir:d<0?-1:1});
 };
 window.authFace=d=>AUTH.v2?command('face',{dir:d<0?-1:1}):original.face(d);
-window.authFire=()=>{if(!AUTH.v2)return original.fire();if(!canAct())return;if(power<3){openAimPanel();return}const kind=attackMode==='special'?'special':'normal',p={angle:clamp(+angle.value,0,120),power:clamp(power,0,100)};if(kind==='special'&&me()?.energy<100)return;command(kind,p);resetAimUI()};
+window.authFire=()=>{if(!AUTH.v2)return original.fire();if(!canAct())return;if(power<3){openAimPanel();return}syncAngleLimit(side(L.slot));const kind=attackMode==='special'?'special':'normal',p={angle:clamp(+angle.value,0,+angle.max),power:clamp(power,0,100)};if(kind==='special'&&me()?.energy<100)return;command(kind,p);resetAimUI()};
 window.authHoldTick=()=>{
   if(!AUTH.v2)return original.hold();
   if(!holdState.dir||!canAct())return;const sd=side(L.slot),now=performance.now();

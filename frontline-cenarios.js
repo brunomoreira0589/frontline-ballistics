@@ -507,11 +507,13 @@ function syncRemoved(a,tc,gm){
  if(!gm||gm.length!==W*H)return 0;
  const old=a.last,fg=a.foreground.getContext('2d');let count=0,x0=W,y0=H,x1=-1,y1=-1;
  for(let y=0;y<H;y++){
-  let from=-1;
-  for(let x=0;x<=W;x++){
-   const i=y*W+x,removed=x<W&&old[i]&&!gm[i];
-   if(removed){if(from<0)from=x;count++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
-   else if(from>=0){tc.clearRect(from,y,x-from,1);fg.clearRect(from,y,x-from,1);from=-1}
+  const row=y*W;let x=0;
+  while(x<W){
+   while(x<W&&(!old[row+x]||gm[row+x]))x++;
+   if(x===W)break;
+   const from=x;while(x<W&&old[row+x]&&!gm[row+x])x++;
+   count+=x-from;x0=Math.min(x0,from);x1=Math.max(x1,x-1);y0=Math.min(y0,y);y1=Math.max(y1,y);
+   tc.clearRect(from,y,x-from,1);fg.clearRect(from,y,x-from,1);
   }
  }
  // A narrow shaded rim on surviving solid pixels, without changing alpha.
@@ -535,10 +537,10 @@ function effectCanvas(a,key,now,q,gm){
  if(!q)return null;
  // One cached raster per pass, refreshed at 20/30 fps. Independent of camera and game RNG.
  let slot=a.cache[key];const tick=Math.floor(frameTime(a,now)*(q===1?20:30));
- if(slot&&slot.tick===tick&&slot.revision===a.revision&&slot.q===q)return slot.c;
+ if(slot&&slot.tick===tick&&slot.revision===(gm?a.revision:0)&&slot.q===q)return slot.c;
  if(!slot){slot=a.cache[key]={c:make(1086,362)}}
  const c=slot.c,g=c.getContext('2d'),t=frameTime(a,now);
- g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,c.width,c.height);
+ g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';if(a.m.kind!=='cryon')g.clearRect(0,0,c.width,c.height);
  const m=a.m,refSolid=(x,y,w=1086,h=362)=>{
   if(!gm||!m.art)return true;
   const xx=Math.floor(m.art.x+x*m.art.w/w),yy=Math.floor(m.art.y+y*m.art.h/h);
@@ -550,7 +552,7 @@ function effectCanvas(a,key,now,q,gm){
  }else if(m.kind==='cryon'){
   a.fx.draw(g,c.width,c.height,t,q===1?'low':'normal',key,{isSolid:(x,y)=>refSolid(x,y,1800,600)});
  }else a.fx.draw(g,t,q,key,{},1,{isSolid:refSolid});
- slot.tick=tick;slot.q=q;slot.revision=a.revision;return c;
+ slot.tick=tick;slot.q=q;slot.revision=gm?a.revision:0;return c;
 }
 function stamp(g,c,tr,blend){if(!c)return;g.save();if(blend)g.globalCompositeOperation=blend;g.drawImage(c,tr.x,tr.y,tr.w,tr.h);g.restore()}
 // Same 2172x724 -> 1410x470 proportional framing as Cryon/Zephy.
@@ -679,6 +681,7 @@ const soles=Object.freeze({
  Cryon:[[-40,-1],[-36,-.3],[-32,-.3],[-28,-.3],[-24,-.7],[-4,-.7],[0,-.3],[4,-.3],[8,-.3],[12,-.7]]
 });
 // CEN05R3: fit the rigid sprite to nearby supported soles, not distant ledges.
+const contactAngles=Array.from({length:39},(_,i)=>{const a=-38+i*2,t=a*Math.PI/180;return [a,Math.cos(t),Math.sin(t)]});
 function contactTilt(name,x,base,flip,ground,solidAt,pose,sx=1,sy=1){
  const points=pose?.length?pose:soles[name];if(!points?.length)return base;
  const y=ground(x),ratio=sx>0&&sy>0?sx/sy:1,dir=flip?-1:1;
@@ -686,8 +689,8 @@ function contactTilt(name,x,base,flip,ground,solidAt,pose,sx=1,sy=1){
  const bottom=Math.max(...points.map(p=>p[1]));
  const feet=points.filter(p=>p[1]>=bottom-12);
  let best=base,score=Infinity;
- for(let a=-38;a<=38;a+=2){
-  const t=a*Math.PI/180,c=Math.cos(t),sn=Math.sin(t),gaps=[];let left=Infinity,right=-Infinity;
+ for(const [a,c,sn] of contactAngles){
+  const gaps=[];let left=Infinity,right=-Infinity;
   for(const [lx,ly] of feet){const dx=lx*dir,wx=x+dx*c-ly*sn/ratio,gy=ground(wx);
    if(gy>=455||Math.abs(gy-y)>32||!solidAt(wx,gy+2))continue;
    gaps.push(gy-y-dx*sn*ratio-ly*c);left=Math.min(left,wx);right=Math.max(right,wx);

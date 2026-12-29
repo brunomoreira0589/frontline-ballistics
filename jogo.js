@@ -6614,7 +6614,7 @@ function chatAction(row,a){
 'use strict';
 const W=1170,H=470,N=W*H, HEROES=['Ignarok','Lithorn','Venex','Zephy','Cryon'];
 const $=id=>document.getElementById(id), side=n=>n===1?'player':'enemy', clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const L={active:false,cancelRequested:false,readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,searching:false,searchAt:0,pollAt:0,polling:false,pollTask:null,busy:false,pending:null,user:null,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,offset:0,fx:[],initialItems:{},error:'',lastOK:0,timeoutRev:null,selection:null,mode:'casual',room:'',waiting:false,visualState:null,renderFloor:null,presenting:false,ingestChain:Promise.resolve(),endScheduled:false,terminalKind:null,terminalFall:null,reward:null,fatalCarrier:null,introTimer:0,moveRtt:100,clockPendingShown:false,opponentSeenAt:null};
+const L={active:false,cancelRequested:false,readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,searching:false,searchAt:0,pollAt:0,polling:false,pollTask:null,busy:false,pending:null,user:null,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,offset:0,fx:[],initialItems:{},error:'',lastOK:0,timeoutRev:null,selection:null,mode:'casual',room:'',waiting:false,visualState:null,renderFloor:null,presenting:false,ingestChain:Promise.resolve(),endScheduled:false,terminalKind:null,terminalFall:null,reward:null,fatalCarrier:null,introTimer:0,moveRtt:100,clockPendingShown:false,opponentSeenAt:null,wakeRequested:false,wakeDue:0,receiptOnly:false,receiptRendered:false};
 const original={move:window.authMove,face:window.authFace,fire:window.authFire,surrender:window.authSurrender,leave:window.authLeave,hold:window.authHoldTick,end:window.authEndScreen,can:canAct,drawNfx,drawPlatforms,clock:AUTH.clockStart,qStart,accRenderWin,killCarrier};
 const bar=document.createElement('div');bar.id='fbV2StatusBar';bar.style.cssText='position:fixed;z-index:2147482001;left:8px;bottom:5px;max-width:calc(100vw - 16px);background:#132337ef;color:#ffedc0;border:1px solid #a9894d;border-radius:8px;padding:5px;font:11px Arial;display:none;gap:6px;align-items:center;flex-wrap:wrap';
 bar.innerHTML='<span id="v2Live"></span><button id="v2Leave">Sair</button><button id="v2Retry2">Reenviar</button><button id="v2Sync">Reconectar</button>';
@@ -6627,22 +6627,23 @@ function turnPending(s=L.state){return !!(s?.clock_v2&&s.turn_open_at&&Date.now(
 function turnCanRelease(){return turnPending()&&Date.now()+L.offset>=Date.parse(L.state.turn_open_at)-2400}
 function moveLead(){return Math.max(0,Math.min(180,Math.round(L.moveRtt+15)))}
 function maybeTurnReady(){
-  if(!AUTH.v2||!L.started||L.phase!=='battle'||L.busy||L.pending||L.presenting||turnIntro||document.hidden||L.state?.turn_slot!==L.slot||!turnCanRelease())return false;
+  if(!AUTH.v2||!L.started||L.phase!=='battle'||L.busy||L.pending||L.presenting||L.wakeRequested||navigator.onLine===false||turnIntro||document.hidden||L.state?.turn_slot!==L.slot||!turnCanRelease())return false;
   const sid=L.session,tn=L.state.turn_no;
-  run(async()=>{if(L.session!==sid||L.state?.turn_no!==tn||!turnCanRelease()||L.state.turn_slot!==L.slot||L.phase!=='battle')return;
+  run(async()=>{if(L.session!==sid||L.wakeRequested||navigator.onLine===false||L.state?.turn_no!==tn||!turnCanRelease()||L.state.turn_slot!==L.slot||L.phase!=='battle')return;
     await ingest(await rpc('turn_ready',{session_id:sid,turn_no:tn,...syncPayload()}));
   });return true;
 }
 function opponentSilent(){return L.phase==='battle'&&Number.isFinite(L.opponentSeenAt)&&Date.now()+L.offset-L.opponentSeenAt>=15000}
 function paint(){
   if(!L.active){bar.style.display='none';return}
-  const inGame=L.started||L.pre,needsHelp=!!L.pending||!!L.error||L.pre&&!L.preparing&&L.readyAt===Infinity;
+  if(L.receiptOnly){bar.style.display='none';$('b6ReceiptRetry').disabled=L.busy;$('b6ReceiptExit').disabled=L.busy;return}
+  const inGame=L.started||L.pre,needsHelp=!!L.pending||!!L.error||L.wakeRequested||receiptPending()||L.pre&&!L.preparing&&L.readyAt===Infinity;
   const opponentAway=opponentSilent();
   bar.style.display=inGame&&(needsHelp||opponentAway||L.phase==='prebattle'||L.phase==='finished'&&!L.started)?'flex':'none';
   $('v2Leave').style.display=L.phase==='prebattle'||L.phase==='finished'&&!L.presenting?'':'none';$('v2Leave').disabled=L.busy;
   $('v2Retry2').style.display=L.pending?'':'none';$('v2Retry2').disabled=L.busy;
   $('v2Sync').style.display=needsHelp&&!L.pending?'':'none';$('v2Sync').disabled=L.busy;
-  const label=L.error||(L.pre&&!L.preparing&&L.readyAt===Infinity?'Cenário indisponível · reconectar':null)||(L.pending?'Comando pendente · reenviar':null)||(opponentAway?'Oponente sem resposta · aguardando reconexão':null)||(L.phase==='prebattle'?(L.preparing?'Carregando cenário…':L.ready?'Aguardando adversário…':'Preparando batalha…'):L.phase==='finished'?'Partida encerrada':'Reconectando…');
+  const label=L.error||(receiptPending()?'Resultado aguardando confirmação':null)||(L.wakeRequested?'Sincronizando…':null)||(L.pre&&!L.preparing&&L.readyAt===Infinity?'Cenário indisponível · reconectar':null)||(L.pending?'Comando pendente · reenviar':null)||(opponentAway?'Oponente sem resposta · aguardando reconexão':null)||(L.phase==='prebattle'?(L.preparing?'Carregando cenário…':L.ready?'Aguardando adversário…':'Preparando batalha…'):L.phase==='finished'?'Partida encerrada':'Reconectando…');
   $('v2Live').textContent=label;
   if(!inGame){
     if(L.waiting&&!L.error){NET.code=L.room;olShowRoom('Aguardando seu amigo');return}
@@ -6653,17 +6654,102 @@ function paint(){
 }
 function persist(){try{const k='fb-mp07b-pending';if(L.pending)sessionStorage.setItem(k,JSON.stringify({user:L.user,payload:L.pending}));else sessionStorage.removeItem(k)}catch(_){}}
 function restore(){try{const x=JSON.parse(sessionStorage.getItem('fb-mp07b-pending')||'null');if(x?.user===L.user)L.pending=x.payload}catch(_){}}
-function saveSession(id){try{if(id)sessionStorage.setItem('fb-mp13-session',JSON.stringify({user:L.user,id}));else sessionStorage.removeItem('fb-mp13-session')}catch(_){}}
-function restoreSession(){try{const x=JSON.parse(sessionStorage.getItem('fb-mp13-session')||'null');return x?.user===L.user&&typeof x.id==='string'?x.id:null}catch(_){return null}}
+// CEN05B6: keep only the server session identifier, scoped to the authenticated account.
+const sessionKey=()=> 'fb-cen05b6-session:'+L.user;
+const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+function sessionRecord(){try{const x=JSON.parse(localStorage.getItem(sessionKey())||'null');return x?.user===L.user&&validId(x.id)?x:null}catch(_){return null}}
+function saveSession(id){
+  if(!L.user||!validId(id))return;
+  const x={user:L.user,id,ack:false};
+  try{const old=sessionRecord();if(!(old?.id===id&&old.ack))localStorage.setItem(sessionKey(),JSON.stringify(x))}catch(_){}
+  try{sessionStorage.setItem('fb-mp13-session',JSON.stringify(x))}catch(_){}
+}
+function acknowledgeSession(id){
+  if(!L.user||!validId(id))return;
+  try{const x=sessionRecord();if(!x||x.id===id)localStorage.setItem(sessionKey(),JSON.stringify({user:L.user,id,ack:true}))}catch(_){}
+  try{const x=JSON.parse(sessionStorage.getItem('fb-mp13-session')||'null');if(x?.user===L.user&&x.id===id)sessionStorage.removeItem('fb-mp13-session')}catch(_){}
+}
+function restoreSession(){
+  if(!L.user)return null;
+  const saved=sessionRecord();if(saved)return saved.ack?null:saved.id;
+  try{const x=JSON.parse(sessionStorage.getItem('fb-mp13-session')||'null');if(x?.user===L.user&&validId(x.id)){saveSession(x.id);return x.id}}catch(_){}
+  return validId(L.pending?.session_id)?L.pending.session_id:null;
+}
+function isOfficialReceipt(r){return r?.is_official===true&&['coins','xp','mp'].every(k=>Number.isSafeInteger(r[k]))}
+function receiptPending(){return L.phase==='finished'&&L.state?.is_test===false&&['eliminated','draw'].includes(L.state.reason)&&!isOfficialReceipt(L.reward)}
+function clearPending(id){if(L.pending?.session_id===id){L.pending=null;persist()}}
+function reconcilePending(){
+  if(!L.pending)return;
+  if(L.pending.session_id!==L.session||L.phase==='finished'||L.state?.revision>L.pending.revision){L.pending=null;L.timeoutRev=null;persist()}
+}
+function signed(n){return (n>=0?'+':'')+String(n)}
+function rewardText(r,mode){
+  const lines=[];
+  if(r.note)lines.push(r.note);
+  if(mode==='ranked'){
+    const rank=r.rank,bg=Number.isSafeInteger(rank?.bonus_gold)?rank.bonus_gold:0,bx=Number.isSafeInteger(rank?.bonus_xp)?rank.bonus_xp:0;
+    lines.push('Base: '+signed(r.coins-bg)+' ouro / '+signed(r.xp-bx)+' XP');
+    if(bg||bx)lines.push('Bônus: '+signed(bg)+' ouro / '+signed(bx)+' XP');
+    if(rank?.reason==='pair_cap')lines.push('Limite de 3 partidas por adversário em 24h: sem bônus ou ELO.');
+    else if(rank?.status==='settled'&&Number.isSafeInteger(rank.delta))lines.push(signed(rank.delta)+' ELO');
+    else if(rank?.status==='void')lines.push('Ranqueada sem pontuação.');
+  }
+  return lines.join(' · ');
+}
+function noAwardText(){
+  if(L.state?.reason==='both_disconnected')return 'Conexão perdida pelos dois jogadores · sem premiação ou alteração de ELO.';
+  if(['prebattle_cancelled','prebattle_expired'].includes(L.state?.reason))return 'Pré-batalha encerrada · sem premiação.';
+  if(L.state?.is_test)return 'Partida de teste · sem crédito oficial.';
+  return 'Crédito ainda não confirmado. Reconecte para consultar o resultado.';
+}
+function updateReceiptProfile(){
+  if(!isOfficialReceipt(L.reward)||L.receiptRendered||ACC.user?.id!==L.user)return;
+  L.receiptRendered=true;
+  // The receipt contains absolute totals, not a new credit request.
+  try{if(L.reward.profile&&me()?.hero){accApply(L.reward.profile,me().hero);lbEconRefresh()}}catch(e){logErr('b6-perfil',e)}
+  // Do not invoke any economy API to credit a recovered result.
+  const uid=L.user;void accPull().then(()=>{if(ACC.user?.id===uid&&L.user===uid)return rkMeQuiet()}).catch(e=>logErr('b6-perfil',e));
+}
+const receiptDialog=document.createElement('dialog');
+receiptDialog.id='b6Receipt';receiptDialog.style.cssText='width:min(440px,92vw);max-height:88vh;overflow:auto;box-sizing:border-box;padding:20px;border:1px solid #c5a65d;border-radius:14px;background:linear-gradient(160deg,#21334e,#101925);color:#fff0ca;box-shadow:0 16px 50px #000b;text-align:center;font:700 14px Arial';
+receiptDialog.setAttribute('aria-labelledby','b6ReceiptTitle');
+receiptDialog.innerHTML='<small style="color:#b9cee3">RESULTADO RECUPERADO</small><h2 id="b6ReceiptTitle" style="margin:10px 0;color:#ffe39c"></h2><p id="b6ReceiptAmounts" style="font-size:18px;line-height:1.5"></p><p id="b6ReceiptInfo" style="color:#d8e4f2;line-height:1.5"></p><p id="b6ReceiptError" role="status" style="color:#ffbb92"></p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="b6ReceiptRetry" class="endBtn alt" type="button">RECONECTAR</button><button id="b6ReceiptExit" class="endBtn" type="button">VOLTAR AO LOBBY</button></div>';
+document.body.appendChild(receiptDialog);
+const receiptStyle=document.createElement('style');receiptStyle.textContent='#b6Receipt::backdrop{background:#08111be8}';document.head.appendChild(receiptStyle);
+function renderRecovered(){
+  const s=L.state,r=L.reward,won=s.winner===L.slot;
+  $('b6ReceiptTitle').textContent=['both_disconnected','prebattle_cancelled','prebattle_expired'].includes(s.reason)?'PARTIDA ENCERRADA':s.winner==null?'EMPATE':won?'VITÓRIA':'DERROTA';
+  $('b6ReceiptAmounts').textContent=isOfficialReceipt(r)?signed(r.coins)+' ouro · '+signed(r.xp)+' XP · '+signed(r.mp)+' MP':receiptPending()?'Aguardando recibo':'Sem recompensa oficial';
+  $('b6ReceiptInfo').textContent=isOfficialReceipt(r)?[rewardText(r,L.mode),'Resultado registrado no servidor.'].filter(Boolean).join(' · '):noAwardText();
+  $('b6ReceiptRetry').style.display=receiptPending()?'':'none';
+  $('b6ReceiptError').textContent=L.error||'';
+  if(!receiptDialog.open){receiptDialog.showModal();$('b6ReceiptExit').focus()}
+  updateReceiptProfile();
+}
+function recoverFinished(r){
+  // Final receipts do not need a map, animation replay or arena initialization.
+  if(!r?.state||r.state.status!=='finished'||r.phase!=='finished'||r.state.id!==r.session_id||!validId(r.session_id)||![1,2].includes(r.slot)||!Number.isSafeInteger(r.state.revision)||typeof r.state.is_test!=='boolean'||!Array.isArray(r.state.players)||!r.state.players.some(p=>p.slot===r.slot))throw Error('Resultado oficial inválido');
+  if(L.session&&L.session!==r.session_id)throw Error('Resultado de outra sessão');
+  if(L.state&&r.state.revision<L.state.revision)return;
+  L.session=r.session_id;saveSession(L.session);L.state=r.state;L.slot=r.slot;L.phase='finished';L.mode=r.mode||L.mode;L.cursor=r.state.revision;
+  if(isOfficialReceipt(r.official_reward))L.reward=r.official_reward;
+  L.searching=false;L.waiting=false;L.pre=false;L.receiptOnly=true;L.active=true;L.cancelRequested=false;
+  L.wakeRequested=false;L.wakeDue=0;L.error='';clearPending(L.session);
+  AUTH.on=true;AUTH.v2=true;AUTH.id=L.session;AUTH.state={...L.state,my_slot:L.slot,phase:'finished'};gameOver=true;
+  pbClear();prebattle.classList.add('hidden');game.classList.add('hidden');hideEndScreen();stopTurnClock();holdState.dir=0;
+  renderRecovered();paint();
+}
 async function rpc(action,payload={}){
   if(['search','create','join','wait'].includes(action))payload={...payload,cen05_revision:'B5'};
   if(!ACC.sb||!ACC.user||ACC.user.id!==L.user)throw Error('Sessão indisponível ou conta alterada. Recarregue.');
+  const uid=L.user,startedAt=performance.now();
   const r=await ACC.sb.rpc('fb_v2_mp09',{p_action:action,p_payload:payload});
-  if(r.error){const e=Error(/Conta nao autorizada|Sessao nao autorizada/.test(r.error.message)?'Servidor de combate indisponível ou conta não autorizada. Nenhum motor legado foi iniciado.':r.error.message);e.code=r.error.code;throw e}L.lastOK=Date.now();if(r.data&&typeof r.data==='object')r.data._receivedAt=L.lastOK;return r.data;
+  if(ACC.user?.id!==uid||L.user!==uid)throw Error('Conta alterada durante a sincronização.');
+  if(r.error){const e=Error(/Conta nao autorizada|Sessao nao autorizada/.test(r.error.message)?'Servidor de combate indisponível ou conta não autorizada. Nenhum motor legado foi iniciado.':r.error.message);e.code=r.error.code;throw e}L.lastOK=Date.now();if(r.data&&typeof r.data==='object')r.data._receivedAt=L.lastOK;L.lastRtt=Math.max(0,performance.now()-startedAt);return r.data;
 }
 async function run(fn){
   if(L.busy)return;L.busy=true;AUTH.sending=!!AUTH.v2;paint();
-  try{if(L.pollTask)await L.pollTask;await fn();notice('')}catch(e){notice(e.message||String(e))}finally{L.busy=false;AUTH.sending=false;L.pollAt=Date.now();paint();if(L.started&&!L.presenting)try{update()}catch(e){logErr('mp13-hud',e)}}
+  try{if(L.pollTask)await L.pollTask;await fn();notice('')}catch(e){notice(e.message||String(e))}finally{L.busy=false;AUTH.sending=false;L.pollAt=Date.now();paint();if(L.receiptOnly)$('b6ReceiptError').textContent=L.error||'';if(L.started&&!L.presenting)try{update()}catch(e){logErr('mp13-hud',e)}if(L.wakeRequested)queueMicrotask(kickWake)}
 }
 function bytes(s){const b=atob(s);if(b.length!==N)throw Error('Máscara V2 incompleta');const a=new Uint8Array(N);for(let i=0;i<N;i++)a[i]=b.charCodeAt(i);return a}
 function validate(r){
@@ -6747,20 +6833,20 @@ async function begin(s){
   pbClear();prebattle.classList.add('hidden');game.classList.remove('hidden');document.body.classList.add('playing');
   keepItemsOnce=true;reset();PROG_M.done=true;surrenderSide='';fellSide='';L.started=true;L.pre=false;applyTerrain();
 }
-function applyState(s,prev){
+function applyState(s,prev,snap=false){
   AUTH.state={...s,my_slot:L.slot,phase:L.phase==='battle'?'aim':L.phase};AUTH.id=L.session;
   for(const p of s.players){
     const sd=side(p.slot),old=prev?.players.find(a=>a.slot===p.slot),now=performance.now();
     if(old&&p.slot===L.slot&&p.x===old.x&&L.pending?.kind==='move')holdState.dir=0;
-    if(old&&Math.abs(old.x-p.x)>.5&&Math.abs(old.x-p.x)<=60){
+    if(!snap&&old&&Math.abs(old.x-p.x)>.5&&Math.abs(old.x-p.x)<=60){
       const isWalk=prev.turn_no===s.turn_no&&p.steps_used>old.steps_used;
       if(isWalk&&p.steps_used===old.steps_used+1)fbQueueWalkVisual(sd,old.x,p.x,now);
       else {const dur=isWalk?WALK_STEP_MS:clamp(Math.abs(old.x-p.x)*35,180,500);walkVis[sd]={from:visX(sd,old.x),to:p.x,start:now,dur,chain:false};walkEnd[sd]=now+dur;if(sd==='player'){moveStart=now;moveFxUntil=now+dur}else{enemyMoveStart=now;enemyMoveFxUntil=now+dur}}
     }else if(!old||old.x!==p.x){walkVis[sd]=null;walkEnd[sd]=0;}
     hpR[sd]=p.hp;hpMax[sd]=p.max_hp;hpSetPct(sd);en[sd]=p.energy;poisonLeft[sd]=p.poison||0;aimDir[sd]=p.facing;fbFreeze[sd]=p.freeze_turns||0;
     if(sd==='player'){px=p.x;facing=p.facing;special=Math.floor(p.energy*3/100)}else{ex=p.x;enemyFacing=p.facing;enemySpecial=Math.floor(p.energy*3/100)}
-    if(old&&old.hp!==p.hp&&!(L.phase==='finished'&&L.terminalKind==='surrender'&&s.winner===3-p.slot&&p.hp===0)){const poisoned=p.hp<old.hp&&old.poison>0&&p.poison<old.poison;hpBarUntil[sd]=now+3000;damageFx.push({x:p.x,y:p.y-70,dmg:Math.abs(old.hp-p.hp),label:(p.hp<old.hp?'-':'+')+Math.abs(old.hp-p.hp),kind:poisoned?'poison':p.hp<old.hp?'hit':'heal',heavy:false,mult:1,start:now})}
-    if(old?.items)for(let i=0;i<p.items.length;i++)if(old.items[i]&&!p.items[i]){const key=itemKey(old.items[i]),d=ITEM_DEFS[key];if(d){itemVfx.push({side:sd,key,start:now,seed:Math.random()*100});showToast((sd===mySide?'Você':'O oponente')+' usou '+d.name,1800)}}
+    if(!snap&&old&&old.hp!==p.hp&&!(L.phase==='finished'&&L.terminalKind==='surrender'&&s.winner===3-p.slot&&p.hp===0)){const poisoned=p.hp<old.hp&&old.poison>0&&p.poison<old.poison;hpBarUntil[sd]=now+3000;damageFx.push({x:p.x,y:p.y-70,dmg:Math.abs(old.hp-p.hp),label:(p.hp<old.hp?'-':'+')+Math.abs(old.hp-p.hp),kind:poisoned?'poison':p.hp<old.hp?'hit':'heal',heavy:false,mult:1,start:now})}
+    if(!snap&&old?.items)for(let i=0;i<p.items.length;i++)if(old.items[i]&&!p.items[i]){const key=itemKey(old.items[i]),d=ITEM_DEFS[key];if(d){itemVfx.push({side:sd,key,start:now,seed:Math.random()*100});showToast((sd===mySide?'Você':'O oponente')+' usou '+d.name,1800)}}
   }
   syncItems(s);wind=+s.wind||0;turn=side(s.turn_slot);turnNo=s.turn_no;stepsThisTurn=s.players.find(p=>p.slot===s.turn_slot)?.steps_used||0;
   const newTurn=!prev||prev.turn_no!==s.turn_no||prev.turn_slot!==s.turn_slot;
@@ -6886,24 +6972,29 @@ async function animate(a,prev){
  return true;
 }
 function fresh(){
-  clearTimeout(L.introTimer);Object.assign(L,{searching:false,waiting:false,room:'',readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,fx:[],visualState:null,renderFloor:null,presenting:false,initialItems:{},timeoutRev:null,endScheduled:false,terminalKind:null,terminalFall:null,reward:null,fatalCarrier:null,introTimer:0,turnShown:false,moveRtt:100,clockPendingShown:false,opponentSeenAt:null});
+  clearTimeout(L.introTimer);Object.assign(L,{searching:false,waiting:false,room:'',readyAt:0,preparing:false,session:null,slot:null,phase:'idle',state:null,ready:false,cursor:0,floor:null,obstacles:null,fHash:null,oHash:null,started:false,pre:false,fx:[],visualState:null,renderFloor:null,presenting:false,initialItems:{},timeoutRev:null,endScheduled:false,terminalKind:null,terminalFall:null,reward:null,fatalCarrier:null,introTimer:0,turnShown:false,moveRtt:100,clockPendingShown:false,opponentSeenAt:null,wakeRequested:false,wakeDue:0,receiptOnly:false,receiptRendered:false});
 }
-function ingest(r){const task=L.ingestChain.then(()=>ingestNow(r));L.ingestChain=task.catch(()=>{});return task}
-async function ingestNow(r){
+function ingest(r,recovery=false){const uid=L.user;const task=L.ingestChain.then(()=>{if(ACC.user?.id!==uid||L.user!==uid)throw Error('Conta alterada durante a sincronização.');return ingestNow(r,recovery)});L.ingestChain=task.catch(()=>{});return task}
+async function ingestNow(r,recovery=false){
   if(!r)return;if(r.server_time)L.offset=Date.parse(r.server_time)-(r._receivedAt??Date.now());
   if(r.status==='waiting'){L.waiting=true;L.searching=true;L.room=r.code;NET.code=r.code;return}if(['idle','cancelled','searching'].includes(r.status)){L.waiting=false;L.searching=r.status==='searching';return}
+  if(r.phase==='finished'&&(!L.started||L.receiptOnly)){recoverFinished(r);return}
   validate(r);const newSession=L.session!==r.session_id;
   if(newSession){if(L.started||L.pre)throw Error('Outra sessão encontrada; saia antes de alternar');fresh();L.session=r.session_id;saveSession(L.session)}
-  if(L.state&&r.state.revision<L.state.revision)return;
+  if(L.state&&(r.state.revision<L.state.revision||L.phase==='finished'&&r.phase!=='finished'))return;
   const prev=L.state;
+  if(L.phase==='finished'&&r.phase==='finished'&&endShown){
+    if(isOfficialReceipt(r.official_reward)&&!isOfficialReceipt(L.reward)){L.reward=r.official_reward;window.authEndScreen()}
+    clearPending(L.session);paint();return;
+  }
   if(Object.prototype.hasOwnProperty.call(r,'opponent_seen_at'))L.opponentSeenAt=r.opponent_seen_at?Date.parse(r.opponent_seen_at):null;
   // Readiness/deadline may change without a new action revision; preserve those transitions.
   if(prev&&L.started&&r.phase==='battle'&&L.phase===r.phase&&L.ready===!!r.ready&&prev.revision===r.state.revision&&prev.deadline===r.state.deadline&&prev.turn_open_at===r.state.turn_open_at&&prev.status===r.state.status&&L.fHash===r.state.terrain_md5&&L.oHash===r.state.obstacle_md5&&!r.terrain){L.cursor=Math.max(L.cursor,r.state.revision);paint();return}
   const changed=readTerrain(r);L.slot=r.slot;L.phase=r.phase;L.ready=!!r.ready;L.searching=false;L.waiting=false;L.state=r.state;
    if(r.mode)L.mode=r.mode;if(r.initial_items)for(const [slot,arr] of Object.entries(r.initial_items))if(Array.isArray(arr)&&arr.length===2)L.initialItems[slot]=arr.map(itemKey);
-   if(L.phase==='finished'){L.terminalKind=r.terminal_kind||(r.actions||[]).find(a=>a.revision===r.state.revision)?.kind||L.terminalKind;L.terminalFall=r.fall_slot||null;L.reward=r.official_reward||r.development_reward||r.reward_preview||null}
+   if(L.phase==='finished'){L.terminalKind=r.terminal_kind||(r.actions||[]).find(a=>a.revision===r.state.revision)?.kind||L.terminalKind;L.terminalFall=r.fall_slot||null;L.reward=r.official_reward||L.reward||r.development_reward||r.reward_preview||null;clearPending(L.session);L.wakeRequested=false;L.cancelRequested=false}
   if(L.phase==='finished'&&r.state.reason==='both_disconnected'){
-    holdState.dir=0;L.pending=null;persist();saveSession(null);clearTimeout(L.introTimer);
+    holdState.dir=0;clearPending(L.session);clearTimeout(L.introTimer);
     if(!L.started){L.pre=true;pbClear();pbSub.textContent='PARTIDA ENCERRADA POR INATIVIDADE · SEM PREMIAÇÃO';paint();return}
     L.cursor=Math.max(L.cursor,r.state.revision);L.visualState=r.state;applyState(r.state,prev);paint();return;
   }
@@ -6913,7 +7004,7 @@ async function ingestNow(r){
     if(!wasStarted){L.visualState=r.state;await begin(r.state)}
     else{
       const actions=(r.actions||[]).filter(a=>a.revision>L.cursor&&prev&&a.revision>prev.revision);
-      if(actions.filter(replayValid).length===1){
+      if(!recovery&&!L.wakeRequested&&!document.hidden&&actions.filter(replayValid).length===1){
         clearTimeout(L.introTimer);turnIntro=false;turnOverlay.style.display='none';L.presenting=true;L.visualState={...prev,players:prev.players.map(p=>({...p}))};status.textContent='Reproduzindo ataque…';turnFired=true;aimLock=true;holdState.dir=0;resetAimUI();update();
         try{const i=actions.findIndex(replayValid),a=actions[i],prior=i>0?actions[i-1].snapshot:null;
           if(prior?.players){L.visualState={...prev,...prior,players:prior.players.map(p=>({...p}))};for(const v of L.visualState.players){const sd=side(v.slot);hpR[sd]=v.hp;hpMax[sd]=v.max_hp;hpSetPct(sd);en[sd]=v.energy;poisonLeft[sd]=v.poison||0;fbFreeze[sd]=v.freeze_turns||0;aimDir[sd]=v.facing;if(sd==='player')px=v.x;else ex=v.x}syncItems(L.visualState);wind=+L.visualState.wind||0;update()}
@@ -6924,33 +7015,61 @@ async function ingestNow(r){
     }
     // Snapshot already includes all revisions, even if action history was capped at 32.
     L.cursor=Math.max(L.cursor,r.state.revision);
-    L.visualState=r.state;applyState(r.state,shown);
+    L.visualState=r.state;applyState(r.state,shown,recovery);
+    if(recovery&&L.phase==='battle'){walkVis={player:null,enemy:null};walkEnd={player:0,enemy:0};holdState.dir=0;}
   }else{if(!L.pre)prebattleShow(r.state);pbClear();L.pre=true;L.preparing=false;pbSub.textContent='PRÉ-BATALHA ENCERRADA · SAIA PARA TENTAR NOVAMENTE'}
   paint();
 }
 function syncPayload(){return {after:L.cursor,floor:L.fHash,obstacles:L.oHash}}
-async function sync(){const p=syncPayload();await ingest(await rpc(L.session?'sync':'resume',L.session?{session_id:L.session,...p}:p))}
+async function sync(recovery=false){const p=syncPayload();await ingest(await rpc(L.session?'sync':'resume',L.session?{session_id:L.session,...p}:p),recovery)}
+// Foreground/network recovery: coalesce event bursts, respect the existing single-flight
+// and synchronize before re-enabling input or considering a pending command.
+function requestWake(){
+  if(!L.active||!L.session||ACC.user?.id!==L.user||document.hidden||navigator.onLine===false)return;
+  if(L.phase==='finished'&&!receiptPending())return;
+  if(!L.wakeRequested){L.wakeRequested=true;L.wakeDue=0;holdState.dir=0}
+  kickWake();
+}
+function kickWake(){
+  if(!L.wakeRequested||L.busy||L.polling||L.presenting||Date.now()<L.wakeDue||document.hidden||navigator.onLine===false||!L.active||!L.session||ACC.user?.id!==L.user)return false;
+  const sid=L.session;
+  run(async()=>{
+    try{
+      await sync(true);
+      if(L.session!==sid)return;
+      if(L.pre&&L.phase==='prebattle'&&!L.preparing&&L.readyAt===Infinity)prebattleShow(L.state);
+      reconcilePending();
+      if(L.phase==='battle'&&L.pending)await retry();
+      L.wakeRequested=false;L.wakeDue=0;
+    }catch(e){L.wakeRequested=true;L.wakeDue=Date.now()+2000;throw e}
+  });return true;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestWake()});
+window.addEventListener('online',requestWake);
+window.addEventListener('focus',requestWake);
+window.addEventListener('pageshow',e=>{if(e.persisted)requestWake()});
+window.addEventListener('offline',()=>{if(L.active&&L.session&&L.phase==='battle'){holdState.dir=0;L.wakeRequested=true;notice('Sem conexão · aguardando retorno.')}});
 function pollBattle(){
   if(L.polling||L.busy||!L.started||!L.session)return;
   L.polling=true;const id=L.session;
   L.pollTask=(async()=>{
     try{const r=await rpc('sync',{session_id:id,...syncPayload()});if(L.session===id&&L.started)await ingest(r);if(!L.busy&&!L.pending)notice('')}
     catch(e){if(L.session===id&&!L.busy)notice(e.message||String(e))}
-    finally{L.polling=false;L.pollTask=null;L.pollAt=Date.now()}
+    finally{L.polling=false;L.pollTask=null;L.pollAt=Date.now();if(L.wakeRequested)queueMicrotask(kickWake)}
   })();
   return L.pollTask;
 }
 async function retry(){
   if(!L.pending)return;const p=L.pending;
   try{const started=performance.now();const result=await rpc('command',p);if(p.kind==='move')L.moveRtt=.7*L.moveRtt+.3*Math.min(600,performance.now()-started);if(!L.session)L.session=p.session_id;if(result?.session_id===p.session_id&&result?.state)await ingest(result);else await sync();L.pending=null;persist()}
-  catch(e){if(['P0001','22P02','22003','42501'].includes(e.code)){L.pending=null;L.timeoutRev=null;persist();try{await sync()}catch(_){} }throw e}
+  catch(e){if(['P0001','22P02','22003','42501'].includes(e.code)){L.pending=null;L.timeoutRev=null;persist();try{await sync()}catch(_){} }else if(L.active&&L.session&&L.phase==='battle'&&L.pending&&ACC.user?.id===L.user){L.wakeRequested=true;L.wakeDue=Date.now()+2000}throw e}
 }
 async function send(kind,cmd={}){
   if(!L.session||L.phase!=='battle'||!L.state||L.pending)return;
   L.pending={session_id:L.session,request_id:crypto.randomUUID(),revision:L.state.revision,kind,cmd,...(L.state.is_test===false?syncPayload():{})};persist();await retry();
 }
-function command(kind,cmd={},force=false){if(L.busy||L.pending||L.presenting||(!force&&!canAct()))return;const rev=L.state?.revision,sid=L.session;return run(()=>{if(L.session!==sid||L.state?.revision!==rev||L.phase!=='battle'||L.presenting)return;if(!force&&(L.state.turn_slot!==L.slot||expired()||turnPending()))return;return send(kind,cmd)})}
-canAct=function(){return original.can()&&(!AUTH.v2||(L.phase==='battle'&&!L.busy&&!L.pending&&!L.presenting&&!expired()&&!turnPending()&&Date.now()-L.lastOK<7000))};
+function command(kind,cmd={},force=false){if(L.busy||L.pending||L.presenting||L.wakeRequested||navigator.onLine===false||(!force&&!canAct()))return;const rev=L.state?.revision,sid=L.session;return run(()=>{if(L.session!==sid||L.state?.revision!==rev||L.phase!=='battle'||L.presenting||L.wakeRequested||navigator.onLine===false)return;if(!force&&(L.state.turn_slot!==L.slot||expired()||turnPending()))return;return send(kind,cmd)})}
+canAct=function(){return original.can()&&(!AUTH.v2||(L.phase==='battle'&&!L.busy&&!L.pending&&!L.presenting&&!L.wakeRequested&&navigator.onLine!==false&&!expired()&&!turnPending()&&Date.now()-L.lastOK<7000))};
 window.authMove=d=>{
   if(!AUTH.v2)return original.move(d);
   const sd=side(L.slot);if(!canAct()||performance.now()<walkEnd[sd]-moveLead()||stepsThisTurn>=(me()?.freeze_turns?6:10))return;
@@ -6969,10 +7088,10 @@ window.authHoldTick=()=>{
 window.fbV2UseItem=(sd,i,ai)=>{if(!ai&&sd===mySide&&canAct()&&me()?.items[i]&&me()?.item_turn!==L.state.turn_no)command('item',{slot:i});return false};
 window.authSurrender=()=>{if(!AUTH.v2)return original.surrender();
   if(L.phase!=='battle'||!L.session)return;
-  if(L.busy||L.pending||L.presenting){showToast('Aguarde a ação em andamento e confirme novamente.',1800);return}
+  if(L.busy||L.pending||L.presenting||L.wakeRequested||navigator.onLine===false){showToast('Aguarde a ação em andamento e confirme novamente.',1800);return}
   const sid=L.session;holdState.dir=0;closeSurrender();
   // Surrender is terminal: wait for an in-flight sync and use the current revision of the same battle.
-  return run(()=>{if(L.session===sid&&L.phase==='battle'&&!L.presenting)return send('surrender',{})});
+  return run(()=>{if(L.session===sid&&L.phase==='battle'&&!L.presenting&&!L.wakeRequested&&navigator.onLine!==false)return send('surrender',{})});
 };
 window.authEndScreen=()=>{if(!AUTH.v2)return original.end();PROG_M.done=true;$('rkEnd').style.display='none';endAgain.textContent='VOLTAR AO LOBBY';
  if(L.state.reason==='both_disconnected'){
@@ -6983,26 +7102,33 @@ window.authEndScreen=()=>{if(!AUTH.v2)return original.end();PROG_M.done=true;$('
  }
  if(L.state.winner==null){endOverlay.className='endOverlay lose show';endWho.textContent='PARTIDA ENCERRADA · SEM VENCEDOR';$('peTitle').textContent='EMPATE';$('peTitle').className='peTitle';for(const id of ['peL','peR']){const el=$(id);peStop(id);el.classList.remove('won');el.classList.add('lost');el.querySelector('img').src='imagens/lapide.png';el.querySelector('small').textContent='EMPATE'}}
  const r=L.reward,box=$('rkEnd'),h=me()?.hero;
- if(r?.is_official===true){
+ if(isOfficialReceipt(r)){
    try{
-     const delta=r.rank?.status==='settled'?(r.rank.delta>=0?'+':'')+r.rank.delta+' pontos de ELO':r.rank?.status==='void'?'Ranqueada sem pontuação':'';
-     peGoldShow(r.coins||0,[r.note,'+'+(r.xp||0)+' XP','+'+(r.mp||0)+' MP',delta].filter(Boolean).join(' · '));
-     if(r.profile&&h){accApply(r.profile,h);lbEconRefresh()}
+     peGoldShow(r.coins,[rewardText(r,L.mode),signed(r.xp)+' XP',signed(r.mp)+' MP'].filter(Boolean).join(' · '));
+     updateReceiptProfile();
      if(box){box.style.removeProperty('display');const rk=progRank(PROG.xp);progBadge(box.querySelector('.rkBadge'),rk,true);box.querySelector('.rkName').textContent=rk.name;box.querySelector('.rkSub').textContent=progSub(rk);box.querySelector('.rkFill').style.width=(rk.max?100:rk.into/rk.need*100)+'%';const g=box.querySelector('.rkGain');g.textContent='+'+(r.xp||0)+' XP';g.classList.toggle('zero',!r.xp);box.querySelector('.rkGainM').textContent='+'+(r.mp||0)+' maestria · '+heroDisp(h);box.classList.add('show');endOverlay.classList.add('hasRk')}
-     void accPull().then(()=>rkMeQuiet()).catch(e=>logErr('mp13-perfil',e));
+
    }catch(e){logErr('mp13-premio',e)}
  }else{
    // Existing MP12 sessions never become official retroactively.
-   peGoldShow(0,L.state.is_test?'Servidor ainda não registra esta partida na conta oficial.':'Crédito oficial não confirmado · reconecte.');
+   if(receiptPending()){$('peGoldV').textContent='—';$('peGoldV').className='zero';$('peGoldW').textContent='Aguardando recibo oficial · reconecte.'}
+   else peGoldShow(0,noAwardText());
  }
 
 };
-function home(){
-  saveSession(null);AUTH.on=false;AUTH.v2=false;AUTH.state=null;AUTH.id=null;online=false;mySide='player';NET.battleOn=false;stopTurnClock();hideEndScreen();pbClear();prebattle.classList.add('hidden');game.classList.add('hidden');document.body.classList.remove('playing');FB_CRYON_VIS.sides={player:false,enemy:false};sndStopAll();gameOver=false;fresh();L.active=false;L.cancelRequested=false; $('onlineLobby').classList.add('hidden');$('lobby')?.classList.remove('hidden');modeScreen.classList.remove('hidden');chClose();CH.from=false;paint();
+function home(ack=true){
+  const id=L.session;
+  if(ack&&L.phase==='finished'&&!receiptPending())acknowledgeSession(id);
+  if(L.phase==='finished')clearPending(id);
+  if(receiptDialog.open)receiptDialog.close();
+  AUTH.on=false;AUTH.v2=false;AUTH.state=null;AUTH.id=null;online=false;mySide='player';NET.battleOn=false;stopTurnClock();hideEndScreen();pbClear();prebattle.classList.add('hidden');game.classList.add('hidden');document.body.classList.remove('playing');FB_CRYON_VIS.sides={player:false,enemy:false};sndStopAll();gameOver=false;fresh();L.active=false;L.cancelRequested=false; $('onlineLobby').classList.add('hidden');$('lobby')?.classList.remove('hidden');modeScreen.classList.remove('hidden');chClose();CH.from=false;paint();
 }
-window.authLeave=()=>{if(!AUTH.v2)return original.leave();if(L.presenting)return;if(L.phase==='finished')home();else if(L.phase==='prebattle')run(async()=>{await ingest(await rpc('leave',{session_id:L.session}));home()});else notice('Use rendição para encerrar esta partida.')};
+window.authLeave=()=>{if(!AUTH.v2)return original.leave();if(L.presenting)return;if(L.phase==='finished'){if(!L.busy)home()}else if(L.phase==='prebattle')run(async()=>{await ingest(await rpc('leave',{session_id:L.session}));home()});else notice('Use rendição para encerrar esta partida.')};
 $('v2Leave').onclick=()=>window.authLeave();
-$('v2Sync').onclick=()=>run(async()=>{await sync();if(L.pre&&L.phase==='prebattle'&&!L.preparing&&L.readyAt===Infinity)prebattleShow(L.state)});
+$('v2Sync').onclick=()=>{if(L.session){requestWake();return}run(sync)};
+$('b6ReceiptRetry').onclick=()=>requestWake();
+$('b6ReceiptExit').onclick=()=>{if(!L.busy)home()};
+receiptDialog.addEventListener('cancel',e=>{e.preventDefault();if(!L.busy)home()});
 $('v2Retry2').onclick=()=>run(retry);
 accRenderWin=function(){original.accRenderWin.apply(this,arguments);const st=$('lbAccSt');if(!st||!ACC.user||!ACC.ready)return;const row=document.createElement('div');row.style.cssText='margin-top:8px;overflow-wrap:anywhere;font-size:11px';row.textContent='ID do jogador: '+ACC.user.id+' ';const copy=document.createElement('button');copy.type='button';copy.className='lbOk';copy.textContent='COPIAR ID';copy.onclick=()=>{const id=ACC.user?.id;if(id)navigator.clipboard.writeText(id).then(()=>lbToast('ID copiado')).catch(()=>window.prompt('Copie o ID:',id))};row.appendChild(copy);st.appendChild(row)};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -7013,32 +7139,36 @@ async function account(){
 }
 async function cancelNow(){
   if(!L.user&&!L.searching&&!L.session){home();return}
-  if(L.pre||L.started){if(L.pre&&!L.started){await rpc('leave',{session_id:L.session});home()}else notice('Partida iniciada. Use rendição.');return}
-  const r=await rpc('cancel');if(r&&r.status==='matched'){await ingest(r);if(L.pre&&!L.started){await rpc('leave',{session_id:L.session});home()}else notice('Partida iniciada. Use rendição.');return}
+  if(L.pre||L.started){if(L.pre&&!L.started){const result=await rpc('leave',{session_id:L.session});if(result?.phase==='finished')acknowledgeSession(L.session);home()}else notice('Partida iniciada. Use rendição.');return}
+  const r=await rpc('cancel');if(r&&r.status==='matched'){await ingest(r);if(L.pre&&!L.started){const result=await rpc('leave',{session_id:L.session});if(result?.phase==='finished')acknowledgeSession(L.session);home()}else notice('Partida iniciada. Use rendição.');return}
   home();
 }
 window.fbV2CancelSearch=function(){
-  if(!L.active||L.started||L.pre)return false;
+  if(!L.active||L.started||L.pre||L.receiptOnly)return false;
   L.cancelRequested=true;if(!L.busy)run(cancelNow);return true;
 };
 function startNative(msg,mode=Q.ranked?'ranked':'casual',action='search',code=''){
-  if(L.busy||L.started||L.pre)return;
+  if(L.busy||L.started||L.pre||L.receiptOnly)return;
   qStop();if(NET.ch)netTeardown(false);fresh();L.active=true;L.cancelRequested=false;L.error='';L.searchAt=Date.now();L.mode=mode;L.selection={hero:LB.cryon?'Cryon':(LB.play||lbPickMount()),pilot:myPilot()};
   online=true;mySide='player';NET.battleOn=false;NET.ranked=false;olOnlyLobby();olShowAuto('Conectando ao servidor…',false);
   if(mode==='ranked')$('olSub').textContent='Ranqueado 1 contra 1';
   return run(async()=>{
     await account();const remembered=restoreSession();
-    if(remembered){let recovered=null;try{recovered=await rpc('sync',{session_id:remembered,after:0,floor:null,obstacles:null})}catch(e){if(!['P0001','22P02','42501'].includes(e.code))throw e;saveSession(null)}
+    if(remembered){let recovered=null;try{recovered=await rpc('sync',{session_id:remembered,after:0,floor:null,obstacles:null})}catch(e){
+      // Only definitively invalid/non-member references may be forgotten; network and server failures retain them.
+      if(!(e.code==='22P02'||e.code==='P0001'&&/Nao participante MP09|Nao participante/.test(e.message)))throw e;
+      acknowledgeSession(remembered);clearPending(remembered);
+    }
+    if(recovered&&!recovered.state)throw Error('Servidor não retornou a sessão lembrada.');
     if(recovered?.state){
-      // A new search must not reopen a completed battle stored by a previous browser session.
-      if(recovered.phase==='finished'||recovered.state.status==='finished'){
-        saveSession(null);if(L.pending?.session_id===remembered){L.pending=null;persist()}
-        void accPull().then(()=>rkMeQuiet()).catch(e=>logErr('mp15-perfil',e));
-      }else{await ingest(recovered);if(L.pending&&L.pending.session_id===remembered)await retry();if(L.cancelRequested)await cancelNow();return}
+      if(recovered.session_id!==remembered)throw Error('Resposta de outra sessão.');
+      await ingest(recovered,true);
+      if(L.phase==='finished')return;
+      reconcilePending();if(L.pending)await retry();if(L.cancelRequested)await cancelNow();return;
     }}
     const r=await rpc('resume',{after:0,floor:null,obstacles:null});
-    if(r?.status==='matched'){await ingest(r);if(L.cancelRequested)await cancelNow();else if(L.pending)await retry();return}
-    if(L.pending){await retry();if(L.started||L.pre)return}
+    if(r?.status==='matched'||r?.phase==='finished'){await ingest(r,true);if(L.phase==='finished')return;reconcilePending();if(L.cancelRequested)await cancelNow();else if(L.pending)await retry();return}
+    if(L.pending){L.pending=null;persist()}
     if(L.cancelRequested){home();return}
     // Negotiate only for new matches; old gateway returns P0001 for unknown action.
     const c=await rpc('capabilities');
@@ -7054,9 +7184,11 @@ window.fbV2Friend=(action,code='')=>{Q.ranked=false;RK.from=false;CH.from=true;r
 qStart=function(msg){return startNative(msg,Q.ranked?'ranked':'casual')};
 setInterval(()=>{
   if(!L.active)return;
-  if(L.user&&ACC.user?.id!==L.user){notice('Conta alterada. Reabra a partida online.');return}
+  if(L.user&&ACC.user?.id!==L.user){if(L.receiptOnly&&receiptDialog.open){receiptDialog.close();home(false)}else notice('Conta alterada. Reabra a partida online.');return}
   clock();
-  if(L.busy||L.presenting||!L.user||Date.now()-L.pollAt<1200)return;
+  if(L.wakeRequested){kickWake();return}
+  if(L.busy||L.presenting||!L.user||navigator.onLine===false||Date.now()-L.pollAt<1200)return;
+  if(L.phase==='finished'){if(receiptPending()&&Date.now()-L.pollAt>=3000)requestWake();else paint();return}
   L.pollAt=Date.now();
   if(L.cancelRequested){L.cancelRequested=false;run(cancelNow)}
   else if(L.searching)run(async()=>{if(Date.now()-L.searchAt>60000){const r=await rpc('cancel');await ingest(r);if(!L.pre&&!L.started){L.searching=false;L.waiting=false;L.error='Nenhum oponente encontrado. Tente novamente.';throw Error(L.error)}}else if(L.waiting)await ingest(await rpc('wait',{code:L.room,cen05:L.selection?.cen05===true}));else await ingest(await rpc('search',{...L.selection,mode:L.mode}))});
@@ -7067,6 +7199,6 @@ setInterval(()=>{
   else if(L.session&&L.phase==='prebattle')run(sync);
   else paint();
 },250);
-window.fbV2Status=()=>({active:L.active,phase:L.phase,session:L.session,slot:L.slot,revision:L.state?.revision,terrain:[L.fHash,L.oHash],pending:!!L.pending,polling:L.polling,presenting:L.presenting,error:L.error});
+window.fbV2Status=()=>({active:L.active,phase:L.phase,session:L.session,slot:L.slot,revision:L.state?.revision,terrain:[L.fHash,L.oHash],pending:!!L.pending,polling:L.polling,presenting:L.presenting,error:L.error,wakePending:L.wakeRequested,receiptPending:receiptPending(),receiptOnly:L.receiptOnly,lastRttMs:L.lastRtt??null});
 paint();
 })();

@@ -5212,7 +5212,7 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
   if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');lbFramesOpen()});
     const sp=document.createElement('button');sp.type='button';sp.className='lbOk lbSnd';sp.id='lbSupBtn';sp.textContent='SUPORTE';sp.addEventListener('click',()=>{lbClose('lbCfg');supOpen()});   // V143
     const fr=document.createElement('div');fr.className='lbRow';fr.appendChild(fb);fr.appendChild(sp);cfgBox.insertBefore(fr,cfgBox.querySelector('.lbVer'))}   // V139
-  document.getElementById('lbShopGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-fr]');if(b){shopAct(b.dataset.fr,b.dataset.act);return}const g=e.target.closest('button[data-gp]');if(g){shopGoldPack(g.dataset.gp,g);return}const t=e.target.closest('button[data-tk]');if(t){shopTicket(t.dataset.tk,t);return}const sh=e.target.closest('button[data-sh]');if(sh)shopShield(sh.dataset.sh,sh)});
+  document.getElementById('lbShopGrid').addEventListener('click',e=>{const retry=e.target.closest('button[data-purchase-retry]');if(retry){shopResumeIntent(retry.dataset.purchaseRetry);return}const b=e.target.closest('button[data-fr]');if(b){shopAct(b.dataset.fr,b.dataset.act);return}const g=e.target.closest('button[data-gp]');if(g){shopGoldPack(g.dataset.gp,g);return}const t=e.target.closest('button[data-tk]');if(t){shopTicket(t.dataset.tk,t);return}const sh=e.target.closest('button[data-sh]');if(sh)shopShield(sh.dataset.sh,sh)});
   document.getElementById('lbShopCats').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(b)shopCat(b.dataset.cat)});
   document.getElementById('lbShopGemGrid').addEventListener('click',e=>{if(e.target.closest('button[data-pack]'))document.getElementById('lbShopMsg').textContent='Compra de cristais com dinheiro real: em breve.'});
   document.getElementById('lbRnOk').addEventListener('click',()=>renameDo());document.getElementById('lbRnIn').addEventListener('keydown',e=>{if(e.key==='Enter')renameDo()});
@@ -5236,6 +5236,84 @@ function shopConfirm(key,btn){
   CONF.key=key;CONF.t=Date.now();if(btn){btn.classList.add('conf');btn.textContent='CONFIRMAR?'}
   setTimeout(()=>{if(CONF.key===key){CONF.key='';try{if(document.getElementById('lbShop').classList.contains('show'))shopRender()}catch(_){}}},3600);
   return false}
+// COM05F.1: one persisted intent per confirmation; no fallback to a non-idempotent RPC.
+const SHOP_INTENT_PREFIX='frontline:purchase:v1:';
+window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith(SHOP_INTENT_PREFIX)&&document.getElementById('lbShop')?.classList.contains('show'))shopRefreshSafe()});
+const SHOP_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function shopUid(){const u=ACC.user&&ACC.user.id;return typeof u==='string'&&SHOP_UUID.test(u)?u.toLowerCase():null}
+function shopValidIntent(p,u){
+  return !!p&&p.user===u&&typeof p.id==='string'&&SHOP_UUID.test(p.id)&&typeof p.option==='string'&&p.option.length<=64&&
+    ((p.kind==='ticket'&&p.option==='')||(p.kind==='shield'&&['gems','coins'].includes(p.option))||(p.kind==='gold'&&p.option.length>0));
+}
+function shopIntentKey(p){return SHOP_INTENT_PREFIX+p.user+':'+p.id}
+function shopPendingList(){
+  const u=shopUid();if(!u)return [];
+  const prefix=SHOP_INTENT_PREFIX+u+':', out=[];
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);if(!k||!k.startsWith(prefix))continue;
+    const raw=localStorage.getItem(k);if(raw===null)continue;
+    const p=JSON.parse(raw);if(!shopValidIntent(p,u)||shopIntentKey(p)!==k)throw Error('pedido local inválido');
+    out.push(p);
+  }
+  return out.sort((a,b)=>(Number(a.at)||0)-(Number(b.at)||0)||a.id.localeCompare(b.id));
+}
+function shopUuid(){
+  if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
+  const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+  const h=Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+function shopRefreshSafe(){try{lbEconRefresh();shopRender()}catch(_){}}
+function shopCanStart(msg){
+  if(SHOP_BUSY)return false;
+  if(!shopUid()){msg.textContent='Entre na conta antes de comprar.';return false}
+  try{if(shopPendingList().length){msg.textContent='Há uma compra pendente. Retome-a antes de iniciar outra.';shopRefreshSafe();return false}}
+  catch(_){msg.textContent='Armazenamento local indisponível. Nenhuma nova compra foi enviada.';return false}
+  return true;
+}
+function shopIntentLabel(p){
+  if(p.kind==='ticket')return 'Ticket de Codinome';
+  if(p.kind==='shield')return p.option==='coins'?'Escudo de ELO (ouro)':'Escudo de ELO (cristais)';
+  const pack=goldPacks().find(x=>x.code===p.option);return pack?'Pacote de '+coinFmt(pack.coins)+' ouro':'Pacote de ouro';
+}
+async function shopRunIntent(p,msg){
+  const u=shopUid();if(SHOP_BUSY||!u||!shopValidIntent(p,u))return;
+  SHOP_BUSY=true;CONF.key='';msg.textContent='Confirmando compra no servidor…';
+  try{
+    const r=await accRpc('fb_shop_purchase_v2',{p_user:p.user,p_request:p.id,p_kind:p.kind,p_option:p.option});
+    if(!r||r.user_id!==p.user||r.request_id!==p.id||r.kind!==p.kind||r.option!==p.option||
+      !['committed','rejected'].includes(r.status)||!r.state||typeof r.state!=='object')throw Error('resposta não confirmada');
+    // From this point the server outcome is definitive; UI/storage failure cannot turn it into an unknown purchase.
+    const resultMsg=r.status==='committed'?'Compra confirmada!':idErrMsg(r.error_code||'item_unavailable');
+    try{localStorage.removeItem(shopIntentKey(p))}
+    catch(_){if(shopUid()===u)msg.textContent=resultMsg+' Não foi possível remover o pedido local; retome-o sem novo débito.';return}
+    if(shopUid()!==u)return;
+    try{if(r.state.profile_exists){accIdApply(r.state);shieldApply(r.state)}}
+    catch(_){msg.textContent=resultMsg+' Não foi possível atualizar a exibição do saldo. Reabra a conta para sincronizar.';return}
+    msg.textContent=resultMsg;
+  }catch(e){
+    // A transport failure (even after commit) does not authorize a new intent.
+    if(shopUid()===u)msg.textContent=/request_conflict/.test(String(e&&e.message||e))?'Pedido conflitante. Não repita a compra; entre em contato com o suporte.':'Compra ainda não confirmada. Retome o mesmo pedido para evitar novo débito.';
+  }finally{SHOP_BUSY=false;shopRefreshSafe()}
+}
+async function shopBeginIntent(kind,option,msg){
+  if(!shopCanStart(msg))return;
+  let p;
+  try{
+    p={user:shopUid(),id:shopUuid(),kind,option,at:Date.now()};
+    if(!shopValidIntent(p,p.user))throw Error('pedido inválido');
+    const key=shopIntentKey(p),raw=JSON.stringify(p);
+    localStorage.setItem(key,raw);
+    if(localStorage.getItem(key)!==raw)throw Error('pedido não salvo');
+  }catch(_){msg.textContent='Não foi possível salvar o pedido. Nenhuma compra foi enviada.';return}
+  await shopRunIntent(p,msg);
+}
+async function shopResumeIntent(id){
+  const msg=document.getElementById('lbShopMsg');if(SHOP_BUSY)return;
+  if(!(ACC.server&&ACC.p3&&shopUid())){msg.textContent='Conecte a conta para retomar a compra.';return}
+  try{const p=shopPendingList().find(x=>x.id===id);if(p)await shopRunIntent(p,msg);else shopRefreshSafe()}
+  catch(_){msg.textContent='Não foi possível ler o pedido pendente. Nenhuma compra foi enviada.'}
+}
 function shopTab(t){SHOP_TAB=t==='gem'?'gem':'gold';document.querySelectorAll('#lbShopCur button').forEach(b=>b.classList.toggle('on',b.dataset.cur===SHOP_TAB));
   document.getElementById('lbShopGold').classList.toggle('hidden',SHOP_TAB==='gem');document.getElementById('lbShopGem').classList.toggle('hidden',SHOP_TAB!=='gem');
   document.getElementById('lbShopMsg').textContent=SHOP_TAB==='gem'?'Compra de cristais com dinheiro real: em breve.':(ACC.server?'':'Modo local: o ouro e as compras ficam só neste aparelho até o servidor ser configurado.')}
@@ -5268,6 +5346,10 @@ function shopRender(){
   document.getElementById('lbShopCoins').textContent=curFmt(PROG.coins);document.getElementById('lbShopGems').textContent=curFmt(PROG.gems);shopGemRender();
   document.getElementById('lbShopCats').innerHTML=SHOP_CATS.map(c=>'<button type="button" data-cat="'+c.id+'"'+(c.id===SHOP_CAT?' class="on"':'')+'>'+c.nm+'</button>').join('');
   const grid=document.getElementById('lbShopGrid');
+  try{
+    const pending=shopPendingList();
+    if(pending.length){grid.innerHTML=pending.map(p=>'<div class="shCard"><b>Compra pendente</b><small>'+lbEsc(shopIntentLabel(p))+' · retome o mesmo pedido; se ainda não foi concluído, ele poderá ser debitado uma única vez.</small><button type="button" class="shBtn" data-purchase-retry="'+p.id+'"'+(SHOP_BUSY?' disabled':'')+'>RETOMAR COMPRA</button></div>').join('');return}
+  }catch(_){grid.innerHTML='<div class="shSoon"><b>COMPRA INDISPONÍVEL</b><span>Não foi possível ler os pedidos salvos neste aparelho.</span></div>';return}
   if(SHOP_CAT!=='misc'){grid.innerHTML='<div class="shSoon"><b>EM BREVE</b><span>'+(SHOP_CAT_SOON[SHOP_CAT]||'')+'</span></div>';return}
   // V139: as molduras NAO sao mais vendidas: viraram recompensa do Ranqueado (quem ja comprou continua com a sua, permanente)
   let h=shopTicketCard()+shopShieldCard()+goldPacks().map(shopGoldCard).join('');
@@ -5290,15 +5372,12 @@ function idErrMsg(e){const m=String((e&&e.message)||e||'');
 async function shopTicket(act,btn){
   const msg=document.getElementById('lbShopMsg');
   if(act==='use'){if((PROG.tickets|0)>0){lbClose('lbShop');renameOpen()}return}
-  if(!(ACC.server&&ACC.p3)){msg.textContent='Indisponível: o servidor de cristais ainda não está ativo (rode o 01_estrutura.sql).';return}
+  if(!(ACC.server&&ACC.p3)){msg.textContent='Indisponível: o servidor de cristais ainda não está ativo.';return}
+  if(!shopCanStart(msg))return;
   const price=ACC.tkPrice||TICKET_RENAME.price;
   if((PROG.gems|0)<price){msg.textContent='Cristais insuficientes: faltam '+coinFmt(price-(PROG.gems|0));return}
-  if(SHOP_BUSY)return;
   if(!shopConfirm('tk',btn)){msg.textContent='Toque de novo para confirmar: Ticket de Codinome por '+coinFmt(price)+' cristais.';return}
-  CONF.key='';SHOP_BUSY=true;msg.textContent='Comprando...';
-  try{const d=await accRpc('fb_buy_rename_ticket');accIdApply(d);msg.textContent='Ticket de Codinome comprado! Use em USAR TICKET ou em Configurações.'}
-  catch(e){msg.textContent=idErrMsg(e)}
-  SHOP_BUSY=false;lbEconRefresh();
+  await shopBeginIntent('ticket','',msg);
 }
 function shieldApply(d){   // d vem do servidor: {stock, armed_left, losses, price_gems, price_coins, enabled, gems?, coins?}
   if(!d||typeof d!=='object')return;
@@ -5309,16 +5388,15 @@ async function shieldMe(){   // estoque e estado do escudo (ACC.sh=false se o 09
   if(!(ACC.server&&ACC.p3&&ACC.sb))return;
   try{const d=await accRpc('fb_shield_me');ACC.sh=true;shieldApply(d)}catch(e){ACC.sh=false}}
 async function shopShield(cur,btn){
-  const msg=document.getElementById('lbShopMsg');if(SHOP_BUSY)return;
-  if(!(ACC.server&&ACC.p3&&ACC.sh)){msg.textContent='Escudo de ELO ainda não está ativo no servidor (falta rodar o 09_escudo_elo_parte1.sql).';return}
+  const msg=document.getElementById('lbShopMsg');
+  if(!(ACC.server&&ACC.p3&&ACC.sh)){msg.textContent='Escudo de ELO ainda não está ativo no servidor.';return}
+  if(!shopCanStart(msg))return;
   if(PROG.sh&&PROG.sh.on===false){msg.textContent='O Escudo de ELO chega em breve.';return}
+  if(!['gems','coins'].includes(cur))return;
   const s=PROG.sh||{},isG=cur==='gems',price=isG?(s.pg||SHIELD.gems):(s.pc||SHIELD.coins);
-  if((isG?(PROG.gems|0):(PROG.coins|0))<price){msg.textContent=(isG?'Cristais':'Ouro')+' insuficientes: faltam '+coinFmt(price-(isG?(PROG.gems|0):(PROG.coins|0)));return}
+  if((isG?(PROG.gems|0):(PROG.coins|0))<price){msg.textContent=(isG?'Cristais':'Ouro')+' insuficiente: falta '+coinFmt(price-(isG?(PROG.gems|0):(PROG.coins|0)));return}
   if(!shopConfirm('sh:'+cur,btn)){msg.textContent='Toque de novo para confirmar: Escudo de ELO por '+coinFmt(price)+(isG?' cristais.':' de ouro.');return}
-  CONF.key='';SHOP_BUSY=true;msg.textContent='Comprando...';
-  try{const d=await accRpc('fb_buy_elo_shield',{p_currency:cur});shieldApply(d);msg.textContent='Escudo de ELO comprado! Ative no Ranqueado quando quiser: ele protege '+SHIELD.losses+' derrotas.'}
-  catch(e){msg.textContent=idErrMsg(e)}
-  SHOP_BUSY=false;lbEconRefresh();
+  await shopBeginIntent('shield',cur,msg);
 }
 let SH_CONF=0;
 async function shieldActivate(){   // botao da tela RANQUEADO: toque duplo para confirmar
@@ -5329,14 +5407,12 @@ async function shieldActivate(){   // botao da tela RANQUEADO: toque duplo para 
   catch(e){const m=String((e&&e.message)||e);rkToast(/match_active/.test(m)?'Termine a partida ranqueada em andamento antes de ativar.':(/already_armed/.test(m)?'O escudo já está ativo.':(/no_stock/.test(m)?'Você não tem Escudo de ELO. Compre na loja.':'Não foi possível ativar agora.')));shieldMe()}
   b.disabled=false;rkSelRender()}
 async function shopGoldPack(code,btn){
-  const msg=document.getElementById('lbShopMsg'),p=goldPacks().find(x=>x.code===code);if(!p||SHOP_BUSY)return;
-  if(!(ACC.server&&ACC.p3)){msg.textContent='Indisponível: o servidor de cristais ainda não está ativo (rode o 01_estrutura.sql e o 04_pacotes_ouro.sql).';return}
+  const msg=document.getElementById('lbShopMsg'),p=goldPacks().find(x=>x.code===code);if(!p)return;
+  if(!(ACC.server&&ACC.p3)){msg.textContent='Indisponível: o servidor de cristais ainda não está ativo.';return}
+  if(!shopCanStart(msg))return;
   if((PROG.gems|0)<p.gems){msg.textContent='Cristais insuficientes: faltam '+coinFmt(p.gems-(PROG.gems|0));return}
   if(!shopConfirm('gp:'+code,btn)){msg.textContent='Toque de novo para confirmar: '+coinFmt(p.coins)+' de ouro por '+coinFmt(p.gems)+' cristais.';return}
-  CONF.key='';SHOP_BUSY=true;msg.textContent='Comprando...';
-  try{const d=await accRpc('fb_buy_gold_pack',{p_code:code});accIdApply(d);msg.textContent='+'+coinFmt(p.coins)+' de ouro!'}
-  catch(e){msg.textContent=idErrMsg(e)}
-  SHOP_BUSY=false;lbEconRefresh();
+  await shopBeginIntent('gold',code,msg);
 }
 function renameOpen(){lbOpen('lbRename');$lb('lbRnIn').value='';$lb('lbRnMsg').textContent='';$lb('lbRnCur').textContent=PROG.name||'';$lb('lbRnTk').textContent=(PROG.tickets|0);setTimeout(()=>{try{$lb('lbRnIn').focus()}catch(_){}},60)}
 async function renameDo(){

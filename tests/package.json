@@ -1,0 +1,15 @@
+{
+  "name": "rise-of-riders-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {"node": ">=20"},
+  "scripts": {
+    "test": "playwright test",
+    "test:functional": "playwright test --grep-invert @visual",
+    "test:visual": "playwright test --grep @visual",
+    "test:baseline": "playwright test --grep @visual --update-snapshots=all",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {"playwright": "1.62.1"}
+}

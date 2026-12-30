@@ -1,0 +1,64 @@
+/* Lobby Celestial — assets from the approved LOB06, official game actions. */
+#lobby{background:#07152a}
+#lobby .lbStage{position:absolute;left:50%;top:50%;width:844px;height:390px;transform:translate(-50%,-50%) scale(var(--lbk,1));transform-origin:center;isolation:isolate;background:#074591 url('../imagens/ui/lobby/cenario_com_plataforma.png') center/cover no-repeat}
+#lobby .lbLogo{position:absolute;left:322px;top:0;width:200px;height:82px;object-fit:contain;filter:drop-shadow(0 3px 3px #07172b);pointer-events:none}
+#lobby .lbPortal{position:absolute;left:65%;top:15%;width:10%;height:28%;border-radius:50%;background:radial-gradient(ellipse,#baffff50,transparent 70%);pointer-events:none;animation:lbPortalGlow 4s ease-in-out infinite}
+@keyframes lbPortalGlow{50%{opacity:.35}}
+#lobby .lbPlayer{position:absolute;left:10px;top:9px;width:232px;height:48px;display:flex;align-items:center;gap:13px;padding:0 12px 0 4px}
+#lobby .lbPlayer,#lobby .lbCur,#lobby #lbMailBtn,#lobby #lbCfgBtn{background:linear-gradient(#183758,#081a36)}
+#lobby .lbCur{position:absolute;top:13px;width:106px;height:29px;display:flex;align-items:center;gap:4px;padding:0 4px 0 2px;border-radius:99px;cursor:pointer}
+#lobby .lbCoin,#lobby .lbGem{flex:none;width:32px;height:32px;margin-left:-10px;border-radius:0;background:center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.65))}
+#lobby .lbCoin{background-image:url('../imagens/ui/moeda_a.png')}
+#lobby .lbGem{background-image:url('../imagens/ui/cristal_a.png')}
+#lobby #lbCoinBtn{left:529px}
+#lobby #lbGemBtn{left:639px}
+#lobby #lbMailBtn{left:751px;top:12px}
+#lobby #lbCfgBtn{left:791px;top:12px}
+#lobby .lbCur b{font:800 11px Arial;flex:1;text-align:center;min-width:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lobby .lbPlus{width:20px;height:20px;border-radius:50%;font:900 15px/19px Arial;text-align:center;flex:none;background:linear-gradient(#ffe39a,#c48720);color:#4a2b04;box-shadow:0 2px 0 #784709}
+#lobby .lbHeroWrap{position:absolute;touch-action:manipulation;left:224px;top:72px;width:396px;height:218px;background:none;border:0;padding:0;cursor:pointer}
+/* Each silhouette follows the original artwork separately. The semantic button keeps
+   a full touch target; only its decoration is clipped, so shadows remain outside. */
+#lobby .lbNavigation{position:absolute;right:9px;top:62px;width:166px;display:flex;flex-direction:column;gap:3px}
+#lobby .lbNav,#lobby .lbBattle{display:block;position:relative;padding:0;border:0;background:none;isolation:isolate;touch-action:manipulation;cursor:pointer;filter:drop-shadow(0 2px 2px #081226bb);transition:filter .18s,transform .18s}
+#lobby .lbNav{width:100%;height:49px}
+#lobby .lbNav::before,#lobby .lbBattle::before{content:'';position:absolute;inset:0;clip-path:var(--silhouette);background-repeat:no-repeat;pointer-events:none}
+#lobby .lbNav::before{background-image:url('../imagens/ui/lobby/menus.png');background-size:var(--bs);background-position:var(--bp)}
+#lobby .lbNav::after,#lobby .lbBattle::after{content:'';position:absolute;inset:0;clip-path:var(--silhouette);background:linear-gradient(112deg,transparent 32%,#fff8ca40 47%,#fff 50%,#fff8ca40 53%,transparent 68%);background-size:250% 100%;background-position:100% 0;opacity:0;pointer-events:none}
+#lobby .lbNav:focus-visible,#lobby .lbBattle:focus-visible{outline:2px solid #c8f7ff;outline-offset:2px;border-radius:8px}
+@media(hover:hover){#lobby .lbNav:hover,#lobby .lbBattle:hover{filter:brightness(1.13) drop-shadow(0 3px 4px #e6ae4e99);transform:translateY(-1px) scale(1.025)}}
+#lobby .lbNav:active,#lobby .lbBattle:active{transform:translateY(1px) scale(.96);filter:brightness(1.2) drop-shadow(0 1px 2px #0b1b2b)}
+#lobby .lbNav::after{animation:lbMenuSheen 12s ease-in-out infinite;animation-delay:var(--shine-delay,0s)}
+#lobby .lbNav:nth-child(2){--shine-delay:1.2s}
+#lobby .lbNav:nth-child(3){--shine-delay:2.4s}
+#lobby .lbNav:nth-child(4){--shine-delay:3.6s}
+#lobby .lbNav:nth-child(5){--shine-delay:4.8s}
+#lobby .lbNav:nth-child(6){--shine-delay:6s}
+#lobby .lbNav:hover::after,#lobby .lbNav:focus-visible::after{animation:lbSheen .65s ease-out}
+@keyframes lbMenuSheen{0%{opacity:0;background-position:100% 0}5%{opacity:.16}10%,100%{opacity:0;background-position:0 0}}
+@keyframes lbSheen{0%{background-position:100% 0;opacity:0}25%{opacity:.32}75%{opacity:.32}100%{background-position:0% 0;opacity:0}}
+#lobby .lbSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#lobby .lbBattle{position:absolute;left:273px;bottom:3px;width:298px;height:110px;filter:drop-shadow(0 3px 3px #241405aa)}
+#lobby .lbBattle::before{background-image:url('../imagens/ui/lobby/batalhar.png');background-size:100% 100%;background-position:center;animation:lbBattleGlow 3.2s ease-in-out infinite}
+#lobby .lbBattle::after{animation:lbBattleSheen 6s ease-in-out infinite}
+@keyframes lbBattleGlow{50%{filter:brightness(1.1) saturate(1.08)}}
+@keyframes lbBattleSheen{0%,65%{background-position:100% 0;opacity:0}72%,84%{opacity:.25}92%,100%{background-position:0% 0;opacity:0}}
+#lobby .lbNav.montarias{--bs:500.2994% 887.7358%;--bp:1.2715% 34.9701%;--silhouette:polygon(0.30% 50.94%,1.80% 39.62%,9.28% 13.21%,11.38% 9.43%,16.47% 9.43%,20.36% 2.83%,23.35% 0.00%,24.85% 7.55%,32.93% 0.00%,34.73% 6.60%,33.23% 9.43%,86.83% 9.43%,89.82% 13.21%,97.60% 40.57%,99.70% 50.94%,99.40% 58.49%,89.82% 92.45%,88.02% 97.17%,11.08% 97.17%,8.38% 91.51%,1.50% 65.09%,0.30% 56.60%)}
+#lobby .lbNav.maestria{--bs:500.2994% 855.4545%;--bp:1.2715% 49.3381%;--silhouette:polygon(0.30% 52.73%,1.50% 43.64%,10.18% 13.64%,11.98% 10.91%,20.96% 10.91%,25.75% 0.00%,27.84% 0.91%,31.74% 11.82%,87.13% 11.82%,89.82% 15.45%,97.90% 43.64%,99.70% 53.64%,99.40% 60.91%,90.12% 91.82%,87.43% 96.36%,28.44% 96.36%,26.35% 100.00%,23.65% 96.36%,11.38% 96.36%,8.38% 90.00%,1.50% 62.73%,0.30% 57.27%)}
+#lobby .lbNav.missoes{--bs:498.8060% 896.1905%;--bp:1.2725% 64.3541%;--silhouette:polygon(0.30% 51.43%,1.79% 40.00%,10.15% 8.57%,11.94% 5.71%,15.52% 5.71%,17.61% 0.95%,21.49% 0.95%,25.07% 5.71%,39.10% 5.71%,41.49% 9.52%,42.99% 13.33%,86.87% 9.52%,89.55% 12.38%,97.91% 41.90%,99.70% 52.38%,98.51% 62.86%,89.85% 94.29%,87.16% 99.05%,11.64% 99.05%,8.06% 92.38%,1.79% 63.81%,0.30% 56.19%)}
+#lobby .lbNav.mochila{--bs:515.7407% 950.5051%;--bp:99.0349% 35.5107%;--silhouette:polygon(0.31% 47.47%,1.85% 36.36%,8.95% 8.08%,12.35% 3.03%,18.52% 3.03%,20.99% 0.00%,30.86% 0.00%,34.26% 4.04%,87.96% 4.04%,90.43% 9.09%,97.84% 37.37%,99.38% 47.47%,99.07% 56.57%,90.74% 90.91%,88.27% 96.97%,12.04% 96.97%,9.57% 90.91%,1.85% 60.61%,0.31% 53.54%)}
+#lobby .lbNav.ranking{--bs:515.7407% 960.2041%;--bp:99.0349% 49.9407%;--silhouette:polygon(0.31% 48.98%,2.16% 37.76%,10.19% 6.12%,12.65% 1.02%,87.65% 1.02%,90.43% 6.12%,98.15% 37.76%,99.38% 47.96%,99.07% 58.16%,90.43% 92.86%,87.65% 97.96%,12.35% 97.96%,9.88% 91.84%,2.16% 61.22%,0.31% 54.08%)}
+#lobby .lbNav.loja{--bs:515.7407% 950.5051%;--bp:99.0349% 64.6081%;--silhouette:polygon(0.31% 48.48%,1.85% 38.38%,9.88% 6.06%,12.65% 2.02%,87.96% 2.02%,90.43% 7.07%,98.15% 38.38%,99.38% 48.48%,99.07% 57.58%,90.74% 93.94%,87.65% 98.99%,12.35% 98.99%,9.88% 91.92%,1.85% 61.62%,0.31% 54.55%)}
+#lobby .lbBattle{--silhouette:polygon(49.85% 1.21%,56.57% 24.70%,54.18% 29.15%,83.58% 29.15%,87.01% 40.08%,90.30% 51.01%,91.79% 43.32%,93.58% 35.63%,94.93% 27.53%,96.12% 30.77%,97.01% 38.87%,97.01% 45.34%,98.21% 46.56%,98.81% 52.23%,97.91% 62.35%,98.81% 64.37%,98.06% 70.85%,96.27% 75.71%,94.03% 78.54%,95.82% 79.76%,93.73% 84.21%,90.45% 86.64%,89.25% 89.47%,86.27% 91.90%,84.18% 91.90%,84.03% 93.52%,51.79% 93.52%,49.85% 96.76%,48.06% 93.52%,15.52% 93.52%,13.88% 91.50%,11.19% 91.50%,8.81% 89.47%,7.76% 86.64%,5.67% 85.43%,3.28% 81.38%,3.88% 78.95%,2.24% 76.92%,0.75% 70.04%,0.30% 64.37%,1.79% 62.75%,0.75% 55.47%,0.75% 48.18%,1.94% 45.75%,3.13% 50.20%,2.39% 42.11%,2.39% 36.84%,4.18% 27.94%,5.37% 36.44%,6.57% 40.89%,7.76% 48.99%,8.66% 53.44%,11.94% 41.70%,15.52% 29.15%,45.82% 29.15%,43.43% 24.70%)}
+#lobby .lbBattleBox{width:430px;padding:14px;display:grid;gap:10px}
+#lobby .lbBattleGo{justify-self:center;min-width:170px}
+#lobby .lbChatDock{position:absolute;left:12px;bottom:14px;width:208px;filter:drop-shadow(0 3px 4px #0009)}
+#lobby .lbChatToggle{position:relative;width:100%;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border:1px solid #e6bc65;border-radius:9px 9px 0 0;background:linear-gradient(#254c77,#0b233d);color:#ffdf90;font:900 13px Georgia,serif}
+#lobby .lbChatDot{position:absolute;right:28px;top:5px;width:13px;height:13px;border-radius:50%;background:#ef4444;border:2px solid #0a0820;box-shadow:0 0 8px rgba(239,68,68,.85);display:none}
+#lobby .lbChatDot.on{display:block}
+#lobby .lbChatPreview{padding:6px 8px;background:#07172ce8;border:1px solid #ba9b5e;border-top:0;border-radius:0 0 9px 9px;font:500 11px/1.35 Arial;color:#e8edf4;min-height:27px}
+#lobby .lbChatPreview div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lobby .lbChatPreview b{color:#e5c381}
+#lobby #lbChat.show{justify-content:flex-start;align-items:flex-end;padding:12px}
+#lobby #lbChat .lbChatBox{width:360px;height:320px;background:linear-gradient(135deg,#183c61,#071528 65%);backdrop-filter:none}
+@media(prefers-reduced-motion:reduce){#lobby .lbPortal,#lobby .lbNav,#lobby .lbBattle,#lobby .lbNav::after,#lobby .lbBattle::before,#lobby .lbBattle::after{animation:none!important;transition:none!important}}

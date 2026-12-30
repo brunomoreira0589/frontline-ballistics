@@ -1,0 +1,57 @@
+/* UI01/UI02: moldura dourada, navegação esquerda, montaria central, dados à direita. */
+#lobby #lbMount{background:#07172a url('../imagens/ui/lobby/cenario_com_plataforma.png') center/cover no-repeat;color:#f6effd;z-index:60}
+#lobby .mpFrame{box-sizing:border-box;width:828px;height:374px;position:relative;border:3px solid #d9a743;border-radius:17px;padding:8px;background:linear-gradient(110deg,#061933f0 0%,#0d3760a8 50%,#061933f0 100%);box-shadow:inset 0 0 0 2px #ffe4a0,inset 0 0 0 5px #81531d,0 0 0 1px #382614,0 5px 12px #07101d}
+#lobby .mpHeader{height:42px;display:grid;grid-template-columns:145px 1fr 45px;align-items:center;gap:8px;margin-bottom:5px}
+#lobby .mpHeader>img{width:110px;height:49px;object-fit:contain;align-self:start;margin-top:-6px;filter:drop-shadow(0 3px 2px #0008)}
+#lobby .mpTabs{display:flex;justify-content:center;gap:4px}
+#lobby .mpTabs button{font:800 19px Georgia,serif;color:#d6e1f3;min-width:155px;height:35px;padding:0 12px;border:2px solid #8c7139;border-radius:6px;background:linear-gradient(#1c426b,#0b203d);text-transform:uppercase;text-shadow:0 2px 1px #000}
+#lobby .mpTabs button[aria-selected="true"]{color:#fff0b1;border-color:#f4c95e;background:linear-gradient(#275a8b,#0b284a);box-shadow:0 0 6px #e3aa4d9c,inset 0 0 0 1px #8c6324}
+#lobby .mpClose{justify-self:end;width:37px;height:37px;padding:0;color:#ffe9b1;font:900 23px Arial;border:2px solid #f3c768;border-radius:10px;background:linear-gradient(#b42d25,#6e1717);box-shadow:0 2px 0 #5c300e}
+#lobby .mpContent{display:grid;grid-template-columns:185px minmax(0,1fr) 230px;gap:9px;height:calc(100% - 47px)}
+#lobby .mpList{display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:6px;min-height:0}
+#lobby .mpCard{display:grid;grid-template-columns:66px 1fr;align-items:center;position:relative;min-height:0;padding:0 5px 0 0;overflow:hidden;background:linear-gradient(125deg,#21456a,#0a1d36);border:2px solid #778ca1;border-radius:10px;color:white;text-align:left;box-shadow:0 2px 3px #0009}
+#lobby .mpCard,#lobby .mpArrow,#lobby .mpTabs button,#lobby #mpEquip,#lobby #mpNone{touch-action:manipulation;cursor:pointer}
+#lobby .mpCard:active{filter:brightness(1.15)}
+#lobby .mpCard.selected{border-color:#ffcf52;box-shadow:0 0 7px #ffbd35,inset 0 0 0 1px #ffdd79;background:linear-gradient(120deg,#74501e,#14283b)}
+#lobby .mpPortrait{width:66px;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 2px 2px #0008)}
+#lobby .mpCardText{min-width:0;display:flex;flex-direction:column;gap:3px}
+#lobby .mpCardText strong{display:flex;align-items:center;gap:3px;font:700 16px Georgia,serif;text-shadow:0 2px 2px #000;white-space:nowrap}
+#lobby .mpCardText .fbElIcon{width:19px;height:19px}
+#lobby .mpCardText small{font:700 11px Arial;color:#f6d693;padding-left:22px}
+#lobby .mpCenter{display:grid;grid-template-rows:minmax(0,1fr) 75px;min-height:0;gap:4px}
+#lobby .mpStage{position:relative;min-height:0;isolation:isolate;background:linear-gradient(#081c4255,#123b7233),url('../imagens/ui/lobby/cenario_com_plataforma.png') center 28%/155% auto no-repeat;border-radius:12px;overflow:hidden}
+#lobby .mpStage>img,#lobby .mpStage>.fbIdleCanvas{position:absolute;left:7%;bottom:13%;width:86%;height:85%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 5px 4px #0008)}
+#lobby .mpArrow{position:absolute;top:43%;width:32px;height:46px;border:0;background:transparent;color:#ffe5a4;text-shadow:0 2px 2px #4f2b03,0 0 5px #ffc94a;font:900 43px/40px Georgia;padding:0;z-index:2}
+#lobby .mpArrow.prev{left:1px}#lobby .mpArrow.next{right:1px}
+#lobby .mpActions,#lobby .mpProgressBox{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:4px;min-width:0;text-align:center}
+#lobby .mpActions[hidden],#lobby .mpProgressBox[hidden],#lobby .mpSkill[hidden],#lobby .mpGrowth[hidden]{display:none}
+#lobby #mpEquip{font:800 17px Georgia,serif;color:#382000;background:linear-gradient(#fff2a9,#f6be32 52%,#cb8314);border:2px solid #ffe7a1;border-radius:6px;min-height:33px;width:91%;box-shadow:0 2px 0 #8d5310}
+#lobby #mpEquip:disabled{color:#dcebc9;background:linear-gradient(#31533c,#173a2a);border-color:#869b68;box-shadow:none;font-size:15px}
+#lobby #mpNone{padding:3px 9px;background:#102944;border:1px solid #9a804c;border-radius:5px;color:#e9d7ab;font:700 12px Arial}
+#lobby #mpNone:disabled{opacity:.45}
+#lobby #mpEquipHint,#lobby #mpSource{font:600 10px/1.15 Arial;color:#c7d5e8}
+#lobby .mpDetail{min-height:0;overflow:auto;padding:7px;display:flex;flex-direction:column;gap:5px;border:2px solid #c7983b;border-radius:12px;background:linear-gradient(#102e51,#061a33);box-shadow:inset 0 0 0 1px #f2d79a40}
+#lobby .mpDetail h2{justify-content:center;font:800 22px/1.18 Georgia,serif;letter-spacing:.03em;text-transform:uppercase;margin:0;padding:3px;color:#ffe6a0;border:1px solid #cfa34c;border-radius:6px;text-shadow:0 2px 2px #000;background:linear-gradient(#233f66,#071b34)}
+#lobby .mpElement{display:flex;justify-content:center;align-items:center;gap:5px;font:700 14px Arial;color:#fff}
+#lobby .mpElement b{color:#ffe095}
+#lobby .mpDetail h3{margin:0;padding:3px 4px;background:linear-gradient(#203e5c,#11233a);border:1px solid #987843;border-radius:5px;text-align:center;color:#ffde80;font:800 13px Georgia,serif}
+#lobby .mpStats{width:100%;border-collapse:collapse;color:#f4f5ff;font:700 12px Arial;table-layout:auto}
+#lobby .mpStats th,#lobby .mpStats td{padding:5px 3px;text-align:right;border-bottom:1px solid #577da14d}
+#lobby .mpStats th:first-child{text-align:left}
+#lobby .mpStats thead th{font-size:10px;color:#b8cbe2}
+#lobby .mpStats .mpGain{color:#85f391}
+#lobby .mpSkill,#lobby .mpGrowth{display:grid;gap:4px;min-width:0}
+#lobby .mpSkill>div:not(.mpAffinity){display:flex;align-items:center;gap:7px}
+#lobby .mpSkill img{width:42px;height:42px;object-fit:contain;border:1px solid #ca9d4b;border-radius:7px}
+#lobby .mpSkill p,#lobby .mpGrowth p{margin:0;font:600 12px/1.2 Arial;color:#e5edf9}
+#lobby .mpAffinity{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px;font:600 10px/1.2 Arial}
+#lobby .mpAffinity b{display:block}
+#lobby .mpAffinity small{grid-column:1/-1;font:600 10px Arial;color:#c9d6e7}
+#lobby .mpProgressBox>b{font:800 16px Georgia;color:#ffe69f;text-shadow:0 1px #000}
+#lobby .mpProgressTrack{position:relative;width:91%;height:23px;border:2px solid #edbe5a;border-radius:12px;overflow:hidden;background:#081d38}
+#lobby .mpProgressTrack progress{appearance:none;-webkit-appearance:none;width:100%;height:100%;border:0;background:none;display:block}
+#lobby .mpProgressTrack progress::-webkit-progress-bar{background:#081d38}
+#lobby .mpProgressTrack progress::-webkit-progress-value{background:linear-gradient(#7cf8ff,#1389db)}
+#lobby .mpProgressTrack progress::-moz-progress-bar{background:linear-gradient(#7cf8ff,#1389db)}
+#lobby .mpProgressTrack span{position:absolute;inset:0;display:grid;place-items:center;text-shadow:0 1px 3px #000,1px 0 2px #000,-1px 0 2px #000;font:800 13px Arial}
+#lobby #lbMount button:focus-visible{outline:2px solid #aaf7ff;outline-offset:2px}

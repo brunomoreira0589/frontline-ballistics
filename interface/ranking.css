@@ -1,0 +1,46 @@
+/* UI05 — moldura azul/dourada, pódio à esquerda e classificação à direita. */
+#rankBoard .rhBg{filter:brightness(.72) saturate(1.12);inset:0}
+#rankBoard .rhShade{background:radial-gradient(ellipse,#03112738,#020b20a0)}
+#rankBoard .rankFrame{position:absolute;inset:34px 12px 12px;display:grid;grid-template-columns:35% 1fr;gap:10px;padding:24px 12px 10px;border:3px solid #e8ac42;border-radius:20px;background:linear-gradient(135deg,#102c55,#07172e 60%,#102945);box-shadow:inset 0 0 0 2px #76431c,inset 0 0 0 5px #f7d589,0 8px 25px #000b}
+#rankTitle{position:absolute;top:-27px;left:50%;transform:translateX(-50%);margin:0;width:224px;text-align:center;font:900 24px/39px Georgia,serif;letter-spacing:.08em;color:#ffdb80;text-shadow:0 2px 2px #000;background:linear-gradient(#1d5081,#061935);border:3px solid #efbc5c;border-radius:9px 9px 16px 16px;box-shadow:0 3px 0 #603612,inset 0 0 0 1px #ffe9ad}
+#rankBoard .rankClose{position:absolute;right:6px;top:-19px;width:38px;height:38px;border:3px solid #ffc46b;border-radius:50%;background:linear-gradient(#ed6151,#8d140d);color:#fff4cd;font:bold 28px/28px Arial;box-shadow:0 3px 5px #0008;z-index:2}
+.rankPodiumPanel,.rankResults{min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px}
+.rankPodiumPanel{border:1px solid #bd8d43;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 68%,#17518a,#071d3b 65%);box-shadow:inset 0 0 18px #0007;overflow:hidden}
+#rhSeason{margin:0;text-align:center;color:#ffdc86;font:bold 19px/24px Georgia,serif;text-shadow:0 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rankDates,#rankProgress,.rankCountdown{min-height:14px;text-align:center;color:#b8d9f5;font:bold 10px/14px Arial}
+#rankProgress{color:#a9e2ff;min-height:0}.rankCountdown{color:#f1ce85}
+.rankPodium{display:flex;align-items:flex-end;justify-content:center;flex:1;min-height:0;gap:3px;position:relative;padding:5px 0 0}
+.rankStand{width:32%;display:flex;flex-direction:column;align-items:center;min-width:0;justify-content:flex-end;border:1px solid var(--medal);border-top:3px solid var(--medal);border-radius:10px 10px 5px 5px;height:158px;background:linear-gradient(180deg,#091f3c,#123d76);color:#ebf5ff;padding:0 3px 7px;box-shadow:0 4px 8px #0008,inset 0 -4px 0 var(--medal);position:relative}
+.rankStand.p1{--medal:#ffd16b;height:195px;background:linear-gradient(180deg,#39240b,#986017 70%,#44270d);z-index:1}
+.rankStand.p2{--medal:#b9d9f9}.rankStand.p3{--medal:#e3a174}
+.rankStandArt{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;width:100%;filter:drop-shadow(0 0 12px #b9deff55)}
+.rankMedal{width:30px;height:30px;display:grid;place-items:center;border:2px solid var(--medal);background:#06182e;border-radius:9px;box-shadow:0 2px 5px #0008;color:var(--medal);font:bold 19px Georgia}
+.rankStand strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:bold 12px/17px Arial;margin-top:4px}
+.rankStand b{font:bold 12px/18px Arial;color:#ffe9a6}.rankStand small{font:bold 9px/13px Arial;text-align:center;color:#d0e7fd}
+.rankStand.unoccupied{opacity:.5;justify-content:center;gap:7px}.rankStand.nq{opacity:.78}
+.rankTabs{display:flex;gap:6px;height:36px;flex:none}
+.rankTabs button{min-width:0;border:1px solid #5787bf;background:linear-gradient(#214b7a,#10294b);color:#dbeafb;border-radius:7px;font:bold 13px Arial;box-shadow:inset 0 0 0 2px #102b4f}
+.rankTabs button[data-view]{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rankTabs button[aria-selected="true"]{color:#fff5d0;background:linear-gradient(#aa6819,#784006);border-color:#ffcd66;box-shadow:inset 0 0 0 2px #e5a13a}
+#rankRefresh{width:37px;flex:none;font-size:24px}#rankRefresh:disabled{opacity:.5;cursor:wait}
+.rankScope{font:bold 10px/12px Arial;color:#b5d4f1;padding-left:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rankTableHead,.rankRow,.rankSelf{display:grid;grid-template-columns:44px minmax(0,1.16fr) minmax(0,1fr) 62px 44px;align-items:center;gap:4px;padding:0 7px}
+.rankTableHead{flex:none;color:#ffdfa0;font:bold 11px Arial;height:20px;border-bottom:1px solid #d4a44c;text-align:left}
+.rankTableHead span:nth-child(4),.rankTableHead span:last-child{text-align:right}
+.rankList{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b98d49 #07172e;display:flex;flex-direction:column;gap:3px}
+.rankRow{flex:none;min-height:26px;border:1px solid #294e77;background:#081b36;border-radius:7px;color:#e6eef8;font:bold 12px Arial}
+.rankRow.me{border-color:#69ddff;background:#123d63}.rankRow.nq{color:#9db1c8}
+.rankPlace{text-align:center;color:#e6d4a4;font:bold 14px Georgia}
+.rankRow[data-place="1"] .rankPlace{color:#ffd66d}.rankRow[data-place="2"] .rankPlace{color:#d1ecff}.rankRow[data-place="3"] .rankPlace{color:#e6a179}
+.rankPlayer,.rankLeague>span,.rankSelfPlayer b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rankLeague{display:flex;align-items:center;gap:3px;min-width:0;font:bold 10px Arial;color:#d9e9fa}
+.rankPoints,.rankRow>small,.rankSelf>small{text-align:right;font-variant-numeric:tabular-nums}
+.rankPoints{color:#ffdfa0;font-size:13px}.rankRow>small,.rankSelf>small{font:bold 10px Arial;color:#c1d8eb}
+.rankFrameDot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--fc);margin-left:3px}
+.rankSelf{flex:none;height:47px;border:2px solid #dfac52;box-shadow:inset 0 0 0 1px #78e4ff;background:linear-gradient(#164978,#09233f);border-radius:9px;color:#ffdf84}
+.rankSelfPlayer{display:flex;align-items:center;gap:5px;min-width:0}.rankSelfPlayer>span:last-child{min-width:0;display:flex;flex-direction:column}.rankSelfPlayer small{font:bold 8px Arial;color:#b0dfff}.rankSelfPlayer b{font:bold 12px Arial}
+.rankAvatar{width:26px;height:26px;flex:none;position:relative}.rankAvatar>img:first-child{width:100%;height:100%;border-radius:50%;object-fit:cover}.rankAvatar.hasFr{margin:4px}.rankAvatar img.avFr{position:absolute;max-width:none}
+.rankSelfUnavailable{grid-column:1/-1;text-align:center;font:700 11px Arial;color:#b7cde5}
+.rankEligibility{min-height:13px;flex:none;font:700 10px/12px Arial;color:#b6cbea;padding:0 3px}
+.rankEmpty{height:100%;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:12px;text-align:center;color:#c8dbee;border:1px dashed #386286;border-radius:8px;font:700 12px/1.3 Arial}
+.rankEmpty b{font:bold 15px Georgia;color:#ffda85}

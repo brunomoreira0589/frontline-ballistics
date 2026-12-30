@@ -1,0 +1,112 @@
+/* Abertura oficial V04 — composição e efeitos aprovados. */
+.ror-opening {
+  position:fixed; inset:0; margin:0; padding:0; border:0;
+  width:100%; height:100%; max-width:none; max-height:none; overflow:hidden;
+  background:radial-gradient(ellipse at 58% 40%,#183759 0%,#0c1d34 44%,#050b16 90%);
+  color:#fff; font-family:system-ui,-apple-system,sans-serif;
+  opacity:1; transition:opacity 320ms ease;
+}
+.ror-opening:not([open]){display:none}
+.ror-opening[open]{display:grid;place-items:center}
+.ror-opening::backdrop{background:#050b16}
+.ror-opening.ror-leaving{opacity:0}
+.ror-opening *, .ror-opening *::before, .ror-opening *::after{box-sizing:border-box}
+.ror-scene{
+  position:relative;isolation:isolate;
+  width:min(100vw,calc(100vh * 1672 / 941));
+  width:min(100vw,calc(100dvh * 1672 / 941));aspect-ratio:1672 / 941;
+}
+.ror-art{display:block;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;animation:ror-cinema 4s cubic-bezier(.18,.7,.2,1) both}
+.ror-fx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.ror-glow{position:absolute;border-radius:50%;mix-blend-mode:screen;animation:ror-glow-pulse 3s ease-in-out infinite}
+.ror-glow-logo{left:61%;top:7%;width:34%;height:31%;background:radial-gradient(ellipse,#ffe6a744,transparent 70%)}
+.ror-glow-portal{left:69%;top:43%;width:23%;height:22%;background:radial-gradient(ellipse,#fff6b5b0,#ffce4344 40%,transparent 72%)}
+.ror-glow-sky{left:17%;top:3%;width:34%;height:33%;background:radial-gradient(ellipse,#70eaff80,#6ceaff22 45%,transparent 72%)}
+.ror-particle{
+  position:absolute;left:var(--x);top:var(--y);width:calc(var(--s)*1.6);height:calc(var(--s)*1.6);
+  border-radius:50%;color:var(--c);background:currentColor;box-shadow:0 0 7px 2px currentColor;
+  opacity:0;animation:ror-particle-float var(--t) var(--d) linear infinite;
+}
+@keyframes ror-glow-pulse{0%,100%{opacity:.15;transform:scale(.9)}50%{opacity:var(--glow,.9);transform:scale(1.12)}}
+@keyframes ror-particle-float{0%{transform:translate(0,24px) scale(.6);opacity:0}18%{opacity:1}75%{opacity:.85}100%{transform:translate(var(--dx),-85px) scale(.5);opacity:0}}
+/* Carregamento e entrada: faixa de energia integrada à arte, sem painel. */
+.ror-actions{
+  position:absolute;left:50%;bottom:10%;transform:translateX(-50%);
+  width:90%;min-height:clamp(44px,8vw,84px);display:grid;place-items:center;
+  text-align:center;z-index:2;isolation:isolate;
+}
+.ror-actions::before{
+  content:"";position:absolute;z-index:-1;inset:-35% -5% -30%;
+  background:radial-gradient(ellipse at center,#0816289c 0%,#08162855 42%,transparent 73%);
+  pointer-events:none;
+}
+.ror-actions .ror-loading,.ror-actions .ror-start{
+  font-family:Georgia,"Times New Roman",serif;font-weight:700;color:#fff;
+  text-shadow:0 2px 2px #071323,0 0 8px #071323,0 0 16px #071323;
+  letter-spacing:.095em;
+}
+.ror-actions .ror-loading{width:100%;font-size:clamp(14px,2.05vw,27px);line-height:1.3}
+.ror-progress-frame{position:relative;display:block;margin:clamp(7px,1vw,14px) 5px 0}
+.ror-progress-frame::before,.ror-progress-frame::after{
+  content:"";position:absolute;z-index:1;top:50%;width:10px;height:10px;
+  background:linear-gradient(135deg,#fff6ce,#e2b153 45%,#85511c);
+  border:1px solid #fff2be;box-shadow:0 0 8px #ffc86b90;
+  pointer-events:none;
+}
+.ror-progress-frame::before{left:0;transform:translate(-50%,-50%) rotate(45deg)}
+.ror-progress-frame::after{right:0;transform:translate(50%,-50%) rotate(45deg)}
+.ror-progress-frame progress{
+  appearance:none;-webkit-appearance:none;display:block;overflow:hidden;
+  width:100%;height:clamp(7px,1.1vw,13px);border:1px solid #eac77b;
+  padding:0;background:#10253be0;box-shadow:0 1px 6px #071323b0,inset 0 1px 4px #0009;
+}
+.ror-progress-frame progress::-webkit-progress-bar{background:#10253be0}
+.ror-progress-frame progress::-webkit-progress-value{
+  background:linear-gradient(180deg,#fff4b9,#f5cc6c 35%,#c7872c 75%,#f3d893);
+  box-shadow:0 0 10px #ffcd63;transition:width .25s ease;
+}
+.ror-progress-frame progress::-moz-progress-bar{
+  background:linear-gradient(180deg,#fff4b9,#f5cc6c 35%,#c7872c 75%,#f3d893);
+  box-shadow:0 0 10px #ffcd63;
+}
+.ror-actions .ror-start{
+  appearance:none;cursor:pointer;touch-action:manipulation;
+  min-height:44px;width:100%;padding:8px 4px;border:0;border-radius:0;background:transparent;
+  font-size:clamp(18px,3vw,40px);line-height:1.15;white-space:normal;
+  transition:transform 160ms ease;animation:ror-start-reveal .6s ease both;
+}
+@keyframes ror-start-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+#splash .ror-actions .ror-start:active:not(:disabled){transform:scale(.98)}
+#splash .ror-actions .ror-start:disabled{cursor:default}
+@media(hover:hover){#splash .ror-actions .ror-start:hover:not(:disabled){text-shadow:0 2px 3px #071323,0 0 12px #ffecb0,0 0 25px #071323}}
+@media(orientation:portrait){
+  .ror-scene{width:100%;margin-bottom:clamp(84px,13vh,130px)}
+  .ror-scene::after{content:"";position:absolute;inset:auto 0 -1px;height:16%;background:linear-gradient(transparent,#10253b);pointer-events:none}
+  .ror-actions{bottom:auto;top:calc(100% + clamp(18px,4vh,38px));z-index:3}
+  .ror-actions .ror-start{font-size:clamp(18px,5vw,25px)}
+}
+@media(orientation:landscape) and (max-height:430px){
+  .ror-actions{bottom:8%;min-height:44px}
+  .ror-actions .ror-loading{font-size:clamp(13px,2vw,18px)}
+  .ror-actions .ror-start{font-size:clamp(17px,2.8vw,25px)}
+}
+/* Camadas ambientais V04. */
+.ror-ambient{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:var(--ambient, .85);overflow:hidden}.ror-ambient *{transform-box:fill-box;transform-origin:center}.ror-water{stroke-dasharray:8 17;animation:ror-waterfall .8s linear infinite}.ror-mist{animation:ror-mist 9s ease-in-out infinite alternate}.ror-bolt{animation:ror-bolt 2.4s infinite}.ror-ember{animation:ror-ember 1.6s infinite}.ror-ring{stroke-dasharray:12 20;animation:ror-orbit 5s linear infinite}.ror-shine{animation:ror-shine 5s infinite}.ror-spark{animation:ror-twinkle 2s infinite}.ror-depth{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:var(--ambient,.85)}.ror-depth svg{width:100%;height:100%;display:block}.ror-cloud4{animation:ror-cloud4 17s ease-in-out infinite alternate}.ror-cloud4.near{animation-duration:11s;animation-direction:alternate-reverse}.ror-rays4{animation:ror-rays4 7s ease-in-out infinite;transform-origin:72% 50%}.ror-portal4{animation:ror-portal4 8s linear infinite;transform-origin:81.5% 55%}.ror-water4{stroke-dasharray:4 12;animation:ror-waterfall .65s linear infinite}.ror-fire4{animation:ror-fire4 1.8s ease-in-out infinite;transform-origin:51% 55%}.ror-logo4{animation:ror-logo4 6s ease-in-out infinite;transform-origin:78% 20%}@keyframes ror-waterfall{to{stroke-dashoffset:-25}}@keyframes ror-mist{from{transform:translateX(-18px);opacity:.25}to{transform:translateX(25px);opacity:.65}}@keyframes ror-bolt{0%,30%,36%,70%,100%{opacity:.15}32%,38%,72%{opacity:1}45%{opacity:.55}}@keyframes ror-ember{from{transform:translate(0,0) scale(.7);opacity:1}to{transform:translate(22px,-18px) scale(.3);opacity:0}}@keyframes ror-orbit{to{stroke-dashoffset:-96}}@keyframes ror-shine{0%,18%{transform:translateX(-330px);opacity:0}25%{opacity:.85}48%{transform:translateX(340px);opacity:0}100%{opacity:0;transform:translateX(340px)}}@keyframes ror-twinkle{50%{opacity:.2;transform:scale(.5)}}@keyframes ror-cinema{0%{opacity:0;transform:scale(.975)}100%{opacity:1;transform:scale(1)}}@keyframes ror-cloud4{from{transform:translateX(-35px)}to{transform:translateX(35px)}}@keyframes ror-rays4{0%,100%{opacity:.18;transform:scale(.94)}50%{opacity:.7;transform:scale(1.06)}}@keyframes ror-portal4{to{transform:rotate(360deg)}}@keyframes ror-fire4{0%,100%{opacity:.2;transform:scale(.9)}50%{opacity:.7;transform:scale(1.08)}}@keyframes ror-logo4{0%,100%{opacity:.15}50%{opacity:.8}}
+.ror-leaving .ror-scene{transform:scale(1.035);transition:transform .32s ease}
+/* Controles do jogo: estados de carregamento e créditos, sem ferramentas de laboratório. */
+#splash { z-index:1500; --ambient:.85; --glow:.9; --fx:1; }
+#splash [hidden] { display:none !important; }
+#splash .ror-utility { position:absolute; z-index:3; min-height:34px; padding:6px 12px; border:1px solid #eecb80a0; border-radius:8px; background:#0a182cdb; color:#fff5d8; font:600 12px/1.2 system-ui; cursor:pointer; }
+#splash .ror-sound { top:max(8px,env(safe-area-inset-top)); right:max(8px,env(safe-area-inset-right)); }
+#splash .ror-credits-button { bottom:max(8px,env(safe-area-inset-bottom)); left:max(8px,env(safe-area-inset-left)); }
+#splash .ror-version { position:absolute; bottom:max(10px,env(safe-area-inset-bottom)); right:max(8px,env(safe-area-inset-right)); font:600 10px/1.2 system-ui; color:#fff4d4; text-shadow:0 1px 4px #000; }
+#splash .ror-credits { position:absolute; z-index:5; left:50%; top:50%; transform:translate(-50%,-50%); width:min(440px,90vw); max-height:90vh; overflow:auto; padding:20px; border:1px solid #eecb80; border-radius:12px; background:#10273ff8; color:#fff5d8; text-align:center; font:500 14px/1.4 system-ui; }
+#splash .ror-credits .ror-start{cursor:pointer;min-height:44px;padding:8px 26px;border:1px solid #eecb80;border-radius:8px;background:#102238;color:#fff5d8;font:700 14px/1.2 system-ui}
+#splash .ror-credits h2 { font:800 22px Georgia,serif; margin:0 0 12px; }
+#splash button:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+#splash.ror-leaving { pointer-events:auto; }
+#splash.ror-paused *, #splash.ror-leaving * { animation-play-state:paused !important; }
+@media(prefers-reduced-motion:reduce){
+ #splash *, #splash *::before, #splash *::after { animation:none !important; transition:none !important; }
+ #splash .ror-particle { display:none; }
+}

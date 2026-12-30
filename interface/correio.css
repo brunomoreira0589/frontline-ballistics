@@ -1,0 +1,34 @@
+/* Correio — composição da referência aprovada, sem controles de anexos fictícios. */
+#lobby #lbMail{z-index:60;background:#081935 url('../imagens/ui/lobby/cenario_com_plataforma.png') center/cover no-repeat}
+#lobby #lbMail .mailFrame{box-sizing:border-box;position:relative;width:820px;max-width:calc(100% - 24px);height:343px;max-height:calc(100% - 47px);margin-top:23px;display:grid;grid-template-columns:143px minmax(0,1fr);gap:8px;padding:25px 12px 12px;border:3px solid #e8ac42;border-radius:20px;background:linear-gradient(135deg,#102c55,#07172e 60%,#102945);box-shadow:inset 0 0 0 2px #76431c,inset 0 0 0 5px #f7d589,0 8px 25px #000b}
+#lobby #mailTitle{position:absolute;top:-27px;left:50%;transform:translateX(-50%);margin:0;width:224px;display:block;text-align:center;font:900 24px/39px Georgia,serif;letter-spacing:.08em;color:#ffdb80;text-transform:uppercase;text-shadow:0 2px 2px #000;background:linear-gradient(#1d5081,#061935);border:3px solid #efbc5c;border-radius:9px 9px 16px 16px;box-shadow:0 3px 0 #603612,inset 0 0 0 1px #ffe9ad}
+#lobby .mailClose{position:absolute;right:6px;top:-19px;width:38px;height:38px;border:3px solid #ffc46b;border-radius:50%;background:linear-gradient(#ed6151,#8d140d);color:#fff4cd;font:bold 28px/28px Arial;box-shadow:0 3px 5px #0008;z-index:2}
+.mailNav{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.mailTabs{display:grid;gap:7px}
+.mailTabs button{min-height:48px;display:flex;align-items:center;gap:6px;text-align:left;padding:6px 8px;border:2px solid #5b9bdc;border-radius:10px;background:linear-gradient(#24558e,#0a2345);box-shadow:0 3px 4px #0007,inset 0 0 0 2px #102b4f;color:#f2f6ff;font:bold 12px/15px Arial}
+.mailTabs button span{font:24px Arial;color:#c6e1ff}
+.mailTabs button[aria-selected="true"]{border-color:#ffda79;background:linear-gradient(#af741c,#70400b);box-shadow:inset 0 0 0 2px #e5a13a,0 0 8px #ffc45a55;color:#fff4cd}
+.mailTabs button[aria-selected="true"] span{color:#ffdf83}
+.mailArt{margin-top:auto;width:100%;aspect-ratio:278/302;background:url('../imagens/ui/correio/referencia.png') no-repeat;background-size:601.0791% 311.5894%;background-position:2.943% 85.759%;border-radius:8px}
+.mailContent{display:grid;grid-template-columns:42% minmax(0,1fr);gap:8px;min-width:0;min-height:0}
+.mailListPanel,.mailRead{border:2px solid #d7a64c;border-radius:12px;background:linear-gradient(150deg,#0c284a,#06182e);padding:8px;min-width:0;min-height:0;box-shadow:inset 0 0 0 1px #593b22}
+.mailListPanel{display:flex;flex-direction:column;gap:6px}
+.mailList{display:flex;flex:1;min-height:0;overflow:auto;flex-direction:column;gap:6px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b98d49 #07172e}
+.mailMessage{display:flex;align-items:center;flex:none;gap:8px;min-height:63px;border:2px solid #31679f;border-radius:9px;background:linear-gradient(#173d67,#091c35);padding:7px;color:#f0f6ff;text-align:left}
+.mailEnvelope{position:relative;width:32px;flex:none;text-align:center;font:29px Arial;color:#a9cee9;text-shadow:0 2px 2px #000}
+.mailMessage.unread .mailEnvelope{color:#ffd66b}
+.mailMessage.unread .mailEnvelope::after{content:'';position:absolute;right:0;top:1px;width:10px;height:10px;border-radius:50%;border:1px solid #ffe3a3;background:#e7423d}
+.mailMessage[aria-pressed="true"]{border-color:#ffdc80;background:linear-gradient(#634519,#2a251d);box-shadow:inset 0 0 0 1px #f9c65b}
+.mailMessageInfo{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.mailMessageInfo strong{font:bold 13px/15px Arial}
+.mailMessageInfo small{font:600 10px/13px Arial;color:#c7d8e9}
+.mailCount{border-top:1px solid #315477;padding:6px 4px 0;color:#ffdc86;text-align:center;font:bold 12px/15px Arial}
+.mailCount small{display:block;color:#b9cfe4;font:10px/14px Arial}
+.mailRead{display:flex;flex-direction:column;gap:10px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b98d49 #07172e;user-select:text;-webkit-user-select:text;color:#edf5ff;font:13px/1.5 Arial}
+.mailMeta{border:1px solid #3b78b1;background:#0a2441;border-radius:8px;padding:10px;flex:none}
+.mailMeta small{display:block;color:#bfdaef;font:bold 11px/15px Arial}
+.mailMeta h3,.mailRead>h3{margin:5px 0;color:#ffdc86;font:bold 18px/22px Georgia,serif}
+.mailText{padding:1px 5px;overflow-wrap:anywhere}
+.mailText p{margin:0 0 10px}
+.mailEmpty{margin:auto;padding:12px;text-align:center;color:#bfd4e9;font:13px/1.45 Arial}
+#lbMail button:focus-visible,#lbMRead:focus-visible{outline:2px solid #fff1af;outline-offset:-3px}

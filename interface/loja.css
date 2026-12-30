@@ -1,0 +1,49 @@
+/* UI04 — composição de catálogo e detalhes com o palco oficial de 844 × 390. */
+#lobby #lbShop{z-index:60;background:#081935 url('../imagens/ui/lobby/cenario_com_plataforma.png') center/cover no-repeat}
+#lobby .shopFrame{box-sizing:border-box;width:828px;height:374px;padding:8px 12px 9px;border:3px solid #d9a743;border-radius:18px;background:linear-gradient(145deg,#06162ef8,#0a284cf5 55%,#071a34fa);box-shadow:inset 0 0 0 2px #ffe4a0,inset 0 0 0 5px #81531d,0 5px 12px #07101d;color:#f5f1e7;display:flex;flex-direction:column;gap:6px;min-width:0}
+#lobby .shopHeader{display:grid;grid-template-columns:112px 1fr 258px 40px;gap:8px;align-items:center;height:44px;flex:none}
+#lobby .shopHeader>img{height:46px;width:98px;object-fit:contain;filter:drop-shadow(0 2px 2px #0009)}
+#lobby #shopTitle{margin:0;justify-content:center;height:36px;border:3px double #ffda73;border-radius:11px;background:linear-gradient(#214b77,#0a2142);color:#ffe29a;font:900 25px Georgia,serif;text-transform:uppercase;text-shadow:0 2px 2px #000;box-shadow:0 2px 0 #9a5a18}
+#lobby .shopClose{position:static;width:37px;height:37px;border:2px solid #f3c768;border-radius:50%;background:linear-gradient(#bd3226,#721412);color:#ffe9b1;font:900 23px Arial;padding:0;box-shadow:0 2px 0 #5c300e}
+#lobby .shopCurrencies{display:flex;gap:5px;min-width:0}
+#lobby .shopCurrencies button{flex:1;min-width:0;display:flex;gap:4px;align-items:center;height:40px;padding:3px 5px;border:1px solid #688eb7;border-radius:9px;background:linear-gradient(#16395d,#071b34);color:#dceaf9;text-align:left}
+#lobby .shopCurrencies button[aria-pressed=true]{border:2px solid #ffd979;box-shadow:0 0 6px #e8b84a;background:linear-gradient(#76501c,#34230c)}
+#lobby .shopCurrencies button span{display:flex;flex-direction:column;font:700 10px/12px Arial;min-width:0}
+#lobby .shopCurrencies button b{font:900 13px/16px Arial;color:#ffe8a9;text-overflow:ellipsis;overflow:hidden}
+#lobby .shopCurrencies i{width:26px;height:26px}
+#lobby .shopBody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 235px;gap:10px}
+#lobby .shopCatalog{display:flex;flex-direction:column;min-height:0;gap:5px}
+#lobby .shopTabs{flex:none;height:37px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#lobby .shopTabs button,#lobby .shopGemHeading{display:grid;place-items:center;border:2px solid #6586aa;border-radius:8px;background:linear-gradient(#234c77,#0a203d);color:#f2f7ff;font:800 13px Georgia,serif;text-shadow:0 2px 2px #000}
+#lobby .shopTabs button[aria-pressed=true]{border-color:#ffdc73;background:linear-gradient(#94601c,#442907);box-shadow:0 0 7px #f8b63c;color:#fff5c1}
+#lobby .shopGemHeading{grid-column:1/-1}
+#lobby #shopGridCaption{font:700 10px/12px Arial;color:#a8dbf9;flex:none}
+#lobby #shopGridCaption:empty{display:none}
+#lobby .shopGrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:109px;align-content:start;gap:7px;padding:3px;scrollbar-width:thin;scrollbar-color:#b98d49 #07172e}
+#lobby .shopProduct{min-width:0;display:flex;flex-direction:column;align-items:center;padding:4px 6px;gap:3px;border:2px solid #6d9ac8;border-radius:11px;background:radial-gradient(ellipse at 50% 28%,#20558b,#091e3c 65%);box-shadow:inset 0 0 0 1px #b4d3e744,0 2px 3px #0008;color:#fff;touch-action:manipulation}
+#lobby .shopProduct.gold{background:radial-gradient(ellipse at 50% 30%,#785522,#0a2038 68%)}
+#lobby .shopProduct.gem{background:radial-gradient(ellipse at 50% 30%,#164d90,#0a2038 68%)}
+#lobby .shopProduct[aria-pressed=true]{border-color:#ffdc72;box-shadow:0 0 8px #ffb72e,inset 0 0 0 1px #ffda6e}
+#lobby .shopProductArt{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;width:100%}
+#lobby .shopProductArt svg{max-width:60px;max-height:48px;filter:drop-shadow(0 0 8px #9adfff55)}
+#lobby .shopResource{height:47px;width:47px;filter:drop-shadow(0 0 8px #bde9ff66)}
+#lobby .shopProduct strong{font:800 13px/15px Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#lobby .shopPrice{display:flex;gap:3px;align-items:center;justify-content:center;width:100%;height:25px;flex:none;border:1px solid #efb746;border-radius:7px;background:linear-gradient(#ffec9f,#e3a22c);color:#372300;font:900 13px Arial}
+#lobby .shopPrice i,#lobby .shopAction i{height:17px;width:17px}
+#lobby .shopDetail{min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;border:2px solid #ddb150;border-radius:12px;padding:7px;background:radial-gradient(ellipse at 50% 23%,#153f70,#071c36 56%);box-shadow:inset 0 0 0 1px #ffdc7440}
+#lobby #shopArt{height:81px;flex:none;display:grid;place-items:center;width:100%}
+#lobby #shopArt svg{width:89px;height:75px;filter:drop-shadow(0 0 10px #399bef80)}
+#lobby #shopArt .shopResource{width:80px;height:80px}
+#lobby #shopName{width:100%;margin:0;padding:5px 3px;border:1px solid #dcae4e;border-radius:6px;background:#0d2c50;font:800 17px/19px Georgia,serif;color:#ffe69b}
+#lobby #shopDescription{margin:0;flex:1;align-content:center;font:600 12px/15px Arial;color:#e0eaf6}
+#lobby #shopInfo{font:800 12px/14px Arial;color:#ffe69b;min-height:14px}
+#lobby #shopActions{width:100%;display:flex;flex-direction:column;gap:4px;flex:none}
+#lobby .shopAction{display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;width:100%;border:2px solid #ffe29b;border-radius:7px;background:linear-gradient(#fff2a9,#f6be32 52%,#cb8314);color:#382000;font:900 13px Arial;box-shadow:0 2px 0 #8d5310;touch-action:manipulation}
+#lobby .shopAction.poor{filter:saturate(.45)}#lobby .shopAction:disabled{color:#d2deea;background:#243c51;border-color:#65778a;box-shadow:none}
+#lobby .shopAction.conf{background:linear-gradient(#d7ffde,#68ce88);border-color:#c2ffd0}
+#lobby #lbShopMsg{height:22px;flex:none;display:flex;align-items:center;color:#ffe5a6;font:700 11px/12px Arial}
+#lobby .shopEmpty{grid-column:1/-1;grid-row:span 2;display:grid;place-items:center;padding:20px;text-align:center;border:1px dashed #6383a5;border-radius:10px;color:#d7e9fb;font:700 14px Arial}
+#lobby .shopFrame button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+#lobby .shopGrid[data-mode=gem]{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);align-content:stretch}
+#lobby .shopGrid[data-mode=gem] .shopResource{width:65px;height:65px}

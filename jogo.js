@@ -247,7 +247,6 @@ function fbBalanceActive(){return !!AUTH.v2||(!online&&!AUTH.on)}
 function fbElIcon(h){const e=FBRegras.BAL.elements[h];return e?'<img class="fbElIcon" src="imagens/elementos/'+h.toLowerCase()+'.png?v=ELE02" alt="'+e+'" title="'+e+'">':''}
 function fbElAffinity(h){const b=FBRegras.BAL,w=b.wins[h],l=Object.keys(b.wins).find(k=>b.wins[k]===h);if(!w||!l)return '';return '<span class="fbElAffinity">'+fbElIcon(h)+'<b>'+b.elements[h]+'</b></span><span class="fbElPair"><span class="fbElPlus">+10% '+b.elements[w]+'</span><span class="fbElMinus">−10% '+b.elements[l]+'</span></span>'}
 function fbElMatch(h,opp){const b=FBRegras.BAL,m=b.element(h,opp),pct=m>1?'+10% DANO':m<1?'−10% DANO':'0% · NEUTRO';return '<span class="fbElAffinity">'+fbElIcon(h)+'<span>'+b.elements[h]+'</span></span><span class="fbElMatch '+(m>1?'fbElPlus':m<1?'fbElMinus':'fbElNeutral')+'">'+pct+'</span>'}
-function fbElQuartel(h){const e=document.getElementById('lbQSub');if(!e||!FBRegras.BAL.elements[h])return;e.innerHTML=fbElAffinity(h);e.classList.add('fbElQuartel')}
 function fbElHud(){for(const [sd,el] of [['player',hudPName],['enemy',hudEName]]){const h=fbBalanceHero(sd),active=fbBalanceActive()&&FBRegras.BAL.elements[h];let img=el.previousElementSibling;if(!img||!img.classList.contains('fbElHudIcon')){if(!active)continue;img=document.createElement('img');img.className='fbElHudIcon';el.before(img)}img.hidden=!active;if(active){const opp=fbBalanceHero(sd==='player'?'enemy':'player'),m=FBRegras.BAL.element(h,opp),t=FBRegras.BAL.elements[h]+' · '+(m>1?'+10% dano':m<1?'−10% dano':'neutro');if(img.dataset.hero!==h){img.src='imagens/elementos/'+h.toLowerCase()+'.png?v=ELE02';img.dataset.hero=h}img.alt=t;img.title=t}}}
 function fbBalanceHero(side){return fbCryonSide(side)?'Cryon':hpHeroOf(side)}
 let fbFreeze={player:0,enemy:0};
@@ -3634,7 +3633,7 @@ const NET_CFG={
   url:'https://ebwrbnkpujhadeapfxar.supabase.co',
   key:'sb_publishable_NyxjlcS2cteIykrL8Bz4Sg_fHKRKRxT',   // chave PÚBLICA (pode ficar no HTML). NUNCA ponha aqui a chave secreta nem a senha do banco.
   lib:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  build:'V150-COM05E.1',
+  build:'V151-COM05H-FINAL',
   ver:'V149'                                               // os dois aparelhos precisam estar na mesma versão
 };
 const NET={id:Math.random().toString(36).slice(2,10),sb:null,ch:null,code:'',host:false,role:'',state:'idle',seq:0,exp:1,q:[],gapSince:0,
@@ -4007,132 +4006,16 @@ function hudCardSet(pre,d){
 function hudLayout(nLeft,nRight){hudTeamP.classList.toggle('duo',nLeft>1);hudTeamE.classList.toggle('duo',nRight>1)}   // 1 = como hoje | 2 = dois cartões lado a lado
 
 // ===================================================================================================================
-// TELA DE ABERTURA em camadas: fundo e pilotos, emblema (imagens/abertura_emblema.png) e logotipo em curvas (SVG); partículas, dicas, barra de carregamento e "TOQUE PARA COMEÇAR".
-// O toque libera o áudio do navegador (a música do menu começa aqui).
-// ===================================================================================================================
-const ABERTURA_TELA_CHEIA=false,ABERTURA_MIN_MS=1500,ABERTURA_INTRO_MS=3900,ABERTURA_AUTO_AVANCA=true,ABERTURA_AUTO_MS=1400;   // V102: AUTO_AVANCA = com o toque inicial (que libera a musica) a abertura segue sozinha para o menu AUTO_MS depois do fim da entrada; false = pede outro toque no fim   // INTRO_MS = duração da entrada (o "toque para começar" aparece depois dela; tocar antes, com tudo carregado, já começa)   // ABERTURA_TELA_CHEIA=true: no celular, o toque também pede tela cheia e horizontal
-const SPLASH_PRELOAD=["imagens/abertura_fundo.jpg","imagens/abertura_emblema.png","imagens/abertura_piloto_m.png","imagens/abertura_piloto_f.png","imagens/avatar_piloto_m.png","imagens/avatar_piloto_f.png","imagens/piloto_m_corpo.png","imagens/piloto_f_corpo.png","imagens/lapide.png","imagens/emoji_risada.png","imagens/ic_mira.png","imagens/ic_normal_kaelen.png","imagens/ic_especial_kaelen.png","imagens/item_bomba.png","imagens/item_chip_ataque.png","imagens/item_chip_defesa.png","imagens/item_escudo.png","imagens/item_kit_socorro.png","imagens/proj_missil.png","imagens/proj_missil_grande.png","imagens/proj_dolmen_pedra.png","imagens/proj_dolmen_rocha.png","imagens/proj_vespera_ferrao.png","imagens/proj_vespera_especial.png","imagens/seu_turno_centrado.png","imagens/proj_zephyron_plasma.png","imagens/proj_zephyron_especial.png","imagens/ic_normal_zephyron.png","imagens/ic_especial_zephyron.png","imagens/modular/ignarok_v01_atlas.png","imagens/modular/pilotos_v01_atlas.png","imagens/modular/cards/ignarok_m.png","imagens/modular/cards/ignarok_f.png","imagens/modular/cards/ignarok_solo.png","imagens/modular/lithorn_v01_atlas.png","imagens/modular/cards/lithorn_m.png","imagens/modular/cards/lithorn_f.png","imagens/modular/cards/lithorn_solo.png","imagens/modular/venex_v01_atlas.png","imagens/modular/cards/venex_m.png","imagens/modular/cards/venex_f.png","imagens/modular/cards/venex_solo.png","imagens/modular/zephy_v01_atlas.png","imagens/modular/cards/zephy_m.png","imagens/modular/cards/zephy_f.png","imagens/modular/cards/zephy_solo.png","imagens/modular/cryon_v01_atlas.png","imagens/modular/cards/cryon_m.png","imagens/modular/cards/cryon_f.png","imagens/modular/cards/cryon_solo.png"];
-(function(){
-  const sp=document.getElementById('splash');if(!sp)return;
-  const q=new URLSearchParams(location.search);
-  if(q.get('sala')||q.has('pular')){sp.style.display='none';return}      // link de sala e ?pular: sem abertura
-  const $=id=>document.getElementById(id);
-  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,touch=matchMedia('(pointer:coarse)').matches;
-  $('abVer').textContent=NET_CFG.build;$('abCredVer').textContent=NET_CFG.build;
-  const fill=$('abBarFill'),tx=$('abLoadTx'),tap=$('abTap'),tipEl=$('abTip'),cred=$('abCred'),bg=$('abBg'),lg=$('abLogo');
-  tap.textContent=touch?'TOQUE PARA COMEÇAR':'CLIQUE PARA COMEÇAR';
-  // ----- créditos -----
-  $('abCredBtn').addEventListener('click',e=>{e.stopPropagation();cred.classList.add('show')});
-  cred.addEventListener('click',e=>{e.stopPropagation();if(e.target===cred||e.target.closest('button'))cred.classList.remove('show')});
-  // ----- V100: botao de musica da abertura (liga/desliga a musica do menu) -----
-  const abSnd=$('abSnd'),ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.6a5 5 0 0 1 0 6.8"/><path d="M19.2 6a8.6 8.6 0 0 1 0 12"/></svg>',ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>';
-  const abSndUi=()=>{const on=!!SNDCFG.music;abSnd.innerHTML=on?ICON_ON:ICON_OFF;abSnd.setAttribute('aria-pressed',on?'true':'false')};
-  abSnd.addEventListener('click',e=>{e.stopPropagation();SNDCFG.music=!SNDCFG.music;if(SNDCFG.music&&SNDCFG.musicVol<.02)SNDCFG.musicVol=.6;sndApply();abSndUi()});
-  abSndUi();
-  // ----- V102: a MUSICA precisa tocar DURANTE a abertura. Os navegadores so liberam o som depois do 1o toque: se o autoplay for bloqueado,
-  // a abertura espera 1 toque (TOQUE PARA COMEÇAR) e so entao entra com a musica; se o navegador/app deixar tocar sozinho (ou a musica estiver desligada), nao pede toque. -----
-  let gated=false,gateDone=false,gateOpen=()=>{};const gateP=new Promise(r=>{gateOpen=r});
-  const tryAuto=()=>new Promise(res=>{const a=MUS.el.intro;if(!SNDCFG.music||!a){res(true);return}let to=setTimeout(()=>res(true),1500);   // o bloqueio de autoplay rejeita NA HORA; se nada rejeitou em 1,5 s o arquivo so esta carregando (libera, sem pedir toque a toa)
-    try{const p=a.play();if(p&&p.then)p.then(()=>{clearTimeout(to);res(true)}).catch(()=>{clearTimeout(to);res(false)});else{clearTimeout(to);res(!a.paused)}}catch(_){clearTimeout(to);res(false)}});
-  const openGate=()=>{if(!gated||gateDone)return;gateDone=true;sp.classList.remove('gate');try{sndUnlock();musSync()}catch(_){}gateOpen()};
-  tryAuto().then(ok=>{if(ok){gateOpen();return}gated=true;sp.classList.add('gate','gated')});
-  // ----- carregamento real (mesma lista de arquivos de antes) -----
-  let ready=false,done=false,skipped=false,raf=0,introT0=0,introEnd=Infinity;
-  const t0=performance.now(),total=ASSETS.length+SPLASH_PRELOAD.length;let n=0;
-  const tick=()=>{n++;const p=Math.min(1,n/total);fill.style.width=(p*100).toFixed(0)+'%';tx.textContent='CARREGANDO... '+(p*100).toFixed(0)+'%'};
-  assetsPromise=Promise.all(ASSETS.map(a=>loadImageAsset(...a).then(r=>{tick();return r}))).then(()=>{assetsReady=assetFailures.length===0;return assetsReady});
-  const extra=SPLASH_PRELOAD.map(u=>new Promise(res=>{const im=new Image();im.onload=im.onerror=()=>{tick();res()};im.src=u}));
-  const schedTap=()=>{if(!ready||!introT0)return;setTimeout(()=>{if(done)return;if(ABERTURA_AUTO_AVANCA&&gated){setTimeout(()=>{if(!done)go()},ABERTURA_AUTO_MS)}else sp.classList.add('tap')},Math.max(0,introEnd-performance.now())+30)};
-  const finish=()=>{if(ready)return;ready=true;fill.style.width='100%';sp.classList.add('ready');schedTap()};
-  Promise.all([assetsPromise,...extra]).then(()=>setTimeout(finish,Math.max(0,ABERTURA_MIN_MS-(performance.now()-t0))));
-  setTimeout(finish,15000);   // rede lenta: libera o toque mesmo assim (o jogo avisa se faltar alguma imagem)
-  // ----- dicas (todas conferidas com as regras do jogo) -----
-  const TIPS=['Puxe para trás em qualquer ponto da tela, como um estilingue: a direção dá o ângulo e o tamanho dá a força.',
-    'Tiros que sobem mais alto causam mais dano: até o dobro.',
-    'A cada turno o especial ganha 1 carga. Com 3 cargas você solta o especial.',
-    'A névoa do Venex cobra o dano ao fim do seu turno: saia da área antes de passar a vez.',
-    'O escudo bloqueia um golpe inteiro. Guarde-o para o especial do oponente.',
-    'Cuidado com os buracos: cair no vazio encerra a partida na hora.',
-    'O Lithorn é o mais lento, mas é quase impossível de derrubar.'];
-  let ti=Math.floor(Math.random()*TIPS.length);
-  const showTip=()=>{tipEl.classList.remove('on');setTimeout(()=>{tipEl.innerHTML='<b>DICA</b>'+TIPS[ti%TIPS.length];ti++;tipEl.classList.add('on')},reduce?0:380)};
-  showTip();const tipT=setInterval(()=>{if(done||ready)return;showTip()},3800);
-  // ----- partículas (poeira dos heróis, faíscas do emblema e brilhos flutuantes) -----
-  const cv=$('abFx'),g=cv.getContext('2d');let W=0,H=0;const P=[];
-  const size=()=>{const r=sp.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)};
-  size();window.addEventListener('resize',size);
-  // sprites de brilho pré-desenhados (desenhar uma imagem pronta custa bem menos que criar um gradiente por partícula)
-  const spr={};const sprite=(c)=>{if(spr[c])return spr[c];const s=document.createElement('canvas');s.width=s.height=64;const x=s.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);
-    gr.addColorStop(0,'rgba('+c+',1)');gr.addColorStop(.35,'rgba('+c+',.55)');gr.addColorStop(1,'rgba('+c+',0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return spr[c]=s};
-  ['255,196,90','120,226,255','230,212,176','255,214,120','140,236,255'].forEach(sprite);
-  const mote=init=>({k:'m',x:Math.random()*W,y:init?Math.random()*H:H+10,r:Math.random()*2.2+.6,vy:Math.random()*.5+.15,vx:(Math.random()-.5)*.25,ph:Math.random()*6.28,c:Math.random()<.75?'255,196,90':'120,226,255'});
-  for(let i=0;i<(reduce?12:38);i++)P.push(mote(true));
-  const dust=h=>{if(reduce||skipped||h.dataset.dust==='0')return;const r=h.getBoundingClientRect(),fx=r.left+r.width/2,fy=r.bottom-r.height*.035,s=h.dataset.side==='r'?-1:1;
-    for(let i=0;i<12;i++)P.push({k:'d',x:fx+(Math.random()-.5)*r.width*.5,y:fy+(Math.random()-.5)*6,vx:(Math.random()-.3)*2.4*s,vy:-Math.random()*.9,r:5+Math.random()*10,l:0,max:44+Math.random()*34})};
-  const burst=()=>{if(reduce||skipped)return;const e=$('abEmb').getBoundingClientRect(),cx=e.left+e.width/2,cy=e.top+e.height*.5;
-    for(let i=0;i<40;i++){const a=Math.random()*6.283,v=1.6+Math.random()*5.6;P.push({k:'s',x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.4,r:1+Math.random()*2.2,l:0,max:26+Math.random()*34,c:Math.random()<.65?'255,214,120':'140,236,255'})}};
-  // ----- parallax: mouse no desktop; no celular, um balanço lento e automático -----
-  let mx=0,my=0,tx_=0,ty_=0;
-  sp.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;tx_=(e.clientX/W-.5)*2;ty_=(e.clientY/H-.5)*2},{passive:true});
-  const hp=[...sp.querySelectorAll('.abHp')],depth=hp.map(el=>+el.parentNode.dataset.dep||.5);
-  let lastT=performance.now(),ema=16.7,tapT=0,lite=false;
-  const frame=()=>{
-    if(done)return;
-    const now=performance.now(),t=now/1000,dt=now-lastT;lastT=now;
-    if(!lite&&sp.classList.contains('tap')&&dt<600){if(!tapT)tapT=now;ema=ema*.85+dt*.15;if(now-tapT>2500&&ema>36){lite=true;sp.classList.add('lite');P.splice(0,P.length-8)}}   // parada há 2,5 s e abaixo de ~28 quadros/s: liga o modo econômico
-    if(!reduce&&!lite){
-      if(!touch){mx+=(tx_-mx)*.06;my+=(ty_-my)*.06}else{mx=Math.sin(t*.35)*.55;my=Math.cos(t*.27)*.25}
-      const k=Math.min(W,H*1.8)/900;
-      bg.style.transform='translate3d('+(-mx*14*k).toFixed(2)+'px,'+(-my*8*k).toFixed(2)+'px,0)';
-      for(let i=0;i<hp.length;i++){const d=depth[i];hp[i].style.transform='translate3d('+(-mx*34*d*k).toFixed(2)+'px,'+(-my*14*d*k).toFixed(2)+'px,0)'}
-      lg.style.transform='translate3d('+(mx*6*k).toFixed(2)+'px,'+(my*4*k).toFixed(2)+'px,0)';
-    }
-    g.clearRect(0,0,W,H);
-    for(let i=P.length-1;i>=0;i--){const p=P[i];
-      if(p.k==='m'){g.globalCompositeOperation='lighter';p.y-=p.vy;p.x+=p.vx+Math.sin(t*1.3+p.ph)*.18;if(p.y<-12)Object.assign(p,mote(false));
-        const a=(.28+.5*Math.abs(Math.sin(t*1.7+p.ph)))*Math.min(1,(H-p.y)/(H*.25))*Math.min(1,Math.max(0,p.y/(H*.2))),R=p.r*4.2;g.globalAlpha=Math.min(1,a);g.drawImage(spr[p.c],p.x-R,p.y-R,R*2,R*2)}
-      else if(p.k==='d'){p.l++;if(p.l>p.max){P.splice(i,1);continue}const u=p.l/p.max;p.x+=p.vx*(1-u);p.y+=p.vy*(1-u)-.12;g.globalCompositeOperation='source-over';
-        const rr=p.r*(1+u*1.7);g.globalAlpha=.42*(1-u);g.drawImage(spr['230,212,176'],p.x-rr,p.y-rr,rr*2,rr*2)}
-      else{p.l++;if(p.l>p.max){P.splice(i,1);continue}const u=p.l/p.max;p.x+=p.vx;p.y+=p.vy;p.vx*=.965;p.vy=p.vy*.965+.06;g.globalCompositeOperation='lighter';
-        const rr=p.r*4*(1-u*.6);g.globalAlpha=1-u;g.drawImage(spr[p.c],p.x-rr,p.y-rr,rr*2,rr*2)}
-    }
-    g.globalAlpha=1;g.globalCompositeOperation='source-over';raf=requestAnimationFrame(frame)};
-  frame();
-  // ----- V100: pilotos da abertura (pulinho ao toque, pulos aleatorios e comemoracao do logotipo) -----
-  const pilots=[...sp.querySelectorAll('.abP')];let nextHop=Infinity;
-  const sparkle=(x,y,n)=>{if(reduce||skipped)return;for(let i=0;i<n;i++){const a=Math.random()*6.283,v=1.4+Math.random()*4.6;P.push({k:'s',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.1,r:1+Math.random()*2.2,l:0,max:26+Math.random()*34,c:Math.random()<.65?'255,214,120':'140,236,255'})}};
-  const hop=(h,fx)=>{const j=h.querySelector('.abHj');if(!j)return;j.classList.remove('hop');void j.offsetWidth;j.classList.add('hop');if(fx){const r=h.getBoundingClientRect();sparkle(r.left+r.width/2,r.top+r.height*.4,22)}};
-  const pilotAt=(x,y)=>{for(const h of pilots){if(!h.classList.contains('in'))continue;const r=h.getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return h}return null};
-  const celebrate=()=>{if(done)return;pilots.forEach((h,i)=>setTimeout(()=>hop(h,true),i*90));const r=lg.getBoundingClientRect();sparkle(r.left+r.width/2,r.top+r.height*.55,46)};
-  const hopT=setInterval(()=>{if(done){clearInterval(hopT);return}if(!ready||reduce||lite)return;const t=performance.now();if(nextHop===Infinity){nextHop=t+900;return}if(t<nextHop)return;const on=pilots.filter(h=>h.classList.contains('in'));if(on.length)hop(on[(Math.random()*on.length)|0],false);nextHop=t+1800+Math.random()*1400},400);
-  // ----- linha do tempo da entrada -----
-  const loadP=u=>new Promise(res=>{const i=new Image();i.onload=i.onerror=()=>res();i.src=u});
-  const introGo=gateP.then(()=>Promise.race([Promise.all([loadP('imagens/abertura_fundo.jpg'),loadP('imagens/abertura_emblema.png')]),new Promise(r=>setTimeout(r,3000))])).then(()=>{
-    introT0=performance.now();introEnd=introT0+(reduce?900:ABERTURA_INTRO_MS);sp.classList.add('play');schedTap();
-    if(!reduce){setTimeout(burst,1700);setTimeout(celebrate,3300)}});
-  sp.querySelectorAll('.abH').forEach(h=>{
-    const im=h.querySelector('img'),dl=+h.dataset.dl||0,dec=(im.decode?im.decode():Promise.resolve()).catch(()=>{});
-    Promise.all([introGo,dec]).then(()=>{
-      const wait=reduce?0:Math.max(0,introT0+dl-performance.now());
-      setTimeout(()=>{h.classList.add('in','idle');setTimeout(()=>dust(h),850)},wait)})});
-  const skipIntro=()=>{if(skipped)return;skipped=true;sp.classList.add('play');introEnd=Math.min(introEnd,performance.now()+500);schedTap();sp.querySelectorAll('.abH').forEach(h=>h.classList.add('in','idle'));
-    requestAnimationFrame(()=>{try{sp.getAnimations({subtree:true}).forEach(a=>{const t=a.effect&&a.effect.getComputedTiming();if(t&&t.iterations!==Infinity)a.finish()})}catch(_){}})};
-  // ----- começar -----
-  function go(e){
-    if(!ready||done)return;
-    if(e&&e.target&&e.target.closest&&e.target.closest('.abNoGo'))return;
-    done=true;
-    try{sndUnlock();musSync()}catch(_){}
-    try{pilots.forEach((h,i)=>setTimeout(()=>hop(h,true),i*70))}catch(_){}
-    if(ABERTURA_TELA_CHEIA&&touch){try{const el=document.documentElement;(el.requestFullscreen||el.webkitRequestFullscreen||(()=>{})).call(el)}catch(_){}try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(_){}}
-    bg.style.transform='';lg.style.transform='';hp.forEach(el=>el.style.transform='');
-    sp.classList.add('out');cancelAnimationFrame(raf);clearInterval(tipT);
-    setTimeout(()=>{sp.style.display='none';window.removeEventListener('resize',size)},780);   // o 'clique' do mesmo toque não pode cair num botão do menu que está embaixo: a abertura segura o toque até sumir
-  }
-  sp.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('.abNoGo'))return;if(gated&&!gateDone){openGate();return}const ph=pilotAt(e.clientX,e.clientY);if(ph){hop(ph,true);if(!ready)return}if(!ready&&!done)skipIntro();go(e)});
-  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&cred.classList.contains('show')){cred.classList.remove('show');return}if(gated&&!gateDone&&e.key!=='Tab'&&e.key!=='Escape'){openGate();return}if(!done&&ready&&e.key!=='Tab')go(e)});
-})();
-
+// Abertura oficial: apresentação isolada; áudio, carregamento e sessão continuam no jogo.
+const SPLASH_PRELOAD=["imagens/abertura_fundo.jpg","imagens/avatar_piloto_m.png","imagens/avatar_piloto_f.png","imagens/piloto_m_corpo.png","imagens/piloto_f_corpo.png","imagens/lapide.png","imagens/emoji_risada.png","imagens/ic_mira.png","imagens/ic_normal_kaelen.png","imagens/ic_especial_kaelen.png","imagens/item_bomba.png","imagens/item_chip_ataque.png","imagens/item_chip_defesa.png","imagens/item_escudo.png","imagens/item_kit_socorro.png","imagens/proj_missil.png","imagens/proj_missil_grande.png","imagens/proj_dolmen_pedra.png","imagens/proj_dolmen_rocha.png","imagens/proj_vespera_ferrao.png","imagens/proj_vespera_especial.png","imagens/seu_turno_centrado.png","imagens/proj_zephyron_plasma.png","imagens/proj_zephyron_especial.png","imagens/ic_normal_zephyron.png","imagens/ic_especial_zephyron.png","imagens/modular/ignarok_v01_atlas.png","imagens/modular/pilotos_v01_atlas.png","imagens/modular/cards/ignarok_m.png","imagens/modular/cards/ignarok_f.png","imagens/modular/cards/ignarok_solo.png","imagens/modular/lithorn_v01_atlas.png","imagens/modular/cards/lithorn_m.png","imagens/modular/cards/lithorn_f.png","imagens/modular/cards/lithorn_solo.png","imagens/modular/venex_v01_atlas.png","imagens/modular/cards/venex_m.png","imagens/modular/cards/venex_f.png","imagens/modular/cards/venex_solo.png","imagens/modular/zephy_v01_atlas.png","imagens/modular/cards/zephy_m.png","imagens/modular/cards/zephy_f.png","imagens/modular/cards/zephy_solo.png","imagens/modular/cryon_v01_atlas.png","imagens/modular/cards/cryon_m.png","imagens/modular/cards/cryon_f.png","imagens/modular/cards/cryon_solo.png"];
+RiseOfRidersOpening.init({
+  build: NET_CFG.build,
+  preload: preloadAssets,
+  extra: SPLASH_PRELOAD,
+  musicEnabled: () => !!SNDCFG.music,
+  toggleMusic: () => { SNDCFG.music=!SNDCFG.music; if(SNDCFG.music&&SNDCFG.musicVol<.02)SNDCFG.musicVol=.6; sndApply(); },
+  onStart: () => { sndUnlock(); musSync(); }
+});
 
 // ===================================================================================================================
 // V46 · BLOCO 2 — ILHAS QUE DESABAM (Céus de Adium)
@@ -4755,13 +4638,12 @@ const LB_INFO={Ignarok:{nm:'IGNAROK',tag:'BLINDADO'},Lithorn:{nm:'LITHORN',tag:'
 const MAST_NEXT=[300,400,500,650,800,1000,1200,1500,1800];   // 10 níveis: Bronze I-III, Prata I-III, Ouro I-III, Mestre (total 8.150)
 const MAST_T=[['BRONZE','#e3a36a','#7a4a22','linear-gradient(90deg,#c07a3f,#f0b47c)'],['PRATA','#f4f6f8','#5d6772','linear-gradient(90deg,#cbd5e1,#f8fafc)'],['OURO','#fff2a8','#b07d0a','linear-gradient(90deg,#f5b82e,#ffe58a)'],['MESTRE','#ffd0f0','#8a1238','linear-gradient(90deg,#ff5f8f,#ffd166)']];
 function mastRank(mp){let i=0,base=0;while(i<MAST_NEXT.length&&mp>=base+MAST_NEXT[i]){base+=MAST_NEXT[i];i++}const max=i>=MAST_NEXT.length,t=Math.min(3,Math.floor(i/3));return{i,t,name:max?'MESTRE':MAST_T[t][0]+' '+PROG_ROM[i%3],into:mp-base,need:max?0:MAST_NEXT[i],max}}
-const LB={mode:'ai',mail:null,toastT:0,play:'',cryon:false}; // CM01: seleção transitória, não perfil.
+const LB={mode:'ai',toastT:0,play:'',cryon:false}; // CM01: seleção transitória, não perfil.
 const $lb=id=>document.getElementById(id);
 function lbFmt(n){return(n||0).toLocaleString('pt-BR')}
 function lbToast(t){const e=$lb('lbToast');e.textContent=t;e.classList.add('show');clearTimeout(LB.toastT);LB.toastT=setTimeout(()=>e.classList.remove('show'),1800)}
 function lbFit(){const st=$lb('lbStage');if(!st)return;const k=Math.min(window.innerWidth/844,window.innerHeight/390);st.style.setProperty('--lbk',Math.max(.3,k).toFixed(4))}
 function lbHeroStats(h){return PROG.heroes[h]||{mp:0,g:0,w:0,b:0}}
-function lbMedalSvg(t,i,sfx){const T=MAST_T[t],rom=t===3?'★':PROG_ROM[i%3],id='lbmg'+t+(sfx||'');return '<svg viewBox="0 0 30 34" width="26" height="30"><defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+T[1]+'"/><stop offset="1" stop-color="'+T[2]+'"/></linearGradient></defs><path d="M15 1l13 6v10c0 8-6 13-13 16C8 30 2 25 2 17V7z" fill="url(#'+id+')" stroke="#3a2306" stroke-width="1.5"/><text x="15" y="22" text-anchor="middle" font-size="12" font-family="Georgia" font-weight="900" fill="#2b2016">'+rom+'</text></svg>'}
 // V149-UI01 — prévias de repouso; camada de apresentação, independente da partida.
 const FB_UI_PREVIEWS=new Map(),FB_UI_RUNTIME=new Map();
 let fbUiRaf=0,fbUiLast=-Infinity,fbUiInstalled=false;
@@ -4851,65 +4733,13 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
   function lbRenderHero(dir){
     const mnt=lbMount(),img=$lb('lbQHero');
     img.style.setProperty('--dx',(dir||0)*24+'px');img.classList.remove('swap');if(dir){void img.offsetWidth;img.classList.add('swap')}
-    const pill=document.querySelector('#lobby .lbPill'),det=$lb('lbDetBtn');
-    if(LB.cryon){
-      const pilot=myPilot();img.src=stageOf('Cryon',null,pilot);fbUiBind(img,'Cryon',pilot,true,'quartel');
-      $lb('lbQName').textContent='CRYON';fbElQuartel('Cryon');
-      if(pill)pill.style.display='';const m=mastRank(lbHeroStats('Cryon').mp);$lb('lbMedalS').innerHTML=lbMedalSvg(m.t,m.i,'s');$lb('lbPillTx').textContent='MAESTRIA '+m.name;det.textContent='TROCAR MONTARIA';
-      // FB_UI handles the idle preview and card fallback. Asset failures cannot overwrite elemental metadata.
-      return;
-    }
-    if(!mnt){   // só o piloto
-      fbUiRemove(img);img.src='imagens/piloto_'+myPilot()+'_corpo.png';
-      $lb('lbQName').textContent=(PROG.name||'PILOTO').toUpperCase();
-      if(pill)pill.style.display='none';$lb('lbQSub').classList.remove('fbElQuartel');$lb('lbQSub').textContent='SEM MONTARIA EQUIPADA';
-      det.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#3a2306" stroke-width="3" stroke-linecap="round"/></svg>ESCOLHER MONTARIA';
-      return;
-    }
-    if(pill)pill.style.display='';
-    const h=mnt,inf=LB_INFO[h],m=mastRank(lbHeroStats(h).mp),role=(HERO_ROLE[h]||'').toUpperCase();
-    img.src=stageOf(h);fbUiBind(img,h,myPilot(),true,'quartel');
-    $lb('lbQName').textContent=inf.nm;
-    fbElQuartel(h);
-    $lb('lbMedalS').innerHTML=lbMedalSvg(m.t,m.i,'s');$lb('lbPillTx').textContent='MAESTRIA '+m.name;
-    det.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16M9 4l-4 4 4 4M15 12l4 4-4 4" fill="none" stroke="#3a2306" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>TROCAR MONTARIA';
+    const hero=LB.cryon?'Cryon':mnt,pilot=myPilot();
+    if(hero){img.src=hero==='Cryon'?stageOf(hero,null,pilot):stageOf(hero);fbUiBind(img,hero,pilot,true,'quartel')}
+    else{fbUiRemove(img);img.src='imagens/piloto_'+pilot+'_corpo.png'}
+    $lb('lbHeroWrap').setAttribute('aria-label',hero?'Montaria '+hero+' — escolher montaria':'Escolher montaria');
   }
-  // V89: janela ESCOLHER MONTARIA
-  function mtOpen(){if(!$lb('lbMount'))mtBuild();mtRender();lbOpen('lbMount')}
-  function mtBuild(){
-    const css=document.createElement('style');css.textContent='#lobby .lbMtBox{width:720px;padding:12px 14px 14px;display:flex;flex-direction:column;gap:9px}'
-      +'#lobby .lbMtGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}'
-      +'#lobby .mtC{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 5px 8px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,214,120,.2);cursor:pointer;color:#eef6ff;font-family:inherit}'
-      +'#lobby .mtC:focus-visible{outline:2px solid #ffd166}#lobby .mtC.eq{border-color:#86efac;box-shadow:0 0 0 1px rgba(134,239,172,.4) inset,0 0 14px rgba(134,239,172,.25)}'
-      +'#lobby .mtC .im{width:100%;height:92px;display:flex;align-items:flex-end;justify-content:center}#lobby .mtC img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}'
-      +'#lobby .mtC b{font:900 12.5px Georgia,serif;letter-spacing:.05em;color:#f6d98e}#lobby .mtC small{font:700 8.5px Arial;letter-spacing:.08em;color:#9fb3c8;text-align:center}'
-      +'#lobby .mtC .bt{margin-top:4px;width:94%;height:24px;border-radius:8px;font:900 10px Arial;letter-spacing:.06em;display:flex;align-items:center;justify-content:center;color:#2a1205;background:linear-gradient(180deg,#fff1b0,#ffd166 40%,#e5932a);box-shadow:0 2px 0 #6b3a08}'
-      +'#lobby .mtC.eq .bt{background:rgba(134,239,172,.15);color:#86efac;box-shadow:none;border:1px solid rgba(134,239,172,.5)}'
-      +'#lobby .mtFoot{display:flex;gap:8px;align-items:center;justify-content:space-between}#lobby .mtFoot small{font:600 10.5px Arial;color:#b9c4da}'
-      +'#lobby .mtNone{border:1px solid rgba(255,214,120,.5);background:rgba(0,0,0,.3);color:#ffe7a8;border-radius:9px;padding:6px 12px;font:800 10px Arial;letter-spacing:.06em}';
-    document.head.appendChild(css);
-    const d=document.createElement('div');d.className='lbOv';d.id='lbMount';
-    d.innerHTML='<div class="lbMtBox lbBrass"><button type="button" class="lbClose" aria-label="Fechar">✕</button><h2>ESCOLHER MONTARIA</h2>'
-      +'<div class="lbMtGrid" id="lbMtGrid"></div><div class="fbElCycle" id="fbElCycle"></div><div class="mtFoot"><small>Sem montaria equipada, o JOGAR sorteia uma para você.</small><button type="button" class="mtNone" id="lbMtNone">FICAR SEM MONTARIA</button></div></div>';
-    $lb('lbStage').appendChild(d);
-    const cycle=['Ignarok','Venex','Lithorn','Zephy','Cryon','Ignarok'];$lb('fbElCycle').innerHTML='<span>Vantagem elemental:</span>'+cycle.map(h=>fbElIcon(h)).join('<span class="fbElArrow">›</span>')+'<span>+10% dano · inverso −10% · demais neutros</span>';
-    d.addEventListener('click',e=>{if(e.target===d)lbClose('lbMount')});d.querySelector('.lbClose').addEventListener('click',()=>lbClose('lbMount'));
-    $lb('lbMtNone').addEventListener('click',()=>{mtEquip('')});
-    $lb('lbMtGrid').addEventListener('click',e=>{const c=e.target.closest('.mtC');if(c)mtEquip(c.dataset.h)});
-  }
-  // V106: nos cards de ESCOLHER MONTARIA aparece so a montaria (camada de tras + camada da frente, sem o piloto).
-  // Montarias que ainda nao tem as camadas separadas (Lithorn, Zephy) continuam com a imagem do card.
-  function mtRender(){
-    const cur=LB.cryon?'Cryon':lbMount();
-    $lb('lbMtGrid').innerHTML=LB_HEROES.map(h=>{const inf=LB_INFO[h],m=mastRank(lbHeroStats(h).mp),eq=h===cur;
-      return '<button type="button" class="mtC'+(eq?' eq':'')+'" data-h="'+h+'"><div class="im"><img data-mo="'+h+'" src="'+stageOf(h,null,'solo')+'" alt=""></div><b>'+inf.nm+'</b><small>'+'MAESTRIA '+m.name+'</small><span class="bt">'+(eq?'✓ EQUIPADA':'EQUIPAR')+'</span></button>'}).join('')+'<button type="button" class="mtC'+(LB.cryon?' eq':'')+'" data-h="Cryon"><div class="im"><img data-cryon src="'+stageOf('Cryon',null,'solo')+'" alt="Cryon"></div><b>CRYON</b><small>MAESTRIA '+mastRank(lbHeroStats('Cryon').mp).name+'</small><span class="bt">'+(LB.cryon?'✓ SELECIONADA':'SELECIONAR')+'</span></button>';
-    $lb('lbMtGrid').querySelectorAll('.mtC').forEach(c=>{const v=document.createElement('div');v.className='fbElCard';v.innerHTML=fbElAffinity(c.dataset.h);c.querySelector('b').after(v)});
-    const cp=$lb('lbMtGrid').querySelector('[data-cryon]'),pilot=myPilot();
-    fbUiBind(cp,'Cryon',pilot,false,'selecao');fbCryonWarm(true);Promise.resolve(FB_CRYON_VIS.pending).then(()=>{if(cp&&cp.isConnected){const card=fbCryonPreview(pilot);if(!card)cp.setAttribute('alt','Cryon')}});
-    $lb('lbMtGrid').querySelectorAll('img[data-mo]').forEach(im=>{const h=im.dataset.mo;fbUiBind(im,h,pilot,false,'selecao');});   // V106
-    $lb('lbMtNone').style.display=cur?'':'none';
-    $lb('lbMount').querySelector('.mtFoot small').textContent=LB.cryon?'Cryon disponível no treino e multiplayer V2.':'Sem montaria equipada, o JOGAR sorteia uma para você.';
-  }
+  // Apresentação unificada; equipar continua no controlador oficial abaixo.
+  function mtOpen(tab='montarias'){MountPanel.open(tab)}
   function mtEquip(h){
     if(h==='Cryon'){
       if(FB_ZEPHY_VIS.disabled||AUTH.on){lbToast('Cryon indisponível nesta sessão');return}
@@ -4930,7 +4760,7 @@ function lbRender(){
   const sg=Math.max(0,(PROG.games|0)-(PROG.tg|0)),sw=Math.min(sg,Math.max(0,(PROG.wins|0)-(PROG.tw|0)));   // Compatibilidade: desconta apenas contadores históricos do aparelho; nenhum novo registro de treino.
   const L=Math.max(0,sg-sw);$lb('lbG').textContent=sg;$lb('lbW').textContent=sw;$lb('lbL').textContent=L;$lb('lbR').textContent=sg?Math.round(sw/sg*100)+'%':'–';
   progBadge($lb('lbSBadge'),r,true);$lb('lbSRk').textContent=r.name.toUpperCase();$lb('lbSXp').textContent=lbFmt(PROG.xp)+' XP no total';
-  const un=COMUNICADOS.filter(c=>PROG.read.indexOf(c.id)<0).length,b=$lb('lbMailBadge');b.textContent=un;b.classList.toggle('zero',!un);
+  MailPanel.badge();
   lbRenderHero(0);lbRenderMode();
   if(!PROG.pilot||!PROG.name)pilOpen();
 }
@@ -4938,16 +4768,8 @@ function lbRenderMode(){
   document.querySelectorAll('#lobby .lbMode').forEach(e=>{const sel=e.dataset.mode===LB.mode,t=e.querySelector('.tag');e.classList.toggle('sel',sel);
     if(t){if(sel){t.className='tag tSel';t.textContent='✓ SELECIONADO'}else if(e.dataset.ttxt){t.className='tag '+e.dataset.tcls;t.innerHTML=e.dataset.ttxt}else{t.className='tag';t.textContent=''}}});
 }
-function lbOpen(id){$lb(id).classList.add('show');fbUiWake();if(id==='lbChat')chatShown(true);if(id==='lbMail')lbRenderMail();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.build}}
-function lbClose(id){$lb(id).classList.remove('show');fbUiWake();if(id==='lbChat')chatShown(false)}
-function lbRenderMail(){
-  if(!LB.mail&&COMUNICADOS.length)LB.mail=(COMUNICADOS.find(c=>PROG.read.indexOf(c.id)<0)||COMUNICADOS[0]).id;
-  const c=COMUNICADOS.find(x=>x.id===LB.mail);if(c&&PROG.read.indexOf(c.id)<0){PROG.read.push(c.id);progSave()}
-  $lb('lbMList').innerHTML=COMUNICADOS.map(x=>'<button type="button" class="lbMi'+(PROG.read.indexOf(x.id)<0?' new':'')+(x.id===LB.mail?' on':'')+'" data-id="'+x.id+'">'+lbEsc(x.titulo)+'<small>'+lbEsc(x.data)+' · '+lbEsc(x.de)+'</small></button>').join('');
-  $lb('lbMRead').innerHTML=c?'<h4>'+lbEsc(c.titulo)+'</h4><div class="d">'+lbEsc(c.de.toUpperCase())+' · '+lbEsc(c.data)+'</div>'+c.texto.map(p=>'<p>'+lbEsc(p)+'</p>').join(''):'<p>Nenhum comunicado.</p>';
-  const un=COMUNICADOS.filter(x=>PROG.read.indexOf(x.id)<0).length;$lb('lbMailCount').textContent=un?un+(un>1?' NÃO LIDOS':' NÃO LIDO'):'TUDO LIDO';
-  const b=$lb('lbMailBadge');b.textContent=un;b.classList.toggle('zero',!un);
-}
+function lbOpen(id){$lb(id).classList.add('show');fbUiWake();if(id==='lbChat')chatShown(true);if(id==='lbMail')MailPanel.opened();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.build}}
+function lbClose(id){$lb(id).classList.remove('show');if(id==='lbMount')MountPanel.closed();if(id==='lbMail')MailPanel.closed();if(id==='lbFrames')BagPanel.closed();if(id==='lbShop')ShopPanel.closed();fbUiWake();if(id==='lbChat')chatShown(false)}
 function lbEsc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function lbCfgName(){const i=$lb('lbNameIn'),b=$lb('lbNameOk'),n=PROG.tickets|0;i.value=PROG.name||'';i.readOnly=true;b.textContent=n>0?'TROCAR NOME':'COMPRAR TICKET';
   $lb('lbNameMsg').textContent=n>0?('Você tem '+n+' Ticket'+(n>1?'s':'')+' de Codinome.'):'O nome só muda com um Ticket de Codinome (loja de ouro > Diversos).'}   // V137: nome travado
@@ -4972,21 +4794,25 @@ function lbPlay(){
   $lb('lbHeroWrap').addEventListener('click',()=>mtOpen());   // V89: tocar na montaria abre ESCOLHER MONTARIA
   
   $lb('lbDetBtn').addEventListener('click',()=>mtOpen());
-  $lb('lbStatsBtn').addEventListener('click',()=>lbOpen('lbStatsOv'));
+  $lb('fbMasterInfo').addEventListener('click',()=>mtOpen('maestria'));
   document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}LB.mode=e.dataset.mode;lbRenderMode()};
     e.addEventListener('click',pick);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pick()}})});
-  $lb('lbPlay').addEventListener('click',lbPlay);
+  $lb('lbPlay').addEventListener('click',()=>{lbRenderMode();lbOpen('lbBattleMenu')});
+  $lb('lbBattleGo').addEventListener('click',()=>{lbClose('lbBattleMenu');lbPlay()});
+  $lb('lbMissionsBtn').addEventListener('click',()=>lbToast('Missões e Grande Chefe em breve'));
+  $lb('lbMochilaBtn').addEventListener('click',()=>lbFramesOpen());
+  $lb('lbShopBtn').addEventListener('click',()=>shopOpen('gold'));
   $lb('lbMailBtn').addEventListener('click',()=>lbOpen('lbMail'));
   $lb('lbCfgBtn').addEventListener('click',()=>lbOpen('lbCfg'));
-  $lb('lbPlayer').addEventListener('click',()=>lbOpen('lbCfg'));
+  $lb('lbPlayer').addEventListener('click',()=>lbOpen('lbStatsOv'));
+  for(const id of ['lbPlayer','lbCoinBtn','lbGemBtn'])$lb(id).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$lb(id).click()}});
   document.querySelectorAll('#lobby [data-soon]').forEach(e=>e.addEventListener('click',()=>lbToast(e.dataset.soon+' em breve')));
   document.querySelectorAll('#lobby [data-close]').forEach(b=>b.addEventListener('click',()=>lbClose(b.dataset.close)));
   document.querySelectorAll('#lobby .lbOv').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)lbClose(o.id)}));
-  $lb('lbMList').addEventListener('click',e=>{const b=e.target.closest('.lbMi');if(b){LB.mail=b.dataset.id;lbRenderMail()}});
   $lb('lbNameOk').addEventListener('click',()=>{lbClose('lbCfg');if((PROG.tickets|0)>0)renameOpen();else shopOpen('gold','misc')});   // V137: troca de nome so com Ticket
   $lb('lbNameIn').addEventListener('keydown',e=>{if(e.key==='Enter')$lb('lbNameOk').click()});
   $lb('lbSndBtn').addEventListener('click',()=>{lbClose('lbCfg');const m=document.getElementById('menuSnd');if(m)m.click()});
-  new MutationObserver(()=>{const on=!modeScreen.classList.contains('hidden');document.body.classList.toggle('lbOn',on);if(on)lbRender()}).observe(modeScreen,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{const on=!modeScreen.classList.contains('hidden');document.body.classList.toggle('lbOn',on);if(on){lbRender();chatDockPreview()}else{if($lb('lbChat').classList.contains('show'))lbClose('lbChat');if($lb('lbMount')?.classList.contains('show'))lbClose('lbMount');if($lb('lbFrames')?.classList.contains('show'))lbClose('lbFrames');if($lb('lbShop')?.classList.contains('show'))lbClose('lbShop');if($lb('lbMail')?.classList.contains('show'))lbClose('lbMail')}}).observe(modeScreen,{attributes:true,attributeFilter:['class']});
   if(!modeScreen.classList.contains('hidden')){document.body.classList.add('lbOn');lbRender()}
 })();
    // V67: patente na tela inicial
@@ -5190,11 +5016,7 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
 (function lbV83(){
   const st=document.getElementById('lbStage');if(!st)return;
   const mk=(html)=>{const d=document.createElement('div');d.innerHTML=html;const el=d.firstElementChild;st.appendChild(el);return el};
-  mk('<div class="lbOv" id="lbShop"><div class="lbShopBox lbBrass"><button type="button" class="lbClose" data-close="lbShop" aria-label="Fechar">✕</button>'
-    +'<h2>LOJA<div class="lbShopCur" id="lbShopCur"><button type="button" class="on" data-cur="gold" aria-label="Loja de ouro"><i class="peCoin"></i><b id="lbShopCoins">0</b></button><button type="button" data-cur="gem" aria-label="Loja de cristais"><i class="peGem"></i><b id="lbShopGems">0</b></button></div></h2>'
-    +'<div class="lbShopPane" id="lbShopGold"><div class="lbShopTabs" id="lbShopCats"></div><div class="lbShopGrid" id="lbShopGrid"></div></div>'
-    +'<div class="lbShopPane hidden" id="lbShopGem"><div class="lbShopTabs"><button type="button" class="on">PACOTES DE CRISTAIS</button><span class="lbShopRate">R$ 1 = 5 cristais</span></div><div class="lbShopGrid gem" id="lbShopGemGrid"></div></div>'
-    +'<div class="lbMsg lbShopMsg" id="lbShopMsg"></div></div></div>');
+  mk(ShopPanel.markup());
   mk('<div class="lbOv" id="lbRename"><div class="lbCfgBox lbBrass lbRnBox"><button type="button" class="lbClose" data-close="lbRename" aria-label="Fechar">✕</button>'
     +'<h2>TROCAR NOME</h2><div class="lbRnInfo">Nome atual: <b id="lbRnCur"></b><br>Gasta 1 Ticket de Codinome (você tem <b id="lbRnTk">0</b>).</div>'
     +'<label class="lbLbl" for="lbRnIn">Novo nome</label><div class="lbRow"><input id="lbRnIn" maxlength="16" autocomplete="off" placeholder="2 a 16 caracteres"><button type="button" id="lbRnOk" class="lbOk">CONFIRMAR</button></div>'
@@ -5204,17 +5026,14 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
   for(const id of ['lbShop','lbAcc','lbRename']){const o=document.getElementById(id);o.addEventListener('click',e=>{if(e.target===o)lbClose(id)});o.querySelector('[data-close]').addEventListener('click',()=>lbClose(id))}
   const coin=document.getElementById('lbCoinBtn');if(coin)coin.addEventListener('click',()=>shopOpen('gold'));
   const gemB=document.getElementById('lbGemBtn');if(gemB)gemB.addEventListener('click',()=>shopOpen('gem'));   // V136: o '+' do cristal abre a aba CRISTAL
-  document.getElementById('lbShopCur').addEventListener('click',e=>{const b=e.target.closest('button[data-cur]');if(b)shopTab(b.dataset.cur)});
+  ShopPanel.init();
   for(const id of ['lbChat']){const o=document.getElementById(id);if(o)o.addEventListener('click',e=>{if(e.target===o)lbClose(id)})}
   const cfgBox=document.querySelector('#lbCfg .lbCfgBox'),sb=document.getElementById('lbSndBtn');
   if(cfgBox&&sb){const r=document.createElement('div');r.className='lbRow';sb.parentNode.insertBefore(r,sb);r.appendChild(sb);const a=document.createElement('button');a.type='button';a.className='lbOk lbSnd';a.id='lbAccBtn';a.textContent='CONTA E LOGIN';r.appendChild(a);
     a.addEventListener('click',()=>{lbClose('lbCfg');accOpen()})}
-  if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');lbFramesOpen()});
+  if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');lbFramesOpen('cosmetics')});
     const sp=document.createElement('button');sp.type='button';sp.className='lbOk lbSnd';sp.id='lbSupBtn';sp.textContent='SUPORTE';sp.addEventListener('click',()=>{lbClose('lbCfg');supOpen()});   // V143
     const fr=document.createElement('div');fr.className='lbRow';fr.appendChild(fb);fr.appendChild(sp);cfgBox.insertBefore(fr,cfgBox.querySelector('.lbVer'))}   // V139
-  document.getElementById('lbShopGrid').addEventListener('click',e=>{const retry=e.target.closest('button[data-purchase-retry]');if(retry){shopResumeIntent(retry.dataset.purchaseRetry);return}const b=e.target.closest('button[data-fr]');if(b){shopAct(b.dataset.fr,b.dataset.act);return}const g=e.target.closest('button[data-gp]');if(g){shopGoldPack(g.dataset.gp,g);return}const t=e.target.closest('button[data-tk]');if(t){shopTicket(t.dataset.tk,t);return}const sh=e.target.closest('button[data-sh]');if(sh)shopShield(sh.dataset.sh,sh)});
-  document.getElementById('lbShopCats').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(b)shopCat(b.dataset.cat)});
-  document.getElementById('lbShopGemGrid').addEventListener('click',e=>{if(e.target.closest('button[data-pack]'))document.getElementById('lbShopMsg').textContent='Compra de cristais com dinheiro real: em breve.'});
   document.getElementById('lbRnOk').addEventListener('click',()=>renameDo());document.getElementById('lbRnIn').addEventListener('keydown',e=>{if(e.key==='Enter')renameDo()});
   document.getElementById('lbAccForm').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)accAct(b.dataset.a)});
 })();
@@ -5225,7 +5044,6 @@ const GEM_PACKS=[{g:100,s:30},{g:250,s:36},{g:500,s:42},{g:1000,s:50}].map(p=>({
 const SHOP_CATS=[{id:'misc',nm:'DIVERSOS'},{id:'skins',nm:'SKINS'},{id:'emojis',nm:'EMOJIS'},{id:'relics',nm:'RELÍQUIAS'}];   // 'RELÍQUIAS' = nome PROVISORIO da categoria de joias/artefatos: troque aqui
 const SHOP_CAT_SOON={skins:'Skins para montarias e pilotos chegam em breve.',emojis:'Novos emojis de batalha chegam em breve.',relics:'Joias e artefatos com bônus chegam em breve.'};
 const TICKET_RENAME={nm:'Ticket de Codinome',price:1000};   // o preco de verdade vem do servidor (fb_me.ticket_price)
-let SHOP_TAB='gold',SHOP_CAT='misc';
 // V138: pacotes de OURO comprados com CRISTAIS (1 cristal = 20 ouro). A lista e os precos vem do servidor (fb_gold_pack_list); esta e so a reserva para exibir.
 const GOLD_PACKS_FALLBACK=[{code:'gold_2000',gems:100,coins:2000},{code:'gold_5000',gems:250,coins:5000},{code:'gold_10000',gems:500,coins:10000}];
 function goldPacks(){return(ACC.goldPacks&&ACC.goldPacks.length)?ACC.goldPacks:GOLD_PACKS_FALLBACK}
@@ -5233,8 +5051,8 @@ function goldPacks(){return(ACC.goldPacks&&ACC.goldPacks.length)?ACC.goldPacks:G
 const CONF={key:'',t:0};let SHOP_BUSY=false;
 function shopConfirm(key,btn){
   if(CONF.key===key&&Date.now()-CONF.t<3500)return true;
-  CONF.key=key;CONF.t=Date.now();if(btn){btn.classList.add('conf');btn.textContent='CONFIRMAR?'}
-  setTimeout(()=>{if(CONF.key===key){CONF.key='';try{if(document.getElementById('lbShop').classList.contains('show'))shopRender()}catch(_){}}},3600);
+  CONF.key=key;CONF.t=Date.now();const confirmationTime=CONF.t;if(btn){btn.classList.add('conf');btn.textContent='CONFIRMAR?'}
+  setTimeout(()=>{if(CONF.key===key&&CONF.t===confirmationTime){CONF.key='';try{if(document.getElementById('lbShop').classList.contains('show'))shopRender()}catch(_){}}},3600);
   return false}
 // COM05F.1: one persisted intent per confirmation; no fallback to a non-idempotent RPC.
 const SHOP_INTENT_PREFIX='frontline:purchase:v1:';
@@ -5278,7 +5096,7 @@ function shopIntentLabel(p){
 }
 async function shopRunIntent(p,msg){
   const u=shopUid();if(SHOP_BUSY||!u||!shopValidIntent(p,u))return;
-  SHOP_BUSY=true;CONF.key='';msg.textContent='Confirmando compra no servidor…';
+  SHOP_BUSY=true;CONF.key='';msg.textContent='Confirmando compra no servidor…';shopRefreshSafe();
   try{
     const r=await accRpc('fb_shop_purchase_v2',{p_user:p.user,p_request:p.id,p_kind:p.kind,p_option:p.option});
     if(!r||r.user_id!==p.user||r.request_id!==p.id||r.kind!==p.kind||r.option!==p.option||
@@ -5314,47 +5132,8 @@ async function shopResumeIntent(id){
   try{const p=shopPendingList().find(x=>x.id===id);if(p)await shopRunIntent(p,msg);else shopRefreshSafe()}
   catch(_){msg.textContent='Não foi possível ler o pedido pendente. Nenhuma compra foi enviada.'}
 }
-function shopTab(t){SHOP_TAB=t==='gem'?'gem':'gold';document.querySelectorAll('#lbShopCur button').forEach(b=>b.classList.toggle('on',b.dataset.cur===SHOP_TAB));
-  document.getElementById('lbShopGold').classList.toggle('hidden',SHOP_TAB==='gem');document.getElementById('lbShopGem').classList.toggle('hidden',SHOP_TAB!=='gem');
-  document.getElementById('lbShopMsg').textContent=SHOP_TAB==='gem'?'Compra de cristais com dinheiro real: em breve.':(ACC.server?'':'Modo local: o ouro e as compras ficam só neste aparelho até o servidor ser configurado.')}
-function shopCat(c){if(!SHOP_CATS.some(x=>x.id===c))c='misc';SHOP_CAT=c;document.getElementById('lbShopMsg').textContent='';shopRender()}
-function shopOpen(t,c){lbOpen('lbShop');if(c&&SHOP_CATS.some(x=>x.id===c))SHOP_CAT=c;shopTab(t||'gold');shopRender()}
-function shopGemRender(){
-  document.getElementById('lbShopGemGrid').innerHTML=GEM_PACKS.map(p=>'<div class="shCard gem"><div class="shPrev"><i class="peGem big" style="--gs:'+p.s+'px"></i></div><b>'+p.g.toLocaleString('pt-BR')+'</b><small>cristais</small><button type="button" class="shBtn real" data-pack="'+p.g+'">R$ '+p.rs+',00</button></div>').join('');
-}
-function shopGoldCard(p,i){
-  const can=(PROG.gems|0)>=p.gems&&ACC.server&&ACC.p3,sz=[30,38,48][i]||48;
-  return '<div class="shCard gold"><div class="shPrev"><i class="peCoin big" style="--gs:'+sz+'px"></i></div><b>'+coinFmt(p.coins)+'</b><small>ouro</small>'
-    +'<button type="button" class="shBtn buy'+(can?'':' poor')+'" data-gp="'+p.code+'"><i class="peGem"></i>'+coinFmt(p.gems)+'</button></div>';
-}
-function shopShieldCard(){
-  const s=PROG.sh||{},pg=s.pg||SHIELD.gems,pc=s.pc||SHIELD.coins,have=s.stock|0,on=!!ACC.sh,canG=on&&(PROG.gems|0)>=pg,canC=on&&(PROG.coins|0)>=pc,armed=s.armed|0;
-  const sub=armed>0?'ATIVO · protege '+armed+(armed>1?' derrotas':' derrota'):(have>0?'Você tem '+have+' · ative no Ranqueado':'Protege '+SHIELD.losses+' derrotas · você ativa');
-  return '<div class="shCard shield"><div class="shPrev"><svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true"><defs><linearGradient id="shG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bdf3ff"/><stop offset="1" stop-color="#2b70c9"/></linearGradient></defs><path d="M32 4l24 9v18c0 15-10 25-24 30C18 56 8 46 8 31V13z" fill="url(#shG)" stroke="#ffe28a" stroke-width="3" stroke-linejoin="round"/><path d="M32 12l16 6v12c0 10-7 17-16 21-9-4-16-11-16-21V18z" fill="rgba(255,255,255,.22)"/><path d="M24 31l6 6 11-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'
-    +'<b>Escudo de ELO</b><small>'+sub+'</small>'
-    +'<button type="button" class="shBtn buy sm'+(canC?'':' poor')+'" data-sh="coins"><i class="peCoin"></i>'+coinFmt(pc)+'</button>'
-    +'<button type="button" class="shBtn buy sm'+(canG?'':' poor')+'" data-sh="gems"><i class="peGem"></i>'+coinFmt(pg)+'</button></div>';
-}
-function shopTicketCard(){
-  const price=ACC.tkPrice||TICKET_RENAME.price,n=PROG.tickets|0,can=(PROG.gems|0)>=price&&ACC.server&&ACC.p3;
-  return '<div class="shCard tkt"><div class="shPrev"><svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true"><path d="M4 6h56v10a4 4 0 000 8v10H4V24a4 4 0 000-8z" fill="#f4d27a" stroke="#6b3f0a" stroke-width="2.5"/><path d="M42 8v24" stroke="#6b3f0a" stroke-width="2" stroke-dasharray="3 3"/><path d="M12 14h22M12 20h18M12 26h14" stroke="#8a5b12" stroke-width="2.5" stroke-linecap="round"/></svg></div>'
-    +'<b>'+TICKET_RENAME.nm+'</b><small>'+(n>0?'Você tem '+n:'Troca de nome · 1 uso')+'</small>'
-    +(n>0?'<button type="button" class="shBtn" data-tk="use">USAR TICKET</button>':'')
-    +'<button type="button" class="shBtn buy'+(can?'':' poor')+(n>0?' sm':'')+'" data-tk="buy"><i class="peGem"></i>'+coinFmt(price)+'</button></div>';
-}
-function shopRender(){
-  document.getElementById('lbShopCoins').textContent=curFmt(PROG.coins);document.getElementById('lbShopGems').textContent=curFmt(PROG.gems);shopGemRender();
-  document.getElementById('lbShopCats').innerHTML=SHOP_CATS.map(c=>'<button type="button" data-cat="'+c.id+'"'+(c.id===SHOP_CAT?' class="on"':'')+'>'+c.nm+'</button>').join('');
-  const grid=document.getElementById('lbShopGrid');
-  try{
-    const pending=shopPendingList();
-    if(pending.length){grid.innerHTML=pending.map(p=>'<div class="shCard"><b>Compra pendente</b><small>'+lbEsc(shopIntentLabel(p))+' · retome o mesmo pedido; se ainda não foi concluído, ele poderá ser debitado uma única vez.</small><button type="button" class="shBtn" data-purchase-retry="'+p.id+'"'+(SHOP_BUSY?' disabled':'')+'>RETOMAR COMPRA</button></div>').join('');return}
-  }catch(_){grid.innerHTML='<div class="shSoon"><b>COMPRA INDISPONÍVEL</b><span>Não foi possível ler os pedidos salvos neste aparelho.</span></div>';return}
-  if(SHOP_CAT!=='misc'){grid.innerHTML='<div class="shSoon"><b>EM BREVE</b><span>'+(SHOP_CAT_SOON[SHOP_CAT]||'')+'</span></div>';return}
-  // V139: as molduras NAO sao mais vendidas: viraram recompensa do Ranqueado (quem ja comprou continua com a sua, permanente)
-  let h=shopTicketCard()+shopShieldCard()+goldPacks().map(shopGoldCard).join('');
-  grid.innerHTML=h;
-}
+function shopOpen(t,c){ShopPanel.open(t,c)}
+function shopRender(){ShopPanel.render()}
 // V137: compra do Ticket de Codinome (cristais) e troca de nome. Tudo calculado no servidor (fb_buy_rename_ticket / fb_rename).
 function idErrMsg(e){const m=String((e&&e.message)||e||'');
   if(/insufficient_gems/.test(m))return 'Cristais insuficientes.';
@@ -5424,23 +5203,6 @@ async function renameDo(){
   try{const d=await accRpc('fb_rename',{p_name:v});accIdApply(d);lbClose('lbRename');lbToast('Nome alterado para '+PROG.name)}
   catch(e){msg.textContent=idErrMsg(e)}
   $lb('lbRnOk').disabled=false;
-}
-async function shopAct(id,act){
-  const msg=document.getElementById('lbShopMsg'),f=frameOf(id);
-  try{
-    if(act==='buy'){
-      if(!f)return;if((PROG.coins|0)<f.price){msg.textContent='Ouro insuficiente: faltam '+coinFmt(f.price-(PROG.coins|0));return}
-      msg.textContent='Comprando...';
-      if(ACC.server){const d=await accRpc('fb_buy_frame',{p_frame:id});PROG.coins=d.coins|0;PROG.frames=d.frames||PROG.frames}
-      else{PROG.coins-=f.price;if(PROG.frames.indexOf(id)<0)PROG.frames.push(id)}
-      progSave();msg.textContent='Moldura '+f.nm+' comprada!';act='eq';
-    }
-    if(act==='eq'){
-      if(ACC.server)await accRpc('fb_equip_frame',{p_frame:id});
-      PROG.frame=id;progSave();if(!msg.textContent.endsWith('comprada!'))msg.textContent=id?'Moldura '+f.nm+' em uso':'Sem moldura';
-    }
-  }catch(e){msg.textContent='Não foi possível concluir: '+((e&&e.message)||e)}
-  lbEconRefresh();shopRender();
 }
 function accOpen(){lbOpen('lbAcc');document.getElementById('lbAccMsg').textContent='';accRenderWin()}
 function accRenderWin(){
@@ -5576,19 +5338,6 @@ setTimeout(accInit,400);
     // primeiro acesso de quem ainda não escolheu piloto
     if(!PROG.pilot&&!modeScreen.classList.contains('hidden'))pilOpen();
   })();
-
-// P09C: mastery details, read-only; no changes to legacy combat.
-(()=>{
- const button=document.getElementById('fbMasterInfo');
- const dialog=document.createElement('dialog');dialog.id='fbMasterDialog';dialog.setAttribute('aria-labelledby','fbMasterTitle');
- dialog.innerHTML=`<header><h2 id="fbMasterTitle"></h2><button type="button" id="fbMasterClose" aria-label="Fechar detalhes">&#10005;</button></header><p id="fbMasterRank"></p><progress id="fbMasterProgress" aria-label="Progresso da maestria"></progress><p id="fbMasterXp"></p><small id="fbMasterSource" aria-live="polite"></small><table><thead><tr><th>Atributo</th><th>Base</th><th>Maestria</th><th>Total</th></tr></thead><tbody id="fbMasterRows"></tbody></table><div class="next" id="fbMasterNext"></div><p><small>A maestria evolui os atributos conforme as regras BAL01. No treino, a IA joga com os valores-base.</small></p>`;
- document.body.appendChild(dialog);const q=id=>dialog.querySelector('#'+id);const base=FBRegras.BAL.elements;let opening=0;
- function masteryValues(hero,xp){if(!base[hero])throw Error('Montaria desconhecida');xp=Math.max(0,Math.floor(Number(xp)||0));const vals=x=>{const a=FBRegras.BAL.stats(x);return [a.max_hp,a.atk,a.def,a.mov]},b=vals(0),total=vals(xp),m=mastRank(xp),g=total.map((v,j)=>v-b[j]);return {b,g,m,xp,total};}
- function draw(hero,xp,source){const {b,g,m,total}=masteryValues(hero,xp);q('fbMasterTitle').textContent=heroDisp(hero).toUpperCase();q('fbMasterRank').textContent='MAESTRIA '+m.name+' | Nível '+(m.i+1)+'/10';q('fbMasterProgress').max=m.max?1:m.need;q('fbMasterProgress').value=m.max?1:m.into;q('fbMasterXp').textContent=(m.max?'Maestria máxima':m.into+' / '+m.need+' XP | '+(m.into/m.need*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%')+' | XP acumulado: '+xp;q('fbMasterSource').textContent=source;q('fbMasterRows').innerHTML=['Vida','Ataque','Defesa','Movimento'].map((n,i)=>`<tr><th scope="row">${n}</th><td>${b[i]}</td><td class="gain">+${g[i]}</td><td><b>${total[i]}</b></td></tr>`).join('');q('fbMasterNext').textContent=m.max?'Todas as recompensas conquistadas':'Próxima recompensa: '+mastRank(xp+m.need-m.into).name+' | '+['+20 HP','+2 ATQ','+2 DEF / MOV'][m.i%3];}
- button.addEventListener('click',async()=>{const hero=LB.cryon?'Cryon':lbMount();if(!base[hero])return;const token=++opening;const cached=Math.max(0,Number(lbHeroStats(hero).mp)||0);draw(hero,cached,'XP do perfil carregado; atualização pendente.');dialog.showModal();if(!ACC.server||!ACC.user||!ACC.sb){q('fbMasterSource').textContent='XP local disponível (não confirmado pelo servidor).';return;}try{const {data,error}=await ACC.sb.from('fb_heroes').select('mp').eq('user_id',ACC.user.id).eq('hero',hero).maybeSingle();if(error)throw error;if(token!==opening||!dialog.open)return;draw(hero,Math.max(0,Number(data?.mp)||0),'XP consultado no Supabase.');}catch(e){if(token===opening&&dialog.open)q('fbMasterSource').textContent='Sem confirmação do servidor; exibindo XP do perfil carregado.';}});
- q('fbMasterClose').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{opening++;button.focus();});
-})();
-
 
 // P09D: read-only official match monitor, isolated from legacy battle/rewards.
 function fbCreateSyncMonitor(client,render,report,clock=globalThis){
@@ -6252,47 +6001,8 @@ function rkPrizeRender(){
   const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season);let left='';
   if(ok){const dt=new Date(d.season.ends_at),ds=isNaN(dt.getTime())?'':dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});left='<div class="rsPrDays">'+rkLeftTxt(d.season.seconds_left|0)+(ds?' · ENCERRA EM '+ds:'')+'</div>'}
   b.innerHTML=left+rkPaneRewards()}
-// ---- tela RANKING (so o ranking; aberta pelo icone do lobby) ----
-function rkBoardOpen(){RK.from=false;modeScreen.classList.add('hidden');document.getElementById('rankSel').classList.add('hidden');
-  document.getElementById('rankBoard').classList.remove('hidden');document.body.classList.add('rhOn');rkFit();rkRender();rkLoad().then(()=>rkRender())}
-function rkBoardClose(){document.getElementById('rankBoard').classList.add('hidden');document.body.classList.remove('rhOn');modeScreen.classList.remove('hidden')}
-function rkRender(){
-  const h=document.getElementById('rankBoard');if(!h||h.classList.contains('hidden'))return;
-  const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes),$h=id=>document.getElementById(id),M=ok?d.modes['1v1']:null;
-  $h('rhNm').textContent=PROG.name||'Jogador';
-  try{$h('rhRk').textContent=progRank(PROG.xp|0).name.toUpperCase()}catch(_){}
-  $h('rhAvImg').src='imagens/avatar_piloto_'+myPilot()+'.png';avFrameSet($h('rhAv'),PROG.frame);
-  rkDaysFill('rhDays');
-  if(ok){
-    const L=lgInfo(M.pts),min=M.min_matches|0||10,mt=M.matches|0;
-    $h('rhSeason').textContent=String(d.season.name||'').toUpperCase();
-    $h('rhLg').innerHTML=lgBadge(L,60)+'<div><b style="color:'+L.c+'">'+L.name.toUpperCase()+'</b><span>'+lbFmt(M.pts)+' PONTOS</span></div>';
-    $h('rhProgFill').style.width=(L.max?100:Math.min(100,L.into/L.need*100))+'%';
-    $h('rhProgTx').textContent=L.max?'Liga máxima · os pontos continuam subindo':(L.need-L.into)+' pontos para '+L.next.toUpperCase()+(M.protect>0?' · protegido':'');
-    $h('rhPos').textContent=(M.position?'#'+M.position+' GERAL':'FORA DO RANKING GERAL')+(M.league_position?' · #'+M.league_position+' NA LIGA':'');
-    $h('rhWL').textContent=(M.wins|0)+'V · '+(M.losses|0)+'D';
-    $h('rhQual').textContent=M.qualified?'Você está no ranking geral':(Math.max(0,min-mt)+' partida'+(min-mt===1?'':'s')+' para entrar no ranking geral ('+mt+'/'+min+')');
-    $h('rhViewLg').textContent='MINHA LIGA · '+L.base.toUpperCase();
-    $h('rhMsg').textContent='';
-  }else{
-    $h('rhSeason').textContent=RK.loading?'CARREGANDO...':'INDISPONÍVEL';
-    $h('rhLg').innerHTML='';$h('rhProgFill').style.width='0%';$h('rhProgTx').textContent='';$h('rhPos').textContent='';$h('rhWL').textContent='';$h('rhQual').textContent='';$h('rhViewLg').textContent='MINHA LIGA';
-    $h('rhMsg').textContent=RK.loading?'Carregando o ranking...':(RK.msg||'Ranqueado indisponível.');
-  }
-  document.querySelectorAll('#rhSub button').forEach(b=>b.classList.toggle('on',b.dataset.view===RK.view));
-  $h('rhPane').innerHTML=rkPaneRank();
-}
-function rkPaneRank(){
-  const t=RK.top,rows=(t&&t.rows)||[],M=rkMode(),min=(M&&M.min_matches)||10,lg=RK.view==='league';
-  if(!(ACC.server&&ACC.p3&&ACC.rk))return '<div class="rhEmpty"><b>RANKING INDISPONÍVEL</b><span>'+rkEsc(RK.loading?'Carregando...':(RK.msg||'Ranqueado indisponível.'))+'</span></div>';
-  if(RK.topLoading&&!rows.length)return '<div class="rhEmpty"><span>Carregando o ranking...</span></div>';
-  if(!rows.length)return '<div class="rhEmpty"><b>'+(lg?'LIGA VAZIA':'RANKING VAZIO')+'</b><span>'+(lg?'Ninguém da sua liga jogou partidas ranqueadas nesta temporada ainda.':'Faça '+min+' partidas ranqueadas na temporada para aparecer aqui.')+'</span></div>';
-  let h='<div class="rhHead">'+(lg?'LIGA '+rkEsc(String(t.league||'').toUpperCase())+' · DIVISÕES I, II E III JUNTAS':'TODAS AS LIGAS · TOP 100')+' · '+(t.total|0)+' JOGADOR'+((t.total|0)===1?'':'ES')+'</div><div class="rhList">'+rows.map(r=>{
-    const f=frameOf(r.frame),L=lgInfo(r.pts);
-    return '<div class="rhRow'+(r.me?' me':'')+(r.place<=3?' p'+r.place:'')+(r.qualified?'':' nq')+'"><i class="rhPl">'+r.place+'</i>'+lgBadge(L,22)+'<span class="rhN">'+rkEsc(r.name)+'</span>'+(f?'<em class="rhFd" style="background:'+f.c+'" title="'+rkEsc(f.nm)+'"></em>':'')+'<b>'+lbFmt(r.pts)+'</b><small>'+(r.wins|0)+'V '+(r.losses|0)+'D</small></div>'}).join('')+'</div>';
-  if(t.my_place&&!rows.some(r=>r.me))h+='<div class="rhYou">VOCÊ: #'+t.my_place+(lg?' NA LIGA':' NO RANKING')+'</div>';
-  if(lg&&rows.some(r=>!r.qualified))h+='<div class="rhNote">Jogadores apagados ainda não fizeram '+min+' partidas e não concorrem aos prêmios.</div>';
-  return h}
+// UI05: ranking isolado da seleção de partidas e da tabela de prêmios.
+function rkRender(){RankingPanel.render()}
 // V141: premios em TABELA (Posicao no ranking geral | Moldura). As faixas vem do servidor (fb_season_rewards); sem servidor usa a reserva.
 function rkPaneRewards(){
   const rw=(RK.data&&Array.isArray(RK.data.rewards)&&RK.data.rewards.length)?RK.data.rewards:RK_REWARDS_FALLBACK,M=rkMode(),min=(M&&M.min_matches)||10,fd=(RK.data&&RK.data.frame_days)||60;
@@ -6301,23 +6011,18 @@ function rkPaneRewards(){
       return '<tr><td>'+lbl+'</td><td style="--fc:'+(f?f.c:'#e2e8f0')+'"><span class="rhTbF">'+rkFrameHtml(x.frame,20)+'<b>'+rkEsc(f?f.nm:x.frame)+'</b></span></td></tr>'}).join('')
     +'</tbody></table>'
     +'<div class="rhNote">Vale para quem fizer pelo menos '+min+' partidas ranqueadas na temporada. A moldura dura '+fd+' dias a partir do fim da temporada e não é mais vendida na loja.</div>'}
-function rkFrameCard(id,x){const f=id?frameOf(id):null,eq=(PROG.frame||'')===id;
-  return '<div class="rhFc'+(eq?' eq':'')+'" style="--fc:'+(f?f.c:'#e2e8f0')+'">'+rkFrameHtml(id,42)+'<b>'+(f?rkEsc(f.nm):'Sem moldura')+'</b><small>'+(!f?'Padrão':(x.temp?'Expira em '+rkDays(x.left):'Permanente'))+'</small>'
-    +(eq?'<button type="button" class="rhBtn eq" disabled>EM USO</button>':'<button type="button" class="rhBtn" data-eq="'+id+'">USAR</button>')+'</div>'}
-// ---- trocar de moldura (usado por MINHAS MOLDURAS) ----
+// Utiliza as RPCs oficiais; não aplica respostas de uma sessão anterior.
 async function rkEquipFrame(id,say){
+  const server=ACC.server,user=ACC.user?.id,sb=ACC.sb,valid=()=>ACC.server===server&&ACC.user?.id===user&&ACC.sb===sb;
+  if(id&&!rkFrameList().some(x=>x.id===id)){say('Você não tem essa moldura (ou ela expirou).');return false}
+  if(server&&(!user||!sb)){say('Conta indisponível.');return false}
   try{
-    if(ACC.server&&ACC.rk)await accRpc('fb_equip_frame_v2',{p_frame:id});
-    else if(ACC.server)await accRpc('fb_equip_frame',{p_frame:id});
-    PROG.frame=id;progSave();try{lbEconRefresh()}catch(_){}say(id?'Moldura equipada.':'Moldura removida.');return true}
-  catch(e){const m=String((e&&e.message)||e);say(/frame_not_owned/.test(m)?'Você não tem essa moldura (ou ela expirou).':'Não foi possível equipar agora. Tente de novo.');if(/frame_not_owned/.test(m))await rkMeQuiet();return false}}
-// ---- MINHAS MOLDURAS (Configuracoes): so as molduras, sem ranking e sem premios ----
-function lbFramesRender(){
-  const g=document.getElementById('lbFrGrid');if(!g)return;const list=rkFrameList();
-  g.innerHTML='<div class="rhFrames">'+rkFrameCard('',null)+list.map(x=>rkFrameCard(x.id,x)).join('')+'</div>'
-    +(list.length?'':'<div class="rhNote">Você ainda não tem molduras. Elas são prêmios das temporadas do Ranqueado.</div>')}
-function lbFramesOpen(){const m=document.getElementById('lbFrMsg');if(m)m.textContent='';lbOpen('lbFrames');lbFramesRender();rkMeQuiet().then(()=>{if(document.getElementById('lbFrames').classList.contains('show'))lbFramesRender()})}
-async function lbFramesEquip(id){await rkEquipFrame(id,t=>{const m=document.getElementById('lbFrMsg');if(m)m.textContent=t});lbFramesRender()}
+    if(server)await accRpc(ACC.rk?'fb_equip_frame_v2':'fb_equip_frame',{p_frame:id});
+    if(!valid())return false;
+    PROG.frame=id;progSave();try{lbEconRefresh()}catch(_){}say(id?'Moldura equipada.':'Moldura removida.');return true
+  }catch(e){if(valid())say(/frame_not_owned/.test(String(e?.message||e))?'Você não tem essa moldura (ou ela expirou).':'Não foi possível equipar agora. Tente de novo.');return false}
+}
+function lbFramesOpen(category='all'){BagPanel.open(category)}
 // ---- iniciar a busca (1 contra 1) ----
 function rkStart(){
   const d=RK.data,warn=t=>rkToast(t);
@@ -6329,8 +6034,6 @@ function rkStart(){
   Q.ranked=true;Q.pts=m1.pts|0;
   chooseMode('online')}
 // CEN05B8: liquidação ranqueada exclusivamente pelo motor oficial.
-const RK_ICONS={a:'icone_ranking_a_trofeu.png',b:'icone_ranking_b_podio.png',c:'icone_ranking_c_brasao.png'};
-const RK_ICON='b';   // V142: icone do RANKING no lobby: 'a' troféu | 'b' pódio (padrao) | 'c' brasão (arquivos em imagens/ui)
 (function rkInit(){
   const sel=document.getElementById('rankSel'),brd=document.getElementById('rankBoard');if(!sel||!brd)return;
   const bind=(el,fn)=>{el.addEventListener('click',fn);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})};
@@ -6343,15 +6046,7 @@ const RK_ICON='b';   // V142: icone do RANKING no lobby: 'a' troféu | 'b' pódi
   document.addEventListener('keydown',e=>{if(e.key==='Escape')rkPrizeClose()});
   bind(document.getElementById('rsC1'),rkStart);
   bind(document.getElementById('rsC2'),()=>rkToast('Ranqueado 2 contra 2 chega em breve. Os pontos já estão definidos: vitória +14 e derrota −10.'));
-  // tela RANKING (icone do lobby)
-  const ico=document.getElementById('lbRankIco');if(ico)ico.src='imagens/ui/'+(RK_ICONS[RK_ICON]||RK_ICONS.b);
-  const rb=document.getElementById('lbRankBtn');if(rb)rb.addEventListener('click',rkBoardOpen);
-  document.getElementById('rhBack').addEventListener('click',rkBoardClose);
-  document.getElementById('rhSub').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b&&b.dataset.view!==RK.view){RK.view=b.dataset.view;RK.top=null;rkLoadTop(false)}});
-  // MINHAS MOLDURAS (Configuracoes)
-  const fo=document.getElementById('lbFrames');
-  if(fo){fo.addEventListener('click',e=>{if(e.target===fo)lbClose('lbFrames')});
-    document.getElementById('lbFrGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-eq]');if(b)lbFramesEquip(b.dataset.eq)})}
+  RankingPanel.init();
   window.addEventListener('resize',rkFit);window.addEventListener('orientationchange',()=>setTimeout(rkFit,200));rkFit();
 })();
 
@@ -6514,8 +6209,16 @@ function chatAdd(rows){
   for(const r of rows){const m=chatNorm(r);if(!m.id||have.has(m.id)||!m.m)continue;have.add(m.id);CHT.msgs.push(m);if(m.id>CHT.last)CHT.last=m.id;if(m.u!==me&&!CHT.mute.has(m.u))n++}
   CHT.msgs.sort((a,b)=>a.id-b.id);if(CHT.msgs.length>100)CHT.msgs=CHT.msgs.slice(-100);
   return n}
-function chatDot(){const d=$lb('lbChatDot');if(d)d.classList.toggle('on',CHT.unread>0&&!CHT.open)}
+function chatDockPreview(){
+ const box=$lb('lbChatPreview');if(!box)return;box.replaceChildren();
+ if(!chatCan()){box.textContent='Chat global · confirme seu e-mail';return}
+ const rows=CHT.msgs.filter(m=>m.u===chatMe()||!CHT.mute.has(m.u)).slice(-2);
+ if(!rows.length){box.textContent='Chat global';return}
+ for(const m of rows){const line=document.createElement('div'),name=document.createElement('b');name.textContent=m.n+': ';line.append(name,document.createTextNode(m.m));box.append(line)}
+}
+function chatDot(){const d=$lb('lbChatDot');if(d)d.classList.toggle('on',CHT.unread>0&&!CHT.open);chatDockPreview()}
 function chatRender(stick){
+  chatDockPreview();
   const box=$lb('chList');if(!box)return;
   const can=chatCan();$lb('chLock').classList.toggle('hidden',can);$lb('chForm').classList.toggle('hidden',!can);
   if(!can){box.innerHTML='';return}
@@ -6543,10 +6246,10 @@ function chatRtStop(){try{if(CHT.rt&&ACC.sb)ACC.sb.removeChannel(CHT.rt)}catch(_
 function chatTick(){
   clearTimeout(CHT.poll);
   const lobbyOn=document.body.classList.contains('lbOn')&&!document.hidden;
-  if(lobbyOn&&chatCan())chatLoad(CHT.open);
+  if(lobbyOn){if(chatCan())chatLoad(CHT.open);else{chatDockPreview();if(CHT.open)chatRender(false)}}
   CHT.poll=setTimeout(chatTick,CHT.open?10000:60000)}
 function chatShown(on){
-  CHT.open=!!on;
+  CHT.open=!!on;$lb('lbChatBtn').setAttribute('aria-expanded',String(!!on));
   if(on){CHT.unread=0;chatDot();chatMsg('');chatCount();chatRender(true);
     if(chatCan()){chatLoad(true).then(()=>chatRender(true));chatRtStart()}
     clearTimeout(CHT.poll);CHT.poll=setTimeout(chatTick,10000);
@@ -6667,7 +6370,10 @@ function rewardText(r,mode){
     const rank=r.rank,bg=Number.isSafeInteger(rank?.bonus_gold)?rank.bonus_gold:0,bx=Number.isSafeInteger(rank?.bonus_xp)?rank.bonus_xp:0;
     lines.push('Base: '+signed(r.coins-bg)+' ouro / '+signed(r.xp-bx)+' XP');
     if(bg||bx)lines.push('Bônus: '+signed(bg)+' ouro / '+signed(bx)+' XP');
-    if(rank?.reason==='pair_cap')lines.push('Limite de 3 partidas por adversário em 24h: sem bônus ou ELO.');
+    if(rank?.reason==='pair_cap'){
+      // The bank receipt carries the configured window and the wait at settlement.
+      if(!String(r.note||'').includes('Ranqueada: limite de confrontos da dupla'))lines.push('Limite de confrontos contra o mesmo adversário: sem bônus ou ELO.');
+    }
     else if(rank?.status==='settled'&&Number.isSafeInteger(rank.delta))lines.push(signed(rank.delta)+' ELO');
     else if(rank?.status==='void')lines.push('Ranqueada sem pontuação.');
   }

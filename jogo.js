@@ -2080,7 +2080,7 @@ function camReadSafe(now){
   let l=.025,r=.975,t=.025,b=.975;
   if(top)t=Math.max(t,(top.bottom-rect.top+gap)/rect.height);
   if(bottom)b=Math.min(b,(bottom.top-rect.top-gap)/rect.height);
-  for(const sel of ['#sndBtn','#emoBtn','#surBtn']){
+  for(const sel of ['#sndBtn','#emoBtn','#surBtn','#battleFullscreen']){
     const side=get(sel);if(!side)continue;
     if((side.left+side.right)/2>=rect.left+rect.width/2)r=Math.min(r,(side.left-rect.left-gap)/rect.width);
     else l=Math.max(l,(side.right-rect.left+gap)/rect.width);
@@ -7132,4 +7132,15 @@ setInterval(()=>{
 },250);
 window.fbV2Status=()=>({active:L.active,phase:L.phase,session:L.session,slot:L.slot,revision:L.state?.revision,terrain:[L.fHash,L.oHash],pending:!!L.pending,polling:L.polling,presenting:L.presenting,error:L.error,paused:!!L.pause,pauseSeconds:L.pause?pauseSeconds():0,wakePending:L.wakeRequested,receiptPending:receiptPending(),receiptOnly:L.receiptOnly,lastRttMs:L.lastRtt??null});
 paint();
+})();
+
+// Fullscreen is explicitly user initiated; unsupported browsers keep the responsive layout.
+(()=>{
+ const btn=document.getElementById('battleFullscreen'),root=document.documentElement;
+ if(!btn||!document.fullscreenEnabled||typeof root.requestFullscreen!=='function')return;
+ btn.hidden=false;
+ const sync=()=>{const active=!!document.fullscreenElement;btn.textContent=active?'×':'⛶';btn.setAttribute('aria-label',active?'Sair da tela cheia':'Entrar em tela cheia');btn.title=btn.getAttribute('aria-label');CAM.hudAt=-Infinity;};
+ document.addEventListener('fullscreenchange',sync);
+ btn.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}catch(_){sync();btn.title='Tela cheia indisponível neste navegador';}});
+ sync();
 })();

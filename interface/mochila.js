@@ -71,7 +71,7 @@ const BagPanel=(()=>{
   if(busy||refreshing||!same(context)||q('bagAction').disabled)return;
   const x=items().find(i=>i.key===selected);if(!x)return;
   if(x.key==='ticket'){lbClose('lbFrames');renameOpen();return;}
-  if(x.key==='shield'){lbClose('lbFrames');rkSelOpen();return;}
+  if(x.key==='shield'){lbClose('lbFrames');LobbyPanels.openRanked();return;}
   if(!x.frame)return;
   const token=serial,c=context;busy=true;render();say('Atualizando…');
   let ok=false;try{ok=await rkEquipFrame(x.id,t=>{if(opened()&&same(c)&&token===serial)say(t);});}

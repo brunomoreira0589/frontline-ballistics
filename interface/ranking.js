@@ -81,7 +81,7 @@ const RankingPanel=(()=>{
  }
  function open(){
   opener=document.activeElement;view='general';context=session();data=top=null;phase='idle';
-  RK.from=false;modeScreen.classList.add('hidden');q('rankSel').classList.add('hidden');root.classList.remove('hidden');document.body.classList.add('rhOn');
+  modeScreen.classList.add('hidden');root.classList.remove('hidden');document.body.classList.add('rhOn');
   rkFit();q('rhBack').focus();load(true);
   clearInterval(sessionWatch);sessionWatch=setInterval(()=>{
    if(!opened()){clearInterval(sessionWatch);sessionWatch=null;return;}

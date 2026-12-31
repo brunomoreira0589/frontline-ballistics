@@ -130,3 +130,26 @@
 #lobby .missionPeriod strong{color:#ffda6c;font-size:13px}
 #lobby .missionInfo{display:grid;grid-template-columns:1fr 1fr;gap:9px;flex:1;min-height:0}
 #lobby .missionSoon{align-self:center;min-width:210px;padding:6px 18px;text-align:center;border:2px solid #a3a9b3;border-radius:18px;color:#e1e6ec;background:linear-gradient(#6c7681,#343d49);font:900 18px Georgia;text-transform:uppercase}
+
+/* Ranqueado e prêmios integrados à mesma moldura Batalhar. */
+#lobby .battleRanked{display:grid;grid-template-columns:270px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 36px;gap:9px;flex:1;min-height:0}
+#lobby .battleRankArt{min-height:0;border:2px solid #d5a044;border-radius:12px;background:radial-gradient(ellipse,#225c8a,#081d3b);overflow:hidden}
+#lobby .battleRankArt img{width:100%;height:100%;object-fit:contain;display:block}
+#lobby .battleRankInfo{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;overflow:auto;padding:10px 13px;border:2px solid #d5a044;border-radius:12px;background:linear-gradient(145deg,#183b64,#051b37);font:700 13px/1.25 Arial}
+#lobby .battleRankInfo h3{margin:0;color:#ffdf80;font:900 18px Georgia,serif}
+#lobby .battleRankDays{display:flex;gap:10px;align-items:center;color:#bdf3ff}
+#lobby .battleRankDays.low{color:#ffd166}
+#lobby .battleRankBadge{display:flex;align-items:center;gap:8px}
+#lobby .battleRankBadge div{display:grid;gap:3px}
+#lobby .battleRankPoints{display:flex;gap:8px;flex-wrap:wrap}
+#lobby .battleRankPoints span{padding:5px 9px;border-radius:6px;background:#07182d;border:1px solid #517ca5;color:#a7f3b4}
+#lobby #rsL1{color:#ffbdba}#lobby #rsL1.sh{color:#bdf3ff}
+#lobby .battleRankInfo p{margin:0;color:#e5efff}
+#lobby #rsShield{min-height:31px}#lobby #rsShield.on{color:#a7f3b4}
+#lobby .battleRankMessage{color:#ffe3a3;font-size:12px}
+#lobby .battleRankActions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+#lobby .battleRankActions button{min-width:145px}
+#lobby .battleRankActions button:first-child{margin-right:auto}
+#lobby .battlePrizes{display:flex;flex-direction:column;flex:1;gap:8px;min-height:0}
+#lobby .battlePrizeBody{flex:1;min-height:0;overflow:auto;padding:8px;border:1px solid #c8953b;border-radius:8px;background:#091e38}
+#lobby .battlePrizes>button{align-self:flex-start}

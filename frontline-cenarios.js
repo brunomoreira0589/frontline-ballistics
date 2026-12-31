@@ -625,10 +625,10 @@ function skyExtension(g,a,cam,layers,ceiling=0){
  // approved artwork. Fade short sky strips into the upper atmosphere;
  // preserves the exact art at world y=0 with no hard horizontal boundary.
  let e=a.skyEdge;
- const cameraKey=cam.x+':'+(cam.w||VIEW);
+ const edgePad=a.m.kind==='caldeira'?120:0,edgeW=W+2*edgePad,cameraKey=cam.x+':'+(cam.w||VIEW);
  if(!e||e.x!==cameraKey){
-  if(!e)e=a.skyEdge={c:make(W,94),scratch:make(W,94),x:null};
-  const k=e.c.getContext('2d'),s=e.scratch.getContext('2d');k.clearRect(0,0,W,94);
+  if(!e)e=a.skyEdge={c:make(edgeW,94),scratch:make(edgeW,94),x:null};
+  const k=e.c.getContext('2d'),s=e.scratch.getContext('2d');k.clearRect(0,0,edgeW,94);
   // Reflect short strips at original scale. Only sky-only layers get all
   // 94px; fade terrain-bearing layers promptly to avoid inverted peaks.
   // The two baked caps use their uniform boundary row, never reflected scenery.
@@ -636,15 +636,15 @@ function skyExtension(g,a,cam,layers,ceiling=0){
    const [im,tr]=layers[i];if(!im||tr.y!==0)continue;
    const span=a.m.kind==='caldeira'&&i>0?12:a.m.kind==='zephy'?30:ceiling?50:94;
    const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,sy=Math.max(0,(ceiling-tr.y)*ih/tr.h),sh=ceiling?1:Math.min(ih-sy,span*ih/tr.h);
-   s.clearRect(0,0,W,94);s.save();s.translate(0,94);s.scale(1,-1);
-   s.drawImage(im,0,sy,iw,sh,tr.x,0,tr.w,span);s.restore();
+   s.clearRect(0,0,edgeW,94);s.save();s.translate(0,94);s.scale(1,-1);
+   s.drawImage(im,0,sy,iw,sh,tr.x+edgePad,0,tr.w,span);s.restore();
    s.save();s.globalCompositeOperation='destination-in';
    const f=s.createLinearGradient(0,94-span,0,94);
    f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(.35,'rgba(0,0,0,.09)');f.addColorStop(.75,'rgba(0,0,0,.66)');f.addColorStop(1,'rgba(0,0,0,1)');
-   s.fillStyle=f;s.fillRect(0,94-span,W,span);s.restore();k.drawImage(e.scratch,0,0);
+   s.fillStyle=f;s.fillRect(0,94-span,edgeW,span);s.restore();k.drawImage(e.scratch,0,0);
   }e.x=cameraKey;
  }
- g.drawImage(e.c,0,ceiling-94,W,94);
+ g.drawImage(e.c,-edgePad,ceiling-94,edgeW,94);
 }
 function drawBack(g,a,cam,now,perf){
  const m=a.m,im=a.images,q=quality(perf);

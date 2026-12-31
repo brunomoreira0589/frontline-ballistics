@@ -1194,8 +1194,12 @@ function drawPoisonClouds(){drawFogLayer(fxCx,true)}   // camada da FRENTE (a de
 
 function applyShake(){
   const host=cv.parentElement;if(!host||!host.style)return;const now=performance.now();
-  if(!aimDrag&&now<shakeUntil){const m=shakeAmp*(shakeUntil-now)/shakeDur;host.style.transform='translate('+((Math.random()-.5)*2*m).toFixed(1)+'px,'+((Math.random()-.5)*2*m).toFixed(1)+'px)';host._shk=true}
-  else if(host._shk){host.style.transform='';host._shk=false}
+  // Keep local impact/sprite effects intact, but limit whole-screen motion.
+  const defeat=gameOver||defeatFxTriggered,elapsed=Math.max(0,shakeDur-(shakeUntil-now)),duration=Math.min(shakeDur,defeat?320:180);
+  if(!aimDrag&&now<shakeUntil&&elapsed<duration){
+    const t=elapsed/duration,m=Math.min(shakeAmp,defeat?4:2)*Math.sin(Math.PI*t)*(1-t);
+    host.style.transform='translate('+(Math.sin(elapsed*.055)*m).toFixed(1)+'px,'+(Math.sin(elapsed*.073)*m*.65).toFixed(1)+'px)';host._shk=true;
+  }else if(host._shk){host.style.transform='';host._shk=false}
 }
 function addHitReact(side,dir,hero){hitReact={side,start:performance.now(),fire:(hero==='Ignarok'||hero==='Lithorn'),dir,small:true}}   // V24: reação do personagem atingido por ataque comum
 function applyReact(el,side){
@@ -1229,7 +1233,9 @@ function hitFeedbackPosition(g,f,size,txt,x,y,now){
     bottom=Math.max(bottom,l.dy+Math.max(l.size/2,m.actualBoundingBoxDescent||0)+pad);
   }}finally{g.restore()}
   const w=g.canvas.width/CAM.z,h=g.canvas.height/CAM.z;
-  return {x:Math.max(CAM.x+half,Math.min(CAM.x+w-half,x)),y:Math.max(CAM.y-top,Math.min(CAM.y+h-bottom,y))};
+  const left=CAM.x+w*.07+half,right=CAM.x+w*.86-half,upper=CAM.y+h*.15-top,lower=CAM.y+h*.85-bottom;
+  return {x:left<=right?camLimit(x,left,right):camLimit(x,CAM.x+half,CAM.x+w-half),
+    y:upper<=lower?camLimit(y,upper,lower):camLimit(y,CAM.y-top,CAM.y+h-bottom)};
 }
 const DMG_COUNT_MS=550;   // V135: duracao da contagem 0 -> dano
 function drawHitFx(){
@@ -2048,18 +2054,30 @@ function drawKaelenFx(){
 }
 let skyImg=new Image(); // O fundo da arena é carregado atomicamente em applyMap.
 // Câmera de apresentação: uma transformação compartilhada por cenário, sprites, VFX e mira.
-const CAM_EDGE_PAD=120,CAM_H=470,CAM_MOVE_ZONE=.35,CAM_MOVE_MAX=1.08;
+const CAM_EDGE_PAD=120,CAM_H=470,CAM_SAFE_L=.12,CAM_SAFE_R=.84;
 const camLimit=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v));
-let CAM={x:0,y:0,z:1,w:VIEW_W,h:CAM_H,on:false,last:0,turnKey:'',turnAt:0,startUntil:0,impact:null,position:null,phase:'overview'};
-function fbNativeCaldeira(){return fbCen05Stage()?.m.kind==='caldeira'}
-function camBounds(w,newStage){const pad=newStage&&!fbNativeCaldeira()?CAM_EDGE_PAD:0;return [-pad,WORLD_W+pad-w]}
+let CAM={x:0,y:0,z:1,w:VIEW_W,h:CAM_H,on:false,last:0,startUntil:0,impact:null,tactical:null,action:null,phase:'overview'};
+function camBounds(w,newStage){const pad=newStage?CAM_EDGE_PAD:0;return [-pad,WORLD_W+pad-w]}
 function camClamp(x,w,newStage){const [lo,hi]=camBounds(w,newStage);return camLimit(x,lo,hi)}
-function camPairFrame(a,b,newStage){
-  const pad=newStage&&!fbNativeCaldeira()?CAM_EDGE_PAD:0;
-  let left=Math.min(a,b)-105,right=Math.max(a,b)+105;
-  if(pad&&Math.min(a,b)<pad)left=Math.min(left,-pad);
-  if(pad&&Math.max(a,b)>WORLD_W-pad)right=Math.max(right,WORLD_W+pad);
-  return {left:Math.max(-pad,left),right:Math.min(WORLD_W+pad,right)};
+// Reserve room for the riders and fixed controls. If the safe zone cannot fit
+// the whole pair, use the widest legal view and center both instead of cropping one.
+function camFitX(left,right,w,preferred,stage,l=CAM_SAFE_L,r=CAM_SAFE_R){
+  const lo=right-r*w,hi=left-l*w;
+  return camClamp(lo<=hi?camLimit(preferred,lo,hi):(lo+hi)/2,w,stage);
+}
+function camTactical(a,b,stage,minZ){
+  const left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y)-125;
+  const fit=camLimit(Math.min(.98,VIEW_W*(CAM_SAFE_R-CAM_SAFE_L-.04)/Math.max(1,right-left),
+    CAM_H/Math.max(1,Math.abs(a.y-b.y)+240)),minZ,1);
+  const p=CAM.tactical||(CAM.tactical={z:fit,x:(left+right)/2-(CAM_SAFE_L+CAM_SAFE_R)*VIEW_W/(2*fit),y:CAM.y});
+  // Keep the tactical zoom during the battle; only widen if separation demands it.
+  // No re-centering on turn, face, aim or small movements.
+  const widen=right-left>VIEW_W/p.z*(CAM_SAFE_R-CAM_SAFE_L)||Math.abs(a.y-b.y)+240>CAM_H/p.z;
+  const z=stage?(widen?Math.min(p.z,fit):p.z):1,w=VIEW_W/z,h=CAM_H/z;
+  if(z!==p.z)p.x-=(w-VIEW_W/p.z)/2;
+  p.z=z;p.x=camFitX(left,right,w,p.x,stage);
+  p.y=Math.min(CAM_H-h,top-h*.16);
+  return p;
 }
 // Consome somente a posição já apresentada pelo combate; não avança física ou animações.
 function camActor(side){
@@ -2075,20 +2093,6 @@ function walkingVisual(side,now=performance.now()){
 }
 function aimMovementActive(side=uiSide(),now=performance.now()){
   return (holdState.side===side&&!!holdState.dir)||walkingVisual(side,now);
-}
-// A positioning session owns one zoom and a dead zone until deliberate aim or turn change.
-// The anchor starts at the rider's current screen position, not at the center of the screen.
-function camPosition(a,stage,pairZ){
-  const p=CAM.position||(CAM.position={z:Math.min(CAM_MOVE_MAX,CAM.z,pairZ),x:CAM.x+CAM.w/2,y:CAM.y+CAM.h/2,
-    ax:camLimit((a.x-CAM.x)/CAM.w,.25,.75)});
-  const w=VIEW_W/p.z,h=CAM_H/p.z,half=CAM_MOVE_ZONE/2;
-  const left=Math.max(.12,p.ax-half),right=Math.min(.88,p.ax+half);
-  p.x=camLimit(p.x,a.x+(.5-right)*w,a.x+(.5-left)*w);
-  p.x=camClamp(p.x-w/2,w,stage)+w/2;
-  // Keep the body visible without following minor slope/step height changes.
-  const body=a.y-65;
-  p.y=Math.min(CAM_H-h/2,camLimit(p.y,body-h*.25,body+h*.30));
-  return p;
 }
 function camNoteImpact(x,y,kind,wide=false){
   if(kind==='outside'||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>WORLD_W||game.classList.contains('hidden')||endShown)return;
@@ -2106,79 +2110,78 @@ function camDeathFrame(){
 }
 function camUpdate(now=performance.now()){
   const dt=camLimit(CAM.last?now-CAM.last:16.7,0,64);CAM.last=now;
-  const stage=!!fbCen05Stage(),key=turn+':'+turnNo;
-  if(key!==CAM.turnKey){CAM.turnKey=key;CAM.turnAt=now;CAM.position=null}
-  // A resposta V2 pode abrir o próximo turno no mesmo quadro do impacto.
-  // Preserve esse destaque no intervalo visual da introdução, nunca sobre a ação do jogador.
+  const stage=!!fbCen05Stage(),minZ=stage?VIEW_W/(WORLD_W+2*CAM_EDGE_PAD):1;
   if(!turnIntro&&(holdState.dir||walkingVisual(turn,now)||aimPanel||charging)&&!turnFired&&!gameOver)CAM.impact=null;
-  // No movimento de mira, nem o zoom nem a origem podem mudar.
+  // Never change pointer/world transforms during a sling gesture.
   if(aimDrag||endShown)return;
-  if(aimPanel||charging||turnFired||gameOver||shot||bombs.length||(CAM.impact&&now<CAM.impact.until))CAM.position=null;
-  const a=camActor(turn==='enemy'?'enemy':'player'),b=camActor(turn==='enemy'?'player':'enemy');
-  const pair=camPairFrame(a.x,b.x,stage);
-  const minZ=VIEW_W/(WORLD_W+(stage&&!fbNativeCaldeira()?2*CAM_EDGE_PAD:0));
-  let phase='aim',z=Math.max(minZ,Math.min(1,VIEW_W/Math.max(1,pair.right-pair.left),CAM_H/Math.max(1,Math.abs(a.y-b.y)+210)));
-  let x=(pair.left+pair.right)/2,y=Math.min(a.y,b.y)-120,top=true;
-  const death=camDeathFrame(),trk=shot||null;
-  const flights=(trk?[trk,...bombs]:bombs).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
-  let flight=null;
+  const a=camActor('player'),b=camActor('enemy'),death=camDeathFrame();
+  const tactical=camTactical(a,b,stage,minZ);
+  let phase=walkingVisual(turn,now)?'move':'aim',z=tactical.z,x=tactical.x,y=tactical.y;
+  const flights=(shot?[shot,...bombs]:bombs).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+  const impact=CAM.impact&&now<CAM.impact.until?CAM.impact:null;
+  const attacking=!gameOver&&(flights.length||turnFired||bombRun||stormRun||impact);
+  let bounds=null;
   if(death){
-    phase='death';x=death.x;y=death.y;top=false;z=Math.min(1.20,VIEW_W/Math.max(1,death.span));
-  }else if(flights.length&&!gameOver){
-    phase='flight';CAM.impact=null;top=false;
-    let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
-    for(const p of flights){
-      const bx=camLimit(p.x,0,WORLD_W),by=Math.min(CAM_H,p.y);
+    phase='death';CAM.action=null;
+    // Only confirmed defeat receives a modest focus, never an ordinary hit.
+    z=camLimit(Math.min(1.08,VIEW_W/Math.max(1,death.span)),minZ,stage?1.08:1);
+    x=camClamp(death.x-VIEW_W/z/2,VIEW_W/z,stage);y=Math.min(CAM_H-CAM_H/z,death.y-CAM_H/z*.5);
+  }else if(attacking){
+    phase=flights.length?'flight':impact?'impact':'action';
+    // One presentation frame for the entire attack, including intervals between
+    // the main shot, rays, ECO and bombs. Never zoom in between those events.
+    const p=CAM.action||(CAM.action={z:Math.min(CAM.z,tactical.z),x:CAM.x,y:CAM.y});
+    let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity,nextY=Infinity;
+    for(const f of flights){
+      const bx=camLimit(f.x,0,WORLD_W),by=Math.min(CAM_H,f.y);
       loX=Math.min(loX,bx);hiX=Math.max(hiX,bx);loY=Math.min(loY,by);hiY=Math.max(hiY,by);
+      nextY=Math.min(nextY,by+Math.min(0,camLimit((f.vy||0)*7,-90,0)));
     }
-    z=Math.min(1,VIEW_W/Math.max(1,hiX-loX+150),CAM_H/Math.max(1,hiY-loY+125));
-    x=(loX+hiX)/2;y=(loY+hiY)/2;
-    if(flights.length===1){
-      const p=flights[0];x+=camLimit((p.vx||0)*7,-85,85);y+=camLimit((p.vy||0)*4,-55,55);
-      // Widen high trajectories to retain a terrain reference whenever the map bounds allow.
-      if(loY<85){const floor=ground(camLimit(p.x,0,WORLD_W)),span=floor-loY+85;
-        if(span>CAM_H){z=Math.min(z,CAM_H/span);y=(loY+floor)/2-10}}
+    if(flights.length)bounds={loX,hiX,loY,hiY};
+    if(impact){loX=Math.min(loX,impact.x);hiX=Math.max(hiX,impact.x);loY=Math.min(loY,impact.y-35);hiY=Math.max(hiY,impact.y)}
+    if(Number.isFinite(loX)){
+      const left=Math.min(a.x,b.x,loX),right=Math.max(a.x,b.x,hiX);
+      const floor=Math.max(a.y,b.y),top=Math.min(loY,nextY);
+      // Expand only when a flight actually needs the space; reserve terrain where possible.
+      const fit=camLimit(Math.min(p.z,VIEW_W*.80/Math.max(1,right-left),
+        CAM_H*.80/Math.max(1,floor-top+20,hiY-loY+20)),minZ,1);
+      const w=VIEW_W/fit,h=CAM_H/fit,oldW=VIEW_W/p.z,oldH=CAM_H/p.z;
+      if(fit!==p.z){p.x-=(w-oldW)/2;p.y-=h-oldH}
+      p.z=fit;
+      // Keep the previous frame if the projectile stays inside its safe rectangle.
+      p.x=camFitX(left,right,w,p.x,stage,.10,.88);
+      const lower=Math.max(hiY,floor-top<=h*.80?floor:hiY)-h*.90,upper=top-h*.13;
+      p.y=Math.min(CAM_H-h,lower<=upper?camLimit(p.y,lower,upper):upper);
     }
-    flight={loX,hiX,loY,hiY};
-  }else if(CAM.impact&&now<CAM.impact.until){
-    phase='impact';x=CAM.impact.x;y=CAM.impact.y-35;top=false;z=CAM.impact.wide?1.08:1.15;
-  }else if(now<CAM.startUntil){
-    phase='overview';z=VIEW_W/WORLD_W;x=WORLD_W/2;y=0;top=true;
-  }else if(!gameOver&&!aimPanel&&!charging&&!turnFired&&(CAM.position||walkingVisual(turn,now))){
-    phase='move';const pos=camPosition(a,stage,z);z=pos.z;x=pos.x;y=pos.y;top=false;
-  }else if(!gameOver&&!aimPanel&&!charging&&!turnFired&&now<Math.max(CAM.turnAt+600,CAM.startUntil+330)){
-    phase='actor';z=CAM_MOVE_MAX;x=a.x;y=a.y-75;top=false;
-    // Preserve the visual precipice margin near the ends of the map.
-    if(stage&&!fbNativeCaldeira()){
-      if(a.x<CAM_EDGE_PAD)x-=CAM_EDGE_PAD*(1-a.x/CAM_EDGE_PAD);
-      if(a.x>WORLD_W-CAM_EDGE_PAD)x+=CAM_EDGE_PAD*(1-(WORLD_W-a.x)/CAM_EDGE_PAD);
+    z=p.z;x=p.x;y=p.y;
+  }else{
+    CAM.action=null;
+    if(now<CAM.startUntil){
+      phase='overview';z=stage?VIEW_W/WORLD_W:1;x=camClamp((WORLD_W-VIEW_W/z)/2,VIEW_W/z,stage);y=CAM_H-CAM_H/z;
     }
   }
-  if(!stage)z=1; // compatibility renderer
-  z=camLimit(z,minZ,1.25);
-  const oldCx=CAM.x+CAM.w/2,oldCy=CAM.y+CAM.h/2;
-  const k=1-Math.exp(-dt/(phase==='flight'?95:phase==='move'?210:180));
-  CAM.z+=(z-CAM.z)*k;if(Math.abs(CAM.z-z)<.001)CAM.z=z;
-  // Simultaneous auxiliary flights can need a wider frame immediately.
-  if(flight)CAM.z=Math.max(minZ,Math.min(CAM.z,VIEW_W/Math.max(1,flight.hiX-flight.loX+48),CAM_H/Math.max(1,flight.hiY-flight.loY+48)));
+  // Frame-rate independent damping; only actual on-screen projectile safety can override it.
+  const oldW=CAM.w,oldH=CAM.h,k=1-Math.exp(-dt/(phase==='flight'?220:phase==='death'?250:320));
+  CAM.z+=(z-CAM.z)*k;if(Math.abs(CAM.z-z)<.0008)CAM.z=z;
+  if(bounds)CAM.z=Math.max(minZ,Math.min(CAM.z,VIEW_W/Math.max(1,bounds.hiX-bounds.loX+16),CAM_H/Math.max(1,bounds.hiY-bounds.loY+16)));
   CAM.w=VIEW_W/CAM.z;CAM.h=CAM_H/CAM.z;
-  const base=CAM_H-CAM.h;
-  const tx=camClamp(x-CAM.w/2,CAM.w,stage);
-  const ty=phase==='overview'?base:Math.min(base,top?y-20:y-CAM.h*(phase==='move'?.5:.48));
-  let nx=oldCx-CAM.w/2+(tx-(oldCx-CAM.w/2))*k,ny=oldCy-CAM.h/2+(ty-(oldCy-CAM.h/2))*k;
+  const tw=VIEW_W/z,th=CAM_H/z,tx=camClamp(x+(tw-CAM.w)/2,CAM.w,stage),ty=Math.min(CAM_H-CAM.h,y+th-CAM.h);
+  let nx=CAM.x+(oldW-CAM.w)/2,ny=CAM.y+oldH-CAM.h;
+  nx+=(tx-nx)*k;ny+=(ty-ny)*k;
   if(Math.abs(nx-tx)<.25)nx=tx;if(Math.abs(ny-ty)<.25)ny=ty;
-  if(flight){
-    const margin=Math.min(24/CAM.z,CAM.w/4,CAM.h/4);
-    nx=camLimit(nx,flight.hiX+margin-CAM.w,flight.loX-margin);
-    ny=camLimit(ny,flight.hiY+margin-CAM.h,flight.loY-margin);
+  if(bounds){
+    // Do not chase the projectile center: intervene only if it would leave the view.
+    const margin=8/CAM.z;
+    nx=camLimit(nx,bounds.hiX+margin-CAM.w,bounds.loX-margin);
+    ny=camLimit(ny,bounds.hiY+margin-CAM.h,bounds.loY-margin);
   }
-  CAM.x=camClamp(nx,CAM.w,stage);CAM.y=Math.min(base,ny);
+  CAM.x=camClamp(nx,CAM.w,stage);CAM.y=Math.min(CAM_H-CAM.h,ny);
   CAM.phase=phase;CAM.on=CAM.x!==0||CAM.y!==0||CAM.z!==1;
 }
 function camSnap(initial=true){
   const stage=!!fbCen05Stage(),now=performance.now(),z=stage?VIEW_W/WORLD_W:1;
   CAM.z=z;CAM.w=VIEW_W/z;CAM.h=CAM_H/z;CAM.x=camClamp((WORLD_W-CAM.w)/2,CAM.w,stage);CAM.y=CAM_H-CAM.h;
-  CAM.last=now;CAM.turnKey='';CAM.turnAt=now;CAM.startUntil=initial?now+450:0;CAM.impact=null;CAM.position=null;CAM.phase='overview';CAM.on=true;
+  CAM.last=now;CAM.startUntil=initial?now+450:0;CAM.impact=null;CAM.tactical=null;CAM.action=null;CAM.phase='overview';CAM.on=true;
 }
 // COM04A: isolate canvas state; a failed impact/particle renderer must never
 // leave a camera translation, clip or alpha active on subsequent frames.

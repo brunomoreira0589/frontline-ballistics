@@ -358,16 +358,6 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 #lobby .lbBrass{background:linear-gradient(180deg,rgba(26,22,58,.7),rgba(10,9,30,.8));border:2px solid transparent;border-radius:14px;background-clip:padding-box;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #lobby .lbBrass::before{content:'';position:absolute;inset:-2px;border-radius:15px;padding:2px;background:linear-gradient(160deg,#ffe9a0,#c98a1b 40%,#6b3f0a 70%,#e7b44a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 /* topo: jogador, estatísticas, logo, moedas, comunicados, configurações */
-#lobby .lbAv{position:relative;width:46px;height:46px;border-radius:50%;padding:3px;background:conic-gradient(#ffe28a,#c98a1b,#7a4a0a,#ffe28a);flex:none;box-shadow:0 0 12px rgba(255,190,80,.45)}
-#lobby .lbAv img{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#10253a;display:block}
-#lobby .lbAv .rkBadge{position:absolute;right:-13px;bottom:-11px;width:34px;height:38px;font-size:9px}
-#lobby .lbPInfo{flex:1;min-width:0}
-#lobby .lbPName{font:800 13px/1.1 Inter,Arial;display:flex;justify-content:space-between;gap:6px}
-#lobby .lbPName span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#lobby .lbPName small{font:800 10px Arial;color:#ffd166;letter-spacing:.04em;white-space:nowrap}
-#lobby .lbXpBar{height:8px;margin-top:5px;border-radius:6px;background:#1b2236;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden}
-#lobby .lbXpBar i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#ffd76a,#ff9f2e);box-shadow:0 0 8px rgba(255,170,60,.7);transition:width .8s}
-#lobby .lbXpT{font:700 9.5px Arial;color:#b9c4da;margin-top:3px}
 #lobby .lbRound{position:absolute;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0}
 #lobby .lbRound.lbBrass::before{border-radius:50%}
 #lobby .lbCur.lbBrass::before{border-radius:99px}
@@ -379,24 +369,6 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 @keyframes lbFloat{50%{transform:translateY(-3px)}}
 @keyframes lbIn{from{opacity:0;transform:translateX(var(--dx,20px)) scale(.92)}to{opacity:1;transform:none}}
 /* modos */
-#lobby .lbModes{display:flex;flex-direction:column;gap:7px}
-#lobby .lbMode{position:relative;display:flex;align-items:center;gap:11px;height:56px;padding:0 10px 0 6px;border-radius:12px;overflow:hidden;background:linear-gradient(90deg,rgba(24,30,56,.92),rgba(16,20,40,.92));border:2px solid rgba(110,128,170,.5);box-shadow:0 5px 14px rgba(0,0,0,.5);transition:transform .12s}
-#lobby .lbMode:active{transform:scale(.985)}
-#lobby .lbMode .ico{width:44px;height:44px;border-radius:9px;flex:none;overflow:hidden;border:1px solid rgba(255,214,120,.35);background:#10162a}
-#lobby .lbMode .ico>img{width:100%;height:100%;object-fit:cover;display:block}
-#lobby .lbMode .tx{flex:1;min-width:0}
-#lobby .lbMode h3{margin:0;font:900 16px/1.1 Georgia,serif;letter-spacing:.05em;color:#f6ecd6;text-shadow:0 1px 3px #000}
-#lobby .lbMode p{margin:3px 0 0;font:600 11px/1.3 Arial;color:#b8c3d8}
-#lobby .lbMode .tag{position:absolute;right:9px;top:8px;font:800 8.5px Arial;letter-spacing:.07em;padding:3px 8px;border-radius:99px;white-space:nowrap;display:flex;align-items:center;gap:4px}
-#lobby .lbMode .tag:empty{display:none}
-#lobby .tag.tSel{background:rgba(255,200,90,.16);color:#ffe3a0;border:1px solid rgba(255,200,90,.65)}
-#lobby .tag.tOn{background:rgba(74,222,128,.14);color:#86efac;border:1px solid rgba(74,222,128,.55)}
-#lobby .tag.tSoon{background:rgba(120,130,160,.12);color:#aeb6c8;border:1px solid rgba(150,160,190,.5)}
-#lobby .tag.tBoss{background:rgba(255,150,60,.2);color:#ffd7a8;border:1px solid rgba(255,160,70,.7)}
-#lobby .lbDot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 6px #4ade80;display:inline-block}
-#lobby .lbMode.m3{background:linear-gradient(90deg,rgba(44,48,64,.9),rgba(30,33,48,.92));border-color:rgba(130,138,160,.4)}
-#lobby .lbMode.m3 h3{color:#aab2c2}#lobby .lbMode.m3 p{color:#8b94a8}
-#lobby .lbMode.sel{border-color:#f4c968;background:linear-gradient(90deg,rgba(54,40,24,.92),rgba(28,26,44,.92));box-shadow:0 0 0 1px rgba(255,214,120,.4),0 0 20px rgba(255,190,80,.5),0 5px 14px rgba(0,0,0,.5)}
 /* Notificações do lobby */
 #lobby .lbToast{position:absolute;left:50%;bottom:60px;transform:translateX(-50%) translateY(8px);padding:7px 14px;border-radius:99px;background:rgba(8,5,24,.92);border:1px solid #ffd166;font:800 11px Arial;color:#ffe7a8;opacity:0;pointer-events:none;transition:.25s;white-space:nowrap;z-index:60}
 #lobby .lbToast.show{opacity:1;transform:translateX(-50%)}
@@ -412,20 +384,7 @@ body.playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:non
 #lobby .lbRow input{flex:1;min-width:0;height:34px;border-radius:9px;border:1px solid rgba(255,214,120,.5);background:rgba(0,0,0,.35);color:#fff;font:700 14px Arial;padding:0 10px;user-select:text;-webkit-user-select:text}
 #lobby .lbOk{border:0;border-radius:9px;padding:0 14px;font:900 11px Arial;letter-spacing:.08em;color:#2a1205;background:linear-gradient(180deg,#fff1b0,#ffd166 40%,#e5932a);box-shadow:0 3px 0 #6b3a08}
 #lobby .lbMsg{min-height:14px;font:700 10px Arial;color:#ff9a9a}
-#lobby .lbSnd{height:32px;margin-top:4px;align-self:flex-start}
 body.lbOn #menuSnd{display:none!important}
-#lobby .lbVer{font:700 9.5px Arial;color:#8fa3bb}
-/* estatísticas */
-#lobby .lbStBox{width:400px;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}
-#lobby .lbStTop{display:flex;align-items:center;gap:12px}
-#lobby .lbStTop .rkBadge{flex:none}
-#lobby .lbStTop b{display:block;font:900 15px Georgia,serif;letter-spacing:.06em;color:#fff}
-#lobby .lbStTop small{font:700 10.5px Arial;color:#b9c4da}
-#lobby .lbStGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#lobby .lbStGrid div{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid rgba(255,214,120,.18);text-align:center}
-#lobby .lbStGrid b{display:block;font:900 22px/1.1 Arial}#lobby .lbStGrid small{font:800 8.5px Arial;letter-spacing:.12em;color:#9fb3c8}
-#lobby .lbStGrid .w b{color:#7CFFB2}#lobby .lbStGrid .l b{color:#ff8a8a}#lobby .lbStGrid .r b{color:#ffd166}#lobby .lbStGrid .p b{color:#e2e8f0}
-#lobby .lbElo{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.4);font:900 14px Arial;color:#c4b5fd}
 #lobby .lbSoon{display:inline-block;padding:2px 8px;border-radius:99px;background:rgba(167,139,250,.18);border:1px solid rgba(167,139,250,.5);font:800 8px Arial;letter-spacing:.1em;color:#ddd6fe}
 @media(prefers-reduced-motion:reduce){#lobby .lbQHero{animation:none}}
 
@@ -456,7 +415,6 @@ body.lbOn #menuSnd{display:none!important}
   /* V87: as regras de img do avatar (#lobby .lbAv img e .hudAv img) davam fundo escuro, altura fixa e borda redonda à moldura -> centro preto e moldura esticada. Aqui a moldura volta a ser só a imagem com o centro transparente. */
   #lobby .lbAv img.avFr,.hudAv img.avFr,.hudTeam .hudAv img.avFr{height:auto!important;max-width:none!important;border-radius:0!important;background:none!important;object-fit:contain!important;box-shadow:none!important}
   #lobby .lbAv.hasFr,.hudAv.hasFr{padding:0!important;background:none!important;box-shadow:none!important}
-  #lobby .lbAv .rkBadge{z-index:3}
   
   /* ===== V83: pós-batalha ===== */
   .endOverlay{gap:clamp(4px,1.6vh,12px);background:radial-gradient(ellipse at center,rgba(10,14,32,.78),rgba(3,6,16,.94))}
@@ -505,7 +463,6 @@ body.lbOn #menuSnd{display:none!important}
   #lobby .lbAccSt{font:600 11.5px/1.45 Arial;color:#d6e0ee}#lobby .lbAccSt b{color:#fff}#lobby .lbAccSt .bad{color:#ff9a9a}
   #lobby .lbAccBox input{user-select:text;-webkit-user-select:text}
   #lobby .lbLink{align-self:flex-start;background:none;border:0;padding:0;font:700 10.5px Arial;color:#9fd8ee;text-decoration:underline}
-  #lobby .lbCfgBox .lbRow .lbSnd{flex:1;margin-top:4px}
   body.endOn .mobileControls,body.endOn .controls,body.endOn #emoBtn,body.endOn #surBtn,body.endOn #sndBtn,body.endOn .arenaHud{visibility:hidden!important}
   body.endOn .mobileControls,body.endOn .controls{display:none!important}
   .endOverlay .peImg img{max-width:100%!important;max-height:100%!important;width:auto;height:auto;animation:none!important}
@@ -690,9 +647,7 @@ body.rhOn #menuSnd{display:none!important}
 .lgB.classBadge{display:inline-flex;flex:none;width:var(--classSize);height:var(--classSize);flex-direction:column;align-items:center;justify-content:center;gap:1px;vertical-align:middle}
 .lgB.classBadge:has(.classPips:empty) .classArt{height:100%}
 .rhRow .lgB.classBadge{margin-right:-2px}
-#lobby .lbAv .rkBadge.classBadge .classPips i{width:4px;height:4px}
 .rhRow .classPips i{width:3px;height:3px}
-#lobby .lbAv .rkBadge.classBadge .classPips{gap:2px;height:4px}
 .rhRow .classPips{gap:1px;height:3px}
 
 /* V141: tabela de premios (Posicao no ranking geral | Moldura) */
@@ -825,8 +780,8 @@ body.rhOn #menuSnd{display:none!important}
    V144: icone de patente SEM FUNDO. O azul vinha das regras "#lobby .lbAv img" e ".hudAv img" (fundo #10253a + borda redonda + object-fit:cover),
    que atingiam tambem a imagem da patente. Aqui a imagem da patente volta a ser so o desenho, com transparencia.
    =================================================================================================================== */
-#lobby .lbAv .rkBadge .classArt,.hudAv .hudRk .classArt,.hudTeam .hudAv .hudRk .classArt{background:none!important;border-radius:0!important;object-fit:contain!important;box-shadow:none!important;width:100%!important;height:calc(100% - 5px)!important;max-width:none!important}
-#lobby .lbAv .rkBadge.classBadge:has(.classPips:empty) .classArt,.hudAv .hudRk.classBadge:has(.classPips:empty) .classArt{height:100%!important}
+.hudAv .hudRk .classArt,.hudTeam .hudAv .hudRk .classArt{background:none!important;border-radius:0!important;object-fit:contain!important;box-shadow:none!important;width:100%!important;height:calc(100% - 5px)!important;max-width:none!important}
+.hudAv .hudRk.classBadge:has(.classPips:empty) .classArt{height:100%!important}
 .hudAv .hudRk .classPips i{width:4px;height:4px}
 
 /* V144: ESCUDO DE ELO */

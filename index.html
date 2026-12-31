@@ -97,10 +97,15 @@
   <!-- V22: chão = ilha flutuante larga; ângulo de saída acompanha a inclinação; barra de potência = régua (traço = 100); dano por altura. -->
   <!-- V20: sons (pasta "sons"): tiros, voos, impactos, passos, deslize e voz. Os sons foram gerados por síntese de áudio; a voz foi gerada com Kokoro (voz feminina pt-BR). -->
 <!-- V19: disparo por ponteiro, IA com erro de mira, personagem acompanha a inclinação do chão, pernas do Ignarok mais lentas. -->
-<!-- Pasta de imagens: "imagens" (antes "images"). Créditos: a imagem imagens/piso_ceu_lyra.png (ilhas flutuantes) foi gerada com Microsoft Copilot. Visual in this file was generated with Microsoft Copilot. --><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#07101f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Rise of Riders</title><link rel="stylesheet" href="estilo.css?v=V151-UI-CORREIO"><style id="fbIdleStyle">
+<!-- Pasta de imagens: "imagens" (antes "images"). Créditos: a imagem imagens/piso_ceu_lyra.png (ilhas flutuantes) foi gerada com Microsoft Copilot. Visual in this file was generated with Microsoft Copilot. --><html lang="pt-BR" class="ror-boot"><head><meta charset="utf-8"><script>
+{const q=new URLSearchParams(location.search);if(q.get('sala')||q.has('pular'))document.documentElement.classList.remove('ror-boot');}
+</script><style>
+html.ror-boot #modeScreen{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
+html.ror-boot #splash:not([open]){display:grid;place-items:center;pointer-events:none}
+html.ror-boot .rotateNotice{display:none!important}
+</style><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#07101f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Rise of Riders</title><link rel="stylesheet" href="estilo.css?v=V151-BATALHAR-MISSOES"><style id="fbIdleStyle">
 .fbIdleFallback{display:none!important}
 .fbIdleCanvas{display:block;pointer-events:none;object-fit:contain;object-position:50% 100%;width:100%;height:100%}
-#lobby .lbHeroWrap>.fbIdleCanvas{position:absolute;inset:0;filter:drop-shadow(0 8px 6px rgba(0,0,0,.55))}
 .pbChar>.fbIdleCanvas{max-width:100%;max-height:100%;filter:drop-shadow(0 1.6vh 1.4vh rgba(0,0,0,.65))}
 /* COM04B-GFX01: a água usa brilho frio; fogo legado permanece para outras montarias. */
 .fbCryonAtk .spFireCv{display:none!important}.fbCryonAtk.ready .atkIcon{filter:drop-shadow(0 0 3px #77eaff) drop-shadow(0 0 7px #278fff)!important}
@@ -112,7 +117,7 @@
 .fbZephyAtk .spFireCv{display:none!important}.fbZephyAtk.ready .atkIcon{filter:drop-shadow(0 0 3px #d3fcff) drop-shadow(0 0 7px #2cabff)!important}
 /* COM04C: brilho de magma no botão especial do Ignarok. */
 .fbIgnarokAtk .spFireCv{display:none!important}.fbIgnarokAtk.ready .atkIcon{filter:drop-shadow(0 0 3px #ffdb75) drop-shadow(0 0 7px #ff5a18)!important}
-</style><style>/* CEN05R: contact shadow is projected on the solid floor, not below the sprite. */ .arena canvas.domSprite[data-fb-contact="1"]{filter:none}</style><link rel="stylesheet" href="interface/abertura.css?v=2"><link rel="stylesheet" href="interface/lobby.css?v=2"><link rel="stylesheet" href="interface/montarias.css?v=2"><link rel="stylesheet" href="interface/mochila.css?v=1"><link rel="stylesheet" href="interface/ranking.css?v=1"><link rel="stylesheet" href="interface/loja.css?v=1"><link rel="stylesheet" href="interface/correio.css?v=1"></head><body><dialog id="splash" class="ror-opening" aria-label="Rise of Riders — abertura">
+</style><style>/* CEN05R: contact shadow is projected on the solid floor, not below the sprite. */ .arena canvas.domSprite[data-fb-contact="1"]{filter:none}</style><link rel="stylesheet" href="interface/abertura.css?v=2"><link rel="stylesheet" href="interface/lobby.css?v=5"><link rel="stylesheet" href="interface/montarias.css?v=3"><link rel="stylesheet" href="interface/mochila.css?v=1"><link rel="stylesheet" href="interface/ranking.css?v=1"><link rel="stylesheet" href="interface/loja.css?v=1"><link rel="stylesheet" href="interface/correio.css?v=1"><link rel="stylesheet" href="interface/conta.css?v=3"></head><body><dialog id="splash" class="ror-opening" aria-label="Rise of Riders — abertura">
   <div class="ror-scene">
     <img class="ror-art" src="imagens/ui/abertura.png" alt="Rise of Riders — Chamado dos Cavaleiros Celestes" width="1672" height="941" fetchpriority="high" draggable="false">
     <div class="ror-fx" aria-hidden="true">
@@ -141,15 +146,19 @@
  <img class="lbLogo" src="imagens/ui/lobby/logo.png" alt="Rise of Riders">
  <div class="lbPortal" aria-hidden="true"></div>
 
- <div class="lbPlayer lbBrass" id="lbPlayer" role="button" tabindex="0" aria-label="Perfil e estatísticas">
-  <div class="lbAv"><img id="lbAv" src="imagens/avatar_piloto_m.png" alt=""><div class="rkBadge" id="lbRkBadge"></div></div>
-  <div class="lbPInfo"><div class="lbPName"><span id="lbName">Jogador</span><small id="lbRank">NOVATO I</small></div>
-   <div class="lbXpBar"><i id="lbXpFill"></i></div><div class="lbXpT" id="lbXpTxt">0 / 400 XP</div></div>
+ <div class="lbPlayer" id="lbPlayer" role="button" tabindex="0" aria-label="Perfil e estatísticas" aria-describedby="lbRank lbXpTxt" aria-haspopup="dialog" aria-controls="lbStatsOv">
+  <div class="lbAv"><img id="lbAv" src="imagens/avatar_piloto_m.png" alt=""></div>
+  <div class="lbPInfo">
+   <div class="lbPName"><span id="lbName">Jogador</span></div>
+   <div class="lbPLevel"><small id="lbRank">NOVATO I</small><div class="lbXpBar"><i id="lbXpFill"></i></div></div>
+   <span class="lbSr" id="lbXpTxt">0 / 400 XP</span>
+  </div>
+  <div class="rkBadge" id="lbRkBadge"></div>
  </div>
  <div class="lbCur lbBrass" id="lbCoinBtn" role="button" tabindex="0" aria-label="Loja de ouro"><div class="lbCoin"></div><b id="lbCoins">0</b><div class="lbPlus">+</div></div>
  <div class="lbCur lbBrass" id="lbGemBtn" role="button" tabindex="0" aria-label="Loja de cristais"><div class="lbGem"></div><b id="lbGems">0</b><div class="lbPlus">+</div></div>
  <button class="lbRound lbBrass" id="lbMailBtn" type="button" aria-label="Correio" aria-haspopup="dialog" aria-controls="lbMail"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="2.5" y="5" width="19" height="14" rx="2" fill="none" stroke="#ffe7a8" stroke-width="2"/><path d="M3 6l9 7 9-7" fill="none" stroke="#ffe7a8" stroke-width="2"/></svg><div class="lbBadge" id="lbMailBadge">0</div></button>
- <button class="lbRound lbBrass" id="lbCfgBtn" type="button" aria-label="Configurações"><svg viewBox="0 0 24 24" width="19" height="19"><path fill="#ffe7a8" d="M19.4 13a7.5 7.5 0 000-2l2-1.6-2-3.4-2.4 1a7 7 0 00-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 00-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 000 2l-2 1.6 2 3.4 2.4-1a7 7 0 001.7 1l.3 2.5h4l.4-2.5a7 7 0 001.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z" transform="translate(-1 0)"/></svg></button>
+ <button class="lbRound lbBrass" id="lbCfgBtn" type="button" aria-label="Configurações" aria-haspopup="dialog" aria-controls="lbCfg"><svg viewBox="0 0 24 24" width="19" height="19"><path fill="#ffe7a8" d="M19.4 13a7.5 7.5 0 000-2l2-1.6-2-3.4-2.4 1a7 7 0 00-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 00-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 000 2l-2 1.6 2 3.4 2.4-1a7 7 0 001.7 1l.3 2.5h4l.4-2.5a7 7 0 001.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z" transform="translate(-1 0)"/></svg></button>
 
  <button type="button" class="lbHeroWrap" id="lbHeroWrap" aria-label="Escolher montaria"><img class="lbQHero" id="lbQHero" src="imagens/piloto_m_corpo.png" alt=""></button>
  <nav class="lbNavigation" aria-label="Menus">
@@ -165,28 +174,67 @@
   <button type="button" id="lbChatBtn" class="lbChatToggle" aria-controls="lbChat" aria-expanded="false">CHAT <i class="lbChatDot" id="lbChatDot"></i><span aria-hidden="true">⌃</span></button>
   <div id="lbChatPreview" class="lbChatPreview">Chat global</div>
  </aside>
- <div class="lbOv" id="lbBattleMenu"><div class="lbBattleBox lbBrass"><button type="button" class="lbClose" data-close="lbBattleMenu" aria-label="Fechar">✕</button><h2>BATALHAR</h2>
- <div class="lbModes">
-  <div class="lbMode m1 sel" data-mode="ai" role="button" tabindex="0"><div class="ico"><img src="imagens/avatar_piloto_m.png" alt=""></div>
-   <div class="tx"><h3>TREINO</h3><p>Contra a IA · sem recompensas</p></div><span class="tag"></span></div>
-  <div class="lbMode m2" data-mode="online" role="button" tabindex="0" data-tcls="tOn" data-ttxt="&lt;i class=&quot;lbDot&quot;&gt;&lt;/i&gt;ONLINE"><div class="ico"><img src="imagens/avatar_piloto_f.png" alt=""></div>
-   <div class="tx"><h3>CASUAL</h3><p>Online ou contra um amigo</p></div><span class="tag"></span></div>
-  <div class="lbMode m3" data-mode="ranked" role="button" tabindex="0" data-tcls="tOn" data-ttxt="&lt;i class=&quot;lbDot&quot;&gt;&lt;/i&gt;TEMPORADA"><div class="ico"><img src="imagens/modo_ranqueado.png" alt=""></div>
-   <div class="tx"><h3>RANQUEADO</h3><p>1v1 e 2v2 · ligas e temporadas</p></div><span class="tag"></span></div>
-   <div class="tx"><h3>GRANDE CHEFE</h3><p>Modo Cooperativo · Chefe Épico</p></div><span class="tag"></span></div>
+ <div class="lbOv" id="lbBattleMenu" role="dialog" aria-modal="true" aria-labelledby="battleTitle">
+  <section class="accountFrame battleFrame">
+   <header class="accountHeader"><img src="imagens/ui/lobby/logo.png" alt=""><h2 id="battleTitle">Batalhar</h2><button type="button" class="accountClose" data-close="lbBattleMenu" aria-label="Fechar Batalhar">×</button></header>
+   <div class="battleRail" id="battleRail" tabindex="0" aria-label="Modos de batalha">
+    <article class="battleCard" data-battle="train"><h3>Treino</h3><img src="imagens/ui/batalhar/treino.webp" alt="" draggable="false"><p>Pratique contra a IA · sem recompensas</p><button type="button" data-battle-route="train" class="accountAction gold">Jogar</button></article>
+    <article class="battleCard" data-battle="casual"><h3>Casual 1×1</h3><img src="imagens/ui/batalhar/casual.webp" alt="" draggable="false"><p>Busca automática de adversário</p><button type="button" data-battle-route="casual" class="accountAction gold">Jogar</button></article>
+    <article class="battleCard" data-battle="friend"><h3>Contra amigo</h3><img src="imagens/ui/batalhar/amigo.webp" alt="" draggable="false"><p>Crie uma sala ou entre por código</p><button type="button" data-battle-route="friend" class="accountAction gold">Convidar</button></article>
+    <article class="battleCard" data-battle="ranked"><h3>Ranqueado 1×1</h3><img src="imagens/ui/batalhar/ranqueado1.webp" alt="" draggable="false"><p>Dispute pontos e classificação</p><button type="button" data-battle-route="ranked" class="accountAction gold">Jogar</button></article>
+    <article class="battleCard" data-battle="teams"><h3>Ranqueado 2×2</h3><img src="imagens/ui/batalhar/ranqueado2.webp" alt="" draggable="false"><p>Duplas · em desenvolvimento</p><button type="button" data-battle-route="teams" class="accountAction gold" disabled>Em breve</button></article>
+   </div>
+   <footer class="battleNav"><button type="button" id="battlePrev" class="accountAction" aria-label="Modos anteriores">‹</button><span id="battleCount" aria-live="polite">1–3 / 5</span><button type="button" id="battleNext" class="accountAction" aria-label="Próximos modos">›</button></footer>
+  </section>
  </div>
-
- <button type="button" class="lbOk lbBattleGo" id="lbBattleGo">INICIAR</button>
- </div></div>
+ <div class="lbOv" id="lbMissions" role="dialog" aria-modal="true" aria-labelledby="missionsTitle">
+  <section class="accountFrame missionsFrame">
+   <header class="accountHeader"><img src="imagens/ui/lobby/logo.png" alt=""><h2 id="missionsTitle">Missões</h2><button type="button" class="accountClose" data-close="lbMissions" aria-label="Fechar Missões">×</button></header>
+   <div class="missionsBody">
+    <section class="missionBoss" aria-labelledby="missionBossName">
+     <img src="imagens/ui/missoes/drakar.webp" alt="Drakar, dragão ancestral com cristais de energia">
+     <div class="missionBossInfo"><span>World Boss</span><h3 id="missionBossName">Drakar, o Despertar Ancestral</h3></div>
+     <div class="missionLife"><b>Vida coletiva do boss</b><span>— · Evento não iniciado</span></div>
+    </section>
+    <div class="missionDetails">
+     <section class="missionEvent"><h3>Evento de mundo</h3><p>Una-se aos outros cavaleiros para enfrentar Drakar e contribuir para a derrota do chefe.</p><div class="missionPeriod"><span>Período do evento</span><strong>Em breve</strong></div></section>
+     <div class="missionInfo"><section><h3>Ranking de contribuição</h3><p>Disponível quando o evento começar.</p></section><section><h3>Recompensas do evento</h3><p>Serão divulgadas na abertura do evento.</p></section></div>
+     <div class="missionSoon" role="status">Em breve</div>
+    </div>
+   </div>
+  </section>
+ </div>
  <div class="lbToast" id="lbToast"></div>
 
- <div class="lbOv" id="lbStatsOv"><div class="lbStBox lbBrass">
-  <button type="button" class="lbClose" data-close="lbStatsOv" aria-label="Fechar">✕</button>
-  <h2>SUAS ESTATÍSTICAS</h2>
-  <div class="lbStTop"><div class="rkBadge big" id="lbSBadge"></div><div><b id="lbSRk">NOVATO I</b><small id="lbSXp">0 XP</small></div></div>
-  <div class="lbStGrid"><div class="p"><b id="lbG">0</b><small>PARTIDAS</small></div><div class="w"><b id="lbW">0</b><small>VITÓRIAS</small></div><div class="l"><b id="lbL">0</b><small>DERROTAS</small></div><div class="r"><b id="lbR">–</b><small>APROVEITAMENTO</small></div></div>
-  <div class="lbElo"><span>ELO ––</span><span class="lbSoon">EM BREVE</span></div>
- </div></div>
+ <div class="lbOv" id="lbStatsOv" role="dialog" aria-modal="true" aria-labelledby="profileTitle"><section class="accountFrame profileFrame">
+  <header class="accountHeader"><img src="imagens/ui/lobby/logo.png" alt=""><h2 id="profileTitle">Perfil</h2><button type="button" class="accountClose" data-close="lbStatsOv" aria-label="Fechar Perfil">×</button></header>
+  <div class="profileBody">
+   <section class="profileIdentity" aria-label="Identidade do cavaleiro">
+    <img id="profilePilot" class="profilePilot" src="imagens/piloto_m_corpo.png" alt="">
+    <div class="profileIdentityCard">
+     <div id="profileAvatar" class="profileAvatar"><img id="profileAvatarImg" src="imagens/avatar_piloto_m.png" alt=""></div>
+     <div class="profileIdentityText"><b id="profileName">Jogador</b><small id="profileSource"></small></div>
+    </div>
+   </section>
+   <div class="profileDetails">
+    <section class="profileStats" aria-label="Estatísticas">
+     <div><span class="profileStatIcon partidas" aria-hidden="true"></span><small>Partidas</small><b id="lbG">0</b></div>
+     <div><span class="profileStatIcon vitorias" aria-hidden="true"></span><small>Vitórias</small><b id="lbW">0</b></div>
+     <div><span class="profileStatIcon derrotas" aria-hidden="true"></span><small>Derrotas</small><b id="lbL">0</b></div>
+     <div><span class="profileStatIcon taxa" aria-hidden="true"></span><small>Taxa de vitórias</small><b id="lbR">–</b></div>
+    </section>
+    <section class="profilePatente" aria-label="Patente e experiência">
+     <div id="lbSBadge" class="rkBadge big"></div>
+     <div class="profilePatenteInfo"><span>Patente</span><b id="lbSRk">NOVATO I</b><div class="profileXpLine"><div class="profileXpBar"><i id="profileXpFill"></i></div><small id="lbSXp">0 XP</small></div></div>
+    </section>
+    <section class="profileMount" aria-label="Montaria selecionada">
+     <img id="profileMountImg" alt="" hidden><img id="profileMountElement" class="profileMountElement" alt="" hidden>
+     <div><small id="profileMountLabel">Montaria selecionada</small><b id="profileMountName">Nenhuma</b></div>
+     <button type="button" id="profileMountOpen" class="accountAction">Montarias ›</button>
+    </section>
+   </div>
+  </div>
+ </section></div>
  <div class="lbOv" id="lbMail" role="dialog" aria-modal="true" aria-labelledby="mailTitle"><div class="mailFrame">
   <button type="button" class="mailClose" data-close="lbMail" aria-label="Fechar Correio">×</button>
   <h2 id="mailTitle">Correio</h2>
@@ -204,15 +252,44 @@
    <section id="lbMRead" class="mailRead" aria-label="Mensagem selecionada" tabindex="0"></section>
   </div>
  </div></div>
- <div class="lbOv" id="lbCfg"><div class="lbCfgBox lbBrass">
-  <button type="button" class="lbClose" data-close="lbCfg" aria-label="Fechar">✕</button>
-  <h2>CONFIGURAÇÕES</h2>
-  <label class="lbLbl" for="lbNameIn">Nome do jogador</label>
-  <div class="lbRow"><input id="lbNameIn" maxlength="16" autocomplete="off" readonly><button type="button" id="lbNameOk" class="lbOk">TROCAR NOME</button></div>
-  <div class="lbMsg" id="lbNameMsg"></div>
-  <button type="button" class="lbOk lbSnd" id="lbSndBtn">AJUSTES DE SOM</button>
-  <div class="lbVer">Rise of Riders · versão <span id="lbVerTxt"></span></div>
- </div></div>
+ <div class="lbOv" id="lbCfg" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><section class="accountFrame settingsFrame">
+  <header class="accountHeader"><img src="imagens/ui/lobby/logo.png" alt=""><h2 id="settingsTitle">Configurações</h2><button type="button" class="accountClose" data-close="lbCfg" aria-label="Fechar Configurações">×</button></header>
+  <div class="settingsBody">
+   <div class="settingsNav">
+    <div class="settingsTabs" role="tablist" aria-label="Seções das configurações" aria-orientation="vertical">
+    <button type="button" id="cfgTabAudio" class="settingsTab" role="tab" aria-selected="true" aria-controls="cfgAudioPanel"><span class="settingsIcon fx" aria-hidden="true"></span>Áudio</button>
+    <button type="button" id="cfgTabAccount" class="settingsTab" role="tab" aria-selected="false" aria-controls="cfgAccountPanel" tabindex="-1"><span class="settingsIcon user" aria-hidden="true"></span>Conta</button>
+    </div>
+    <small class="settingsVersion">Rise of Riders<br><span id="lbVerTxt"></span></small>
+   </div>
+   <section id="cfgAudioPanel" class="settingsAudio" role="tabpanel" aria-labelledby="cfgTabAudio">
+    <div class="settingsSoundRow">
+     <span class="settingsIcon music" aria-hidden="true"></span><div class="settingsSoundControl">
+      <label for="cfgMusicVol">Música</label><input id="cfgMusicVol" type="range" min="0" max="100" step="1" aria-label="Volume da música">
+     </div><output id="cfgMusicPct" for="cfgMusicVol">100%</output><label class="settingsSwitch"><input type="checkbox" id="cfgMusicOn" aria-label="Música ligada"><span>Ligada</span></label>
+    </div>
+    <div class="settingsSoundRow">
+     <span class="settingsIcon fx" aria-hidden="true"></span><div class="settingsSoundControl">
+      <label for="cfgFxVol">Efeitos sonoros</label><input id="cfgFxVol" type="range" min="0" max="100" step="1" aria-label="Volume dos efeitos">
+     </div><output id="cfgFxPct" for="cfgFxVol">100%</output><label class="settingsSwitch"><input type="checkbox" id="cfgFxOn" aria-label="Efeitos sonoros ligados"><span>Ligados</span></label>
+    </div>
+    <div class="settingsAudioActions"><button type="button" id="cfgMuteAll" class="accountAction">Silenciar tudo</button><button type="button" id="cfgReset" class="accountAction gold">↻ Restaurar padrão</button></div>
+    <small class="settingsNote">Os ajustes de áudio são salvos neste aparelho.</small>
+   </section>
+   <section id="cfgAccountPanel" class="settingsAccount" role="tabpanel" aria-labelledby="cfgTabAccount" hidden>
+    <div class="settingsNameCard">
+     <label class="lbLbl" for="lbNameIn">Nome do jogador</label>
+     <div class="settingsNameRow"><input id="lbNameIn" maxlength="16" autocomplete="off" readonly><button type="button" id="lbNameOk" class="accountAction gold">TROCAR NOME</button></div>
+     <div class="settingsNote" id="lbNameMsg" aria-live="polite"></div>
+    </div>
+    <div class="settingsRoutes">
+     <button type="button" id="lbAccBtn" class="accountAction"><span>Conta e login</span><span aria-hidden="true">›</span></button>
+     <button type="button" id="lbFramesBtn" class="accountAction"><span>Minhas molduras</span><span aria-hidden="true">›</span></button>
+     <button type="button" id="lbSupBtn" class="accountAction"><span>Suporte</span><span aria-hidden="true">›</span></button>
+    </div>
+   </section>
+  </div>
+ </section></div>
  <div class="lbOv" id="lbSup"><div class="lbSupBox lbBrass"><button type="button" class="lbClose" data-close="lbSup" aria-label="Fechar">✕</button>
   <h2>SUPORTE</h2>
   <label class="lbLbl" id="lbSupKL">ASSUNTO</label>
@@ -326,4 +403,4 @@
 <section id="selection" class="select hidden"><div class="wrap"><div class="selHead"><h1 id="selectTitle">PREPARANDO A BATALHA</h1><div id="selectSub" class="sub"></div><button class="back" id="selLeave" type="button" style="display:none;margin-top:6px">← SAIR DA SALA</button></div></div></section>
 <section id="prebattle" class="prebattle hidden"><div class="pbTop"><div class="pbTitle">PRÉ-BATALHA</div><div class="pbSub" id="pbSub">&nbsp;</div></div><div class="pbArena"><div class="pbSide left" id="pbL"><div class="pbChar"><img id="pbImgL" alt=""></div><div class="pbWho"><small id="pbRoleL">VOCÊ</small><b id="pbNameL">IGNAROK</b><span class="pbTag atk" id="pbTagL">ATAQUE</span></div></div><div class="pbCenter"><div class="pbVs">VS</div><div class="pbItems"><small>SORTEIO DE ITENS</small><div class="pbSlots" id="pbSlotsC"></div></div><div class="pbMap"><small>CAMPO DE BATALHA</small><div class="pbMapBox spin" id="pbMapBox"></div><b id="pbMapName">&nbsp;</b></div></div><div class="pbSide right" id="pbR"><div class="pbChar"><img id="pbImgR" alt=""></div><div class="pbWho"><small id="pbRoleR">IA</small><b id="pbNameR">LYRA</b><span class="pbTag def" id="pbTagR">DEFESA</span></div></div></div><div id="pbLocalActions" class="hidden" style="position:absolute;bottom:8px;left:8px;z-index:20;display:none;gap:8px"><button class="back" id="pbLocalLeave" type="button">Sair</button><button class="back hidden" id="pbLocalRetry" type="button">Tentar novamente</button></div><div class="pbCount" id="pbCount"><div class="pbNum" id="pbNum">3</div><div class="pbCountLbl" id="pbCountLbl">A BATALHA COMEÇA EM</div></div></section><main id="game" class="hidden"><div class="wrap"><div class="arena"><div class="sceneBg"></div><canvas id="cv" width="900" height="470"></canvas><img id="domPlayer" class="domSprite" alt=""><img id="domEnemy" class="domSprite" alt=""><canvas id="heroCvP" class="domSprite" style="visibility:hidden"></canvas><canvas id="heroCvE" class="domSprite" style="visibility:hidden"></canvas><button id="emoBtn" class="emoBtn" type="button" aria-label="Emojis" title="Emojis"><img src="imagens/emoji_risada.png" alt=""></button><div id="emoPanel" class="emoPanel"></div>
 <div id="turnOverlay" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,10,20,.38);z-index:30;pointer-events:none"><img src="imagens/seu_turno_centrado.png" alt="" style="max-width:min(440px,62%);max-height:56%;width:auto;height:auto;filter:drop-shadow(0 12px 24px rgba(0,0,0,.55))"></div><div id="endOverlay" class="endOverlay"><div id="endWho" class="endWho"></div><div id="rkEnd" class="rkEnd"><div class="rkBadge big"></div><div class="rkInfo"><div class="rkName"></div><div class="rkSub"></div><div class="rkBar"><div class="rkFill"></div></div><div class="rkUp"></div></div><div class="rkGain"></div></div><div class="rkGainM"></div><div id="rkEloEnd" class="rkEloEnd"></div><div class="endBtns"><button id="endAgain" class="endBtn" type="button">JOGAR NOVAMENTE</button><button id="endChange" class="endBtn alt" type="button">SAIR</button></div></div><div id="arenaToast" class="arenaToast"></div><button id="sndBtn" class="sndBtn" type="button" aria-label="Som ligado" title="Som ligado / desligado">🔊</button><button id="surBtn" class="surBtn" type="button" aria-label="Render-se" title="Render-se">🏳</button><div id="surOverlay" class="surOverlay"><div class="surBox"><b id="surWho">Você quer se render?</b><span>Quem se rende perde a partida.</span><div class="row"><button id="surNo" type="button">CONTINUAR</button><button id="surYes" class="danger" type="button">RENDER-SE</button></div></div></div><div class="arenaHud"><div class="hudTopRow"><div class="hudTeam" id="hudTeamP"><div class="hudCard" id="hudCardP1"><div class="hudAv"><img id="hudPAv" src="imagens/avatar_piloto_m.png" alt=""><div class="rkBadge hudRk off" id="hudPRk"></div></div><div class="hudInfo"><div class="hudLine"><b id="hudPName">J1</b><span id="hudPhp">100%</span></div><div class="hudBar"><div id="hudPFill" class="hudFill" style="width:100%"></div></div><div class="fbEn" id="hudPEn"><i></i></div></div></div></div><div class="hudCenter"><div id="arenaTimer" class="hudTime">25</div><div class="hudWind l2" id="hudWind"><div class="wgTop"><small>VENTO</small><em id="wgWord">BRISA</em></div><div class="wgMain"><svg class="wgArr" viewBox="0 0 44 18" aria-hidden="true"><g class="wgStr"><path d="M2 4.5H21"/><path d="M9 9H31"/><path d="M2 13.5H19"/></g><path class="wgHead" d="M31 3.5L41 9L31 14.5"/></svg><b id="arenaWind">0.8</b><span class="wgU">m/s</span></div><div class="wgBar"><i class="wgFill" id="wgFill"></i></div></div></div><div class="hudTeam enemy" id="hudTeamE"><div class="hudCard enemy" id="hudCardE1"><div class="hudAv"><img id="hudEAv" src="imagens/avatar_piloto_f.png" alt=""><div class="rkBadge hudRk off" id="hudERk"></div></div><div class="hudInfo"><div class="hudLine"><b id="hudEName">J2</b><span id="hudEhp">100%</span></div><div class="hudBar"><div id="hudEFill" class="hudFill" style="width:100%"></div></div><div class="fbEn" id="hudEEn"><i></i></div></div></div></div></div></div></div><div class="mobileControls"><div class="mCluster"><div class="mMoveCol"><div class="stepPips" id="mPips"></div><div class="mMoveRow"><button id="mMoveL" class="mBtn moveBtn" data-dir="-1" aria-label="Esquerda: toque vira ou dá 1 passo, segure anda">◀</button><button id="mMoveR" class="mBtn moveBtn" data-dir="1" aria-label="Direita: toque vira ou dá 1 passo, segure anda">▶</button></div></div></div><div class="mCluster"><div class="mItems"><button type="button" class="mBtn itemSlot" data-slot="0"><img alt=""><span class="itemBadge"></span></button><button type="button" class="mBtn itemSlot" data-slot="1"><img alt=""><span class="itemBadge"></span></button></div><div class="mAim"><button class="mBtn atk nm" id="mNormal" onclick="selectNormal()" aria-label="Ataque padrão"><img id="mIcNormal" class="atkIcon" src="imagens/ic_normal_kaelen.png" alt=""></button><button class="mBtn atk sp" id="mSpecial" onclick="selectSpecial()" aria-label="Ataque especial"><img id="mIcSpecial" class="atkIcon" src="imagens/ic_especial_kaelen.png" alt=""><span id="mSpBadge" class="atkBadge"></span></button></div><button class="mBtn mFire" id="mFire" aria-label="Atirar"><img class="fireIcon" src="imagens/ic_mira.png" alt=""></button></div></div><div class="controls"><div class="panel"><small>MOVIMENTO <b id="stepsLabel">0/10</b></small><div class="row" style="margin-top:8px"><button id="moveL" class="btn moveBtn" data-dir="-1" aria-label="Esquerda: toque vira ou dá 1 passo, segure anda">◀</button><button id="moveR" class="btn moveBtn" data-dir="1" aria-label="Direita: toque vira ou dá 1 passo, segure anda">▶</button></div><div class="stepPips" id="dPips"></div><small class="turnLbl hint">Toque: vira (grátis) ou dá 1 passo · Segure: anda</small></div><div class="panel"><small>ELEVAÇÃO <b id="angleLabel">45°</b></small><input id="angle" type="range" min="15" max="75" value="45" oninput="angleLabel.textContent=this.value+'°';aimGuideUntil=performance.now()+AIM_GUIDE_MS" onpointerdown="sliderHeld=true" onpointerup="sliderHeld=false;aimGuideUntil=performance.now()+AIM_GUIDE_MS" onpointercancel="sliderHeld=false;aimGuideUntil=performance.now()+AIM_GUIDE_MS" style="margin-top:18px"></div><div class="panel"><div class="row"><button id="normal" class="btn atkBtn nm" onclick="selectNormal()" aria-label="Ataque padrão"><img id="icNormal" class="atkIcon" src="imagens/ic_normal_kaelen.png" alt=""><span class="atkTxt"><b>PADRÃO</b><small>10</small></span></button><button id="specialBtn" class="btn atkBtn sp" disabled onclick="selectSpecial()" aria-label="Ataque especial"><img id="icSpecial" class="atkIcon" src="imagens/ic_especial_kaelen.png" alt=""><span class="atkTxt"><b>ESPECIAL</b><small>15</small></span><span id="spBadge" class="atkBadge"></span></button></div><div class="itemRow"><button type="button" class="btn itemSlot" data-slot="0"><img alt=""><span class="itemTxt"><b></b><small></small></span><span class="itemBadge"></span></button><button type="button" class="btn itemSlot" data-slot="1"><img alt=""><span class="itemTxt"><b></b><small></small></span><span class="itemBadge"></span></button></div><button id="fire" class="btn fire" aria-label="Atirar" title="Atirar"><img class="fireIcon" src="imagens/ic_mira.png" alt=""></button></div></div><div id="status" class="status">Seu turno</div></div></main>
-<div class="rotateNotice"><div><span>↻</span>Gire o celular para jogar na horizontal</div></div><script src="frontline-montarias.js?v=V150-MP13-CEN05R"></script><script src="frontline-vfx.js?v=V150-COM04D-VE01"></script><script src="frontline-cenarios.js?v=V150-COM05E"></script><script src="interface/abertura.js?v=1"></script><script src="interface/montarias.js?v=2"></script><script src="interface/mochila.js?v=2"></script><script src="interface/ranking.js?v=1"></script><script src="interface/loja.js?v=1"></script><script src="interface/correio.js?v=1"></script><script src="jogo.js?v=V151-UI-CORREIO"></script></body></html>
+<div class="rotateNotice"><div><span>↻</span>Gire o celular para jogar na horizontal</div></div><script src="frontline-montarias.js?v=V150-MP13-CEN05R"></script><script src="frontline-vfx.js?v=V150-COM04D-VE01"></script><script src="frontline-cenarios.js?v=V150-COM05E"></script><script src="interface/abertura.js?v=2"></script><script src="interface/montarias.js?v=3"></script><script src="interface/mochila.js?v=2"></script><script src="interface/ranking.js?v=1"></script><script src="interface/loja.js?v=1"></script><script src="interface/correio.js?v=1"></script><script src="interface/conta.js?v=3"></script><script src="interface/lobby.js?v=1"></script><script src="jogo.js?v=V151-BATALHAR-MISSOES"></script></body></html>

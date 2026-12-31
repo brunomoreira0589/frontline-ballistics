@@ -2830,7 +2830,8 @@ const SND_VOL={v_p1:.8,v_p2:.8,k_tiro:.85,k_voo:.22,k_imp:.95,k_etiro:1,k_evoo:.
 const SND={ctx:null,master:null,buf:{},el:{},ready:{},on:true,vol:.9,active:new Set()};
 // ===== V24: configuração do MENU DE SOM (salva no aparelho) =====
 // music/fx = ligado ou desligado | musicVol/fxVol = volume de 0 a 1
-const SNDCFG={music:true,fx:true,musicVol:1,fxVol:1};
+const SND_DEFAULTS=Object.freeze({music:true,fx:true,musicVol:1,fxVol:1});
+const SNDCFG={...SND_DEFAULTS};
 try{const j=JSON.parse(localStorage.getItem('fb_som_cfg')||'null');if(j&&typeof j==='object'){for(const k of Object.keys(SNDCFG))if(j[k]!==undefined)SNDCFG[k]=j[k]}else if(localStorage.getItem('fb_som')==='0'){SNDCFG.fx=false;SNDCFG.music=false}}catch(_){}
 SND.on=!!SNDCFG.fx;SND.vol=.9*Math.max(0,Math.min(1,+SNDCFG.fxVol));
 const rr=a=>1+(Math.random()*2-1)*a,sfxPan=x=>Math.max(-.7,Math.min(.7,((x-CAM.x)/900-.5)*1.4));
@@ -2921,7 +2922,7 @@ function sndApply(){   // aplica a configuração (efeitos ligados/volume) e atu
   if(SND.master)SND.master.gain.value=SND.on?SND.vol:0;
   if(!SND.on)sndStopAll();else sndUnlock();
   try{localStorage.setItem('fb_som_cfg',JSON.stringify(SNDCFG))}catch(_){}
-  sndRefreshBtn();sndPanelSync();if(typeof musSync==='function')musSync();
+  sndRefreshBtn();sndPanelSync();AccountPanel.syncSound();if(typeof musSync==='function')musSync();
 }
 if(sndBtn)sndBtn.addEventListener('click',e=>{e.preventDefault();openSndPanel()});
 sndRefreshBtn();sndLoadAll();
@@ -3546,12 +3547,17 @@ function closeSndPanel(){
   if(!sndPanel.classList.contains('show'))return;sndPanel.classList.remove('show');clearInterval(sndPauseIv);sndPauseIv=0;
   const n=performance.now();if(turnTimerHandle)turnDeadline+=n-sndPauseLast;
 }
-$snd('sndMusOn').addEventListener('change',e=>{SNDCFG.music=e.target.checked;if(SNDCFG.music&&SNDCFG.musicVol<.02)SNDCFG.musicVol=.6;sndApply()});
-$snd('sndFxOn').addEventListener('change',e=>{SNDCFG.fx=e.target.checked;if(SNDCFG.fx&&SNDCFG.fxVol<.02)SNDCFG.fxVol=.8;sndApply();if(SNDCFG.fx)sndPlay('k_tiro',{})});
-$snd('sndMusVol').addEventListener('input',e=>{SNDCFG.musicVol=+e.target.value/100;if(SNDCFG.musicVol>0)SNDCFG.music=true;sndApply()});
-$snd('sndFxVol').addEventListener('input',e=>{SNDCFG.fxVol=+e.target.value/100;if(SNDCFG.fxVol>0)SNDCFG.fx=true;sndApply()});
-$snd('sndFxVol').addEventListener('change',()=>{if(SNDCFG.fx)sndPlay('k_tiro',{})});   // amostra ao soltar o controle
-$snd('sndMuteAll').addEventListener('click',()=>{const on=SNDCFG.music||SNDCFG.fx;SNDCFG.music=!on;SNDCFG.fx=!on;if(!on){if(SNDCFG.musicVol<.02)SNDCFG.musicVol=.6;if(SNDCFG.fxVol<.02)SNDCFG.fxVol=.8}sndApply()});
+// A mesma configuração e as mesmas ações são usadas no lobby e no menu de batalha.
+function sndSetEnabled(key,on){SNDCFG[key]=!!on;const vol=key+'Vol';if(on&&SNDCFG[vol]<.02)SNDCFG[vol]=key==='music'?.6:.8;sndApply()}
+function sndSetVolume(key,value){const vol=Math.max(0,Math.min(1,Number(value)||0));SNDCFG[key+'Vol']=vol;if(vol>0)SNDCFG[key]=true;sndApply()}
+function sndToggleAll(){const on=SNDCFG.music||SNDCFG.fx;SNDCFG.music=!on;SNDCFG.fx=!on;if(!on){if(SNDCFG.musicVol<.02)SNDCFG.musicVol=.6;if(SNDCFG.fxVol<.02)SNDCFG.fxVol=.8}sndApply()}
+function sndReset(){Object.assign(SNDCFG,SND_DEFAULTS);sndApply()}
+$snd('sndMusOn').addEventListener('change',e=>sndSetEnabled('music',e.target.checked));
+$snd('sndFxOn').addEventListener('change',e=>{sndSetEnabled('fx',e.target.checked);if(SNDCFG.fx)sndPlay('k_tiro',{})});
+$snd('sndMusVol').addEventListener('input',e=>sndSetVolume('music',+e.target.value/100));
+$snd('sndFxVol').addEventListener('input',e=>sndSetVolume('fx',+e.target.value/100));
+$snd('sndFxVol').addEventListener('change',()=>{if(SNDCFG.fx)sndPlay('k_tiro',{})});
+$snd('sndMuteAll').addEventListener('click',sndToggleAll);
 $snd('sndClose').addEventListener('click',closeSndPanel);
 sndPanel.addEventListener('pointerdown',e=>{if(e.target===sndPanel)closeSndPanel()});
 window.addEventListener('keydown',e=>{if(e.key==='Escape')closeSndPanel()});
@@ -4013,7 +4019,7 @@ RiseOfRidersOpening.init({
   preload: preloadAssets,
   extra: SPLASH_PRELOAD,
   musicEnabled: () => !!SNDCFG.music,
-  toggleMusic: () => { SNDCFG.music=!SNDCFG.music; if(SNDCFG.music&&SNDCFG.musicVol<.02)SNDCFG.musicVol=.6; sndApply(); },
+  toggleMusic: () => sndSetEnabled('music',!SNDCFG.music),
   onStart: () => { sndUnlock(); musSync(); }
 });
 
@@ -4734,6 +4740,7 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
     const mnt=lbMount(),img=$lb('lbQHero');
     img.style.setProperty('--dx',(dir||0)*24+'px');img.classList.remove('swap');if(dir){void img.offsetWidth;img.classList.add('swap')}
     const hero=LB.cryon?'Cryon':mnt,pilot=myPilot();
+    $lb('lbHeroWrap').dataset.mount=hero;
     if(hero){img.src=hero==='Cryon'?stageOf(hero,null,pilot):stageOf(hero);fbUiBind(img,hero,pilot,true,'quartel')}
     else{fbUiRemove(img);img.src='imagens/piloto_'+pilot+'_corpo.png'}
     $lb('lbHeroWrap').setAttribute('aria-label',hero?'Montaria '+hero+' — escolher montaria':'Escolher montaria');
@@ -4743,7 +4750,7 @@ function fbUiBind(img,name,pilot,showPilot,surface,flip=false){
   function mtEquip(h){
     if(h==='Cryon'){
       if(FB_ZEPHY_VIS.disabled||AUTH.on){lbToast('Cryon indisponível nesta sessão');return}
-      LB.cryon=true;LB.play='';lbClose('lbMount');lbRenderHero(1);lbRenderMode();lbToast('Cryon selecionado');return;
+      LB.cryon=true;LB.play='';lbClose('lbMount');lbRenderHero(1);lbToast('Cryon selecionado');return;
     }
     if(h!==''&&!LB_HEROES.includes(h))return;
     LB.cryon=false;
@@ -4760,16 +4767,12 @@ function lbRender(){
   const sg=Math.max(0,(PROG.games|0)-(PROG.tg|0)),sw=Math.min(sg,Math.max(0,(PROG.wins|0)-(PROG.tw|0)));   // Compatibilidade: desconta apenas contadores históricos do aparelho; nenhum novo registro de treino.
   const L=Math.max(0,sg-sw);$lb('lbG').textContent=sg;$lb('lbW').textContent=sw;$lb('lbL').textContent=L;$lb('lbR').textContent=sg?Math.round(sw/sg*100)+'%':'–';
   progBadge($lb('lbSBadge'),r,true);$lb('lbSRk').textContent=r.name.toUpperCase();$lb('lbSXp').textContent=lbFmt(PROG.xp)+' XP no total';
-  MailPanel.badge();
-  lbRenderHero(0);lbRenderMode();
+  MailPanel.badge();AccountPanel.refreshProfile();
+  lbRenderHero(0);
   if(!PROG.pilot||!PROG.name)pilOpen();
 }
-function lbRenderMode(){
-  document.querySelectorAll('#lobby .lbMode').forEach(e=>{const sel=e.dataset.mode===LB.mode,t=e.querySelector('.tag');e.classList.toggle('sel',sel);
-    if(t){if(sel){t.className='tag tSel';t.textContent='✓ SELECIONADO'}else if(e.dataset.ttxt){t.className='tag '+e.dataset.tcls;t.innerHTML=e.dataset.ttxt}else{t.className='tag';t.textContent=''}}});
-}
-function lbOpen(id){$lb(id).classList.add('show');fbUiWake();if(id==='lbChat')chatShown(true);if(id==='lbMail')MailPanel.opened();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.build}}
-function lbClose(id){$lb(id).classList.remove('show');if(id==='lbMount')MountPanel.closed();if(id==='lbMail')MailPanel.closed();if(id==='lbFrames')BagPanel.closed();if(id==='lbShop')ShopPanel.closed();fbUiWake();if(id==='lbChat')chatShown(false)}
+function lbOpen(id){$lb(id).classList.add('show');fbUiWake();if(id==='lbChat')chatShown(true);if(id==='lbMail')MailPanel.opened();if(id==='lbCfg'){lbCfgName();$lb('lbVerTxt').textContent=NET_CFG.build}if(id==='lbStatsOv'||id==='lbCfg')AccountPanel.opened(id);LobbyPanels.opened(id)}
+function lbClose(id){$lb(id).classList.remove('show');if(id==='lbMount')MountPanel.closed();if(id==='lbMail')MailPanel.closed();if(id==='lbFrames')BagPanel.closed();if(id==='lbShop')ShopPanel.closed();if(id==='lbStatsOv'||id==='lbCfg')AccountPanel.closed(id);LobbyPanels.closed(id);fbUiWake();if(id==='lbChat')chatShown(false)}
 function lbEsc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function lbCfgName(){const i=$lb('lbNameIn'),b=$lb('lbNameOk'),n=PROG.tickets|0;i.value=PROG.name||'';i.readOnly=true;b.textContent=n>0?'TROCAR NOME':'COMPRAR TICKET';
   $lb('lbNameMsg').textContent=n>0?('Você tem '+n+' Ticket'+(n>1?'s':'')+' de Codinome.'):'O nome só muda com um Ticket de Codinome (loja de ouro > Diversos).'}   // V137: nome travado
@@ -4783,7 +4786,6 @@ function lbPlay(){
     LB.play='';FB_CRYON_VIS.menuRequested=true;chooseMode('ai');selectionPhase='player';selectHero('Lithorn');return;
   }
   if(LB.mode==='ranked'){rkSelOpen();return}   // V140: RANQUEADO abre a tela de selecao (1 contra 1 / 2 contra 2)
-  if(LB.mode==='boss'){lbToast('Grande Chefe chega em breve');return}
   if(LB.mode==='online'){chOpen();return}   // V136: CASUAL abre a tela com as opcoes (partida online / contra um amigo); a montaria e escolhida ao tocar numa delas
   const hPick=lbPickMount();LB.play=hPick;if(!lbMount())lbToast('Montaria sorteada: '+LB_INFO[hPick].nm);   // V89: montaria equipada ou sorteada
   chooseMode('ai');selectionPhase='player';selectHero(hPick);return;
@@ -4795,11 +4797,7 @@ function lbPlay(){
   
   $lb('lbDetBtn').addEventListener('click',()=>mtOpen());
   $lb('fbMasterInfo').addEventListener('click',()=>mtOpen('maestria'));
-  document.querySelectorAll('#lobby .lbMode').forEach(e=>{const pick=()=>{if(e.dataset.mode==='boss'){lbToast('Grande Chefe chega em breve');return}LB.mode=e.dataset.mode;lbRenderMode()};
-    e.addEventListener('click',pick);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pick()}})});
-  $lb('lbPlay').addEventListener('click',()=>{lbRenderMode();lbOpen('lbBattleMenu')});
-  $lb('lbBattleGo').addEventListener('click',()=>{lbClose('lbBattleMenu');lbPlay()});
-  $lb('lbMissionsBtn').addEventListener('click',()=>lbToast('Missões e Grande Chefe em breve'));
+  LobbyPanels.init();
   $lb('lbMochilaBtn').addEventListener('click',()=>lbFramesOpen());
   $lb('lbShopBtn').addEventListener('click',()=>shopOpen('gold'));
   $lb('lbMailBtn').addEventListener('click',()=>lbOpen('lbMail'));
@@ -4811,8 +4809,8 @@ function lbPlay(){
   document.querySelectorAll('#lobby .lbOv').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)lbClose(o.id)}));
   $lb('lbNameOk').addEventListener('click',()=>{lbClose('lbCfg');if((PROG.tickets|0)>0)renameOpen();else shopOpen('gold','misc')});   // V137: troca de nome so com Ticket
   $lb('lbNameIn').addEventListener('keydown',e=>{if(e.key==='Enter')$lb('lbNameOk').click()});
-  $lb('lbSndBtn').addEventListener('click',()=>{lbClose('lbCfg');const m=document.getElementById('menuSnd');if(m)m.click()});
-  new MutationObserver(()=>{const on=!modeScreen.classList.contains('hidden');document.body.classList.toggle('lbOn',on);if(on){lbRender();chatDockPreview()}else{if($lb('lbChat').classList.contains('show'))lbClose('lbChat');if($lb('lbMount')?.classList.contains('show'))lbClose('lbMount');if($lb('lbFrames')?.classList.contains('show'))lbClose('lbFrames');if($lb('lbShop')?.classList.contains('show'))lbClose('lbShop');if($lb('lbMail')?.classList.contains('show'))lbClose('lbMail')}}).observe(modeScreen,{attributes:true,attributeFilter:['class']});
+  AccountPanel.init();
+  new MutationObserver(()=>{const on=!modeScreen.classList.contains('hidden');document.body.classList.toggle('lbOn',on);if(on){lbRender();chatDockPreview()}else{if($lb('lbChat').classList.contains('show'))lbClose('lbChat');if($lb('lbMount')?.classList.contains('show'))lbClose('lbMount');if($lb('lbFrames')?.classList.contains('show'))lbClose('lbFrames');if($lb('lbShop')?.classList.contains('show'))lbClose('lbShop');if($lb('lbMail')?.classList.contains('show'))lbClose('lbMail');for(const id of ['lbStatsOv','lbCfg','lbBattleMenu','lbMissions'])if($lb(id)?.classList.contains('show'))lbClose(id)}}).observe(modeScreen,{attributes:true,attributeFilter:['class']});
   if(!modeScreen.classList.contains('hidden')){document.body.classList.add('lbOn');lbRender()}
 })();
    // V67: patente na tela inicial
@@ -5028,12 +5026,6 @@ function lbEconRefresh(){try{const c=document.getElementById('lbCoins');if(c)c.t
   const gemB=document.getElementById('lbGemBtn');if(gemB)gemB.addEventListener('click',()=>shopOpen('gem'));   // V136: o '+' do cristal abre a aba CRISTAL
   ShopPanel.init();
   for(const id of ['lbChat']){const o=document.getElementById(id);if(o)o.addEventListener('click',e=>{if(e.target===o)lbClose(id)})}
-  const cfgBox=document.querySelector('#lbCfg .lbCfgBox'),sb=document.getElementById('lbSndBtn');
-  if(cfgBox&&sb){const r=document.createElement('div');r.className='lbRow';sb.parentNode.insertBefore(r,sb);r.appendChild(sb);const a=document.createElement('button');a.type='button';a.className='lbOk lbSnd';a.id='lbAccBtn';a.textContent='CONTA E LOGIN';r.appendChild(a);
-    a.addEventListener('click',()=>{lbClose('lbCfg');accOpen()})}
-  if(cfgBox){const fb=document.createElement('button');fb.type='button';fb.className='lbOk lbSnd';fb.id='lbFramesBtn';fb.textContent='MINHAS MOLDURAS';fb.addEventListener('click',()=>{lbClose('lbCfg');lbFramesOpen('cosmetics')});
-    const sp=document.createElement('button');sp.type='button';sp.className='lbOk lbSnd';sp.id='lbSupBtn';sp.textContent='SUPORTE';sp.addEventListener('click',()=>{lbClose('lbCfg');supOpen()});   // V143
-    const fr=document.createElement('div');fr.className='lbRow';fr.appendChild(fb);fr.appendChild(sp);cfgBox.insertBefore(fr,cfgBox.querySelector('.lbVer'))}   // V139
   document.getElementById('lbRnOk').addEventListener('click',()=>renameDo());document.getElementById('lbRnIn').addEventListener('keydown',e=>{if(e.key==='Enter')renameDo()});
   document.getElementById('lbAccForm').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)accAct(b.dataset.a)});
 })();

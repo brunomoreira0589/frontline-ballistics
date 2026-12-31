@@ -861,8 +861,6 @@ body.playing #game .arena{border:0;border-radius:0;overflow:hidden}
 #game .hudTime{font-size:18px;min-width:38px;padding:3px 5px}
 #game .hudWind{min-width:82px;padding:3px 5px}
 #game .hudWind .wgBar{margin-top:3px}
-#game .battleFullscreen{position:absolute;right:max(8px,env(safe-area-inset-right));top:210px;z-index:24;width:40px;height:40px;border:1px solid #6ee7f7;border-radius:10px;background:#071a2bd9;color:#eef6ff;font:22px Arial;cursor:pointer;touch-action:manipulation}
-body.endOn #game .battleFullscreen{visibility:hidden}
 @media (min-width:701px) and (hover:hover) and (pointer:fine){
  body.playing #game>.wrap{width:min(100%,calc(max(260px,100vh - 210px)*900/470));width:min(100%,calc(max(260px,100dvh - 210px)*900/470))}
  body.playing #game .arena{height:auto;aspect-ratio:900/470}
@@ -888,7 +886,8 @@ body.endOn #game .battleFullscreen{visibility:hidden}
  #game .mobileControls .mMoveRow .mBtn,#game .mobileControls .mAim .mBtn.atk,#game .mobileControls .mItems .mBtn.itemSlot{width:44px!important;height:44px!important}
  #game .mobileControls .mFire{width:52px!important;height:52px!important}
  #game .mobileControls .mAim,#game .mobileControls .mItems,#game .mobileControls .mMoveCol,#game .mobileControls .mFire{pointer-events:auto}
- #game .battleFullscreen{top:170px;width:36px;height:36px;right:max(6px,env(safe-area-inset-right))}
  #game #sndBtn,#game #emoBtn,#game #surBtn{right:max(6px,env(safe-area-inset-right))}
 }
-@media (orientation:landscape) and (max-height:300px){#game .battleFullscreen{top:auto;bottom:66px}#game .hudAv{width:24px;height:24px}}
+@media (orientation:landscape) and (max-height:300px){#game .hudAv{width:24px;height:24px}}
+
+#lobby #cfgFullscreen[hidden]{display:none!important}

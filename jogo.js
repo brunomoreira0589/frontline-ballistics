@@ -2056,7 +2056,7 @@ function drawKaelenFx(){
 let skyImg=new Image(); // O fundo da arena é carregado atomicamente em applyMap.
 // Câmera de apresentação: uma transformação compartilhada por cenário, sprites, VFX e mira.
 const CAM_EDGE_PAD=120,CAM_BOTTOM_PAD=240,CAM_H=470,CAM_SAFE_L=.12,CAM_SAFE_R=.84;
-const CAM_HUD_INTERVAL=220,CAM_FLIGHT_LIFT=55,CAM_FLIGHT_DROP=30,CAM_FLIGHT_PAN=70;
+const CAM_HUD_INTERVAL=220,CAM_TRACK_MS=105,CAM_RETURN_MS=220;
 // Margins in logical viewport fractions; until the HUD is measurable, use a conservative layout.
 const CAM_HUD_FALLBACK=Object.freeze({l:.035,r:.92,t:.13,b:.80});
 const camLimit=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v));
@@ -2080,7 +2080,7 @@ function camReadSafe(now){
   let l=.025,r=.975,t=.025,b=.975;
   if(top)t=Math.max(t,(top.bottom-rect.top+gap)/rect.height);
   if(bottom)b=Math.min(b,(bottom.top-rect.top-gap)/rect.height);
-  for(const sel of ['#sndBtn','#emoBtn','#surBtn','#battleFullscreen']){
+  for(const sel of ['#sndBtn','#emoBtn','#surBtn']){
     const side=get(sel);if(!side)continue;
     if((side.left+side.right)/2>=rect.left+rect.width/2)r=Math.min(r,(side.left-rect.left-gap)/rect.width);
     else l=Math.max(l,(side.right-rect.left+gap)/rect.width);
@@ -2160,48 +2160,52 @@ function camUpdate(now=performance.now()){
   // Never change pointer/world transforms during a sling gesture.
   if(aimDrag||endShown)return;
   const safe=camReadSafe(now),a=camActor('player'),b=camActor('enemy'),death=camDeathFrame(),pair=camRiderFrame(a,b);
-  const tactical=camTactical(a,b,stage,minZ,safe,pair);
-  let phase=walkingVisual(turn,now)?'move':'aim',z=tactical.z,x=tactical.x,y=tactical.y,frame=pair;
   const flights=camFlights(),impact=CAM.impact&&now<CAM.impact.until?CAM.impact:null;
   const attacking=!gameOver&&(flights.length||turnFired||bombRun||stormRun||impact);
+  // Freeze the actual pre-shot view, not a newly calculated tactical zoom.
+  // Follow the flight only when it crosses the home safe window; the world
+  // position and physics of every carrier remain untouched.
+  if(attacking||CAM.action){
+    const p=CAM.action||(CAM.action={z:CAM.z,x:CAM.x,y:CAM.y});
+    const w=VIEW_W/p.z,h=CAM_H/p.z;
+    let tx=p.x,ty=p.y,tracking=false;
+    if(flights.length){
+      // Favor the main projectile (or first surviving carrier) if a spread
+      // cannot fit the fixed viewport. Existing indicators cover the others.
+      let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+      for(const f of flights){l=Math.min(l,f.x);r=Math.max(r,f.x);t=Math.min(t,f.y);b=Math.max(b,f.y)}
+      const margin=18/p.z,L=safe.l+margin/w,R=safe.r-margin/w,T=safe.t+margin/h,B=safe.b-margin/h;
+      if(r-l>(R-L)*w||b-t>(B-T)*h){const f=flights[0];l=r=f.x;t=b=f.y}
+      // Minimum displacement relative to home, with continuous return as
+      // the projectile re-enters. No actor-envelope correction in flight.
+      tx=camAxisFit(l,r,w,p.x,L,R);
+      ty=camAxisFit(t,b,h,p.y,T,B);
+      tracking=Math.abs(tx-p.x)>.25||Math.abs(ty-p.y)>.25;
+    }
+    tx=camClamp(tx,w,stage);ty=Math.min(CAM_H+CAM_BOTTOM_PAD-h,ty);
+    const k=1-Math.exp(-dt/(tracking?CAM_TRACK_MS:CAM_RETURN_MS));
+    CAM.x+= (tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*k;
+    if(Math.abs(tx-CAM.x)<.25)CAM.x=tx;
+    if(Math.abs(ty-CAM.y)<.25)CAM.y=ty;
+    CAM.z=p.z;CAM.w=w;CAM.h=h;
+    CAM.phase=flights.length?'flight':impact?'impact':'action';
+    CAM.on=CAM.x!==0||CAM.y!==0||CAM.z!==1;
+    // A fatal impact also returns home at fixed zoom, until the result overlay.
+    // A regular attack releases the camera only after it settles.
+    if(!attacking&&!gameOver&&CAM.x===tx&&CAM.y===ty)CAM.action=null;
+    return;
+  }
+  const tactical=camTactical(a,b,stage,minZ,safe,pair);
+  let phase=walkingVisual(turn,now)?'move':'aim',z=tactical.z,x=tactical.x,y=tactical.y,frame=pair;
   if(death){
-    phase='death';CAM.action=null;
+    phase='death';
     if(!death.span)frame=camRiderFrame({x:death.x,y:death.y+45});
-    // Retain the existing defeat focus, subject to the same HUD safety.
     z=camLimit(Math.min(1.08,VIEW_W/Math.max(1,death.span),camFrameZoom(frame,safe)),minZ,stage?1.08:1);
     x=camFitX(frame.left,frame.right,VIEW_W/z,death.x-VIEW_W/z/2,stage,safe.l,safe.r);
     y=camFitY(frame.top,frame.bottom,CAM_H/z,Math.min(CAM_H-CAM_H/z,death.y-CAM_H/z*.5),safe);
-  }else if(attacking){
-    phase=flights.length?'flight':impact?'impact':'action';
-    // One stable zoom for the entire attack. A high projectile must never
-    // force a zoom-out or lift that hides the riders behind the controls.
-    const p=CAM.action||(CAM.action={z:Math.min(CAM.z,tactical.z),x:CAM.x,y:CAM.y});
-    const fit=Math.min(p.z,tactical.z),w=VIEW_W/fit,h=CAM_H/fit;
-    if(fit!==p.z){p.x-=(w-VIEW_W/p.z)/2;p.y-=h-CAM_H/p.z}
-    p.z=fit;
-    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
-    for(const f of flights){
-      const bx=camLimit(f.x,0,WORLD_W),by=Math.min(CAM_H,f.y);
-      left=Math.min(left,bx-8);right=Math.max(right,bx+8);top=Math.min(top,by-8);bottom=Math.max(bottom,by+8);
-    }
-    if(impact){left=Math.min(left,impact.x-12);right=Math.max(right,impact.x+12);top=Math.min(top,impact.y-35);bottom=Math.max(bottom,impact.y+12)}
-    if(Number.isFinite(left)){
-      p.x=camLimit(camFitX(left,right,w,p.x,stage,safe.l,safe.r),tactical.x-CAM_FLIGHT_PAN,tactical.x+CAM_FLIGHT_PAN);
-      const preferred=camAxisFit(top,bottom,h,p.y,safe.t,safe.b);
-      // Modest lift only, independent of the actual ballistic height.
-      p.y=camLimit(preferred,tactical.y-CAM_FLIGHT_LIFT,tactical.y+CAM_FLIGHT_DROP);
-    }
-    // Rider visibility has priority; the projectile receives an edge marker
-    // if its position cannot be accommodated by the safe interval.
-    p.x=camFitX(pair.left,pair.right,w,p.x,stage,safe.l,safe.r);
-    p.y=camFitY(pair.top,pair.bottom,h,p.y,safe);
-    z=p.z;x=p.x;y=p.y;
-  }else{
-    CAM.action=null;
-    if(now<CAM.startUntil){
-      phase='overview';z=stage?Math.min(VIEW_W/WORLD_W,tactical.z):1;
-      x=camClamp((WORLD_W-VIEW_W/z)/2,VIEW_W/z,stage);y=CAM_H-CAM_H/z;
-    }
+  }else if(now<CAM.startUntil){
+    phase='overview';z=stage?Math.min(VIEW_W/WORLD_W,tactical.z):1;
+    x=camClamp((WORLD_W-VIEW_W/z)/2,VIEW_W/z,stage);y=CAM_H-CAM_H/z;
   }
   const oldW=CAM.w,oldH=CAM.h,k=1-Math.exp(-dt/(phase==='flight'?220:phase==='death'?250:320));
   CAM.z+=(z-CAM.z)*k;if(Math.abs(CAM.z-z)<.0008)CAM.z=z;
@@ -4241,7 +4245,7 @@ RiseOfRidersOpening.init({
   extra: SPLASH_PRELOAD,
   musicEnabled: () => !!SNDCFG.music,
   toggleMusic: () => sndSetEnabled('music',!SNDCFG.music),
-  onStart: () => { sndUnlock(); musSync(); }
+  onStart: () => { fbFullscreenStart(); sndUnlock(); musSync(); }
 });
 
 // ===================================================================================================================
@@ -7134,13 +7138,29 @@ window.fbV2Status=()=>({active:L.active,phase:L.phase,session:L.session,slot:L.s
 paint();
 })();
 
-// Fullscreen is explicitly user initiated; unsupported browsers keep the responsive layout.
+// Document-wide fullscreen: start only within the opening's real user gesture.
+function fbFullscreenSupported(){
+  return !!document.fullscreenEnabled&&typeof document.documentElement.requestFullscreen==='function';
+}
+function fbFullscreenSync(){
+  const btn=document.getElementById('cfgFullscreen');
+  if(btn){btn.hidden=!fbFullscreenSupported();const active=!!document.fullscreenElement;
+    btn.textContent=active?'Sair da tela cheia':'Tela cheia';btn.setAttribute('aria-pressed',String(active));}
+  CAM.hudAt=-Infinity;
+}
+function fbFullscreenStart(){
+  if(!fbFullscreenSupported()||document.fullscreenElement)return;
+  let enabled=true;try{enabled=localStorage.getItem('ror.fullscreen')!=='off'}catch(_){}
+  if(enabled){try{Promise.resolve(document.documentElement.requestFullscreen()).catch(()=>{})}catch(_){}}
+}
 (()=>{
- const btn=document.getElementById('battleFullscreen'),root=document.documentElement;
- if(!btn||!document.fullscreenEnabled||typeof root.requestFullscreen!=='function')return;
- btn.hidden=false;
- const sync=()=>{const active=!!document.fullscreenElement;btn.textContent=active?'×':'⛶';btn.setAttribute('aria-label',active?'Sair da tela cheia':'Entrar em tela cheia');btn.title=btn.getAttribute('aria-label');CAM.hudAt=-Infinity;};
- document.addEventListener('fullscreenchange',sync);
- btn.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}catch(_){sync();btn.title='Tela cheia indisponível neste navegador';}});
- sync();
+  const btn=document.getElementById('cfgFullscreen');if(!btn)return;
+  document.addEventListener('fullscreenchange',fbFullscreenSync);
+  btn.addEventListener('click',async()=>{
+    try{
+      if(document.fullscreenElement){await document.exitFullscreen();try{localStorage.setItem('ror.fullscreen','off')}catch(_){}}
+      else{await document.documentElement.requestFullscreen();try{localStorage.setItem('ror.fullscreen','on')}catch(_){}}
+    }catch(_){}finally{fbFullscreenSync()}
+  });
+  fbFullscreenSync();
 })();

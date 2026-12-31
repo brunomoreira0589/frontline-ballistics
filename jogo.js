@@ -3653,7 +3653,7 @@ function netLog(m){try{NET.log.push(m);if(NET.log.length>60)NET.log.shift();cons
 function olStatus(t,err){const e=$o('olStatus');if(!e)return;const auto=!$o('olAuto').classList.contains('hidden');e.textContent=t||'';e.classList.toggle('err',!!err);e.style.display=auto?'none':'';const m=$o('olAutoMsg');if(m){m.textContent=auto?(t||''):'';m.classList.toggle('err',!!err)}}   // V34: na busca, a mensagem aparece logo abaixo do indicador
 function olShowMenu(msg,err){$o('olAuto').classList.add('hidden');$o('olMenu').classList.remove('hidden');$o('olRoom').classList.add('hidden');$o('olCreate').disabled=false;$o('olJoin').disabled=false;$o('olBack').textContent='\u2190 VOLTAR';olStatus(msg,err)}
 function olShowRoom(msg){$o('olAuto').classList.add('hidden');$o('olMenu').classList.add('hidden');$o('olRoom').classList.remove('hidden');$o('olBack').textContent='\u2190 VOLTAR';$o('olCodeBig').textContent=NET.code;olStatus(msg)}
-function olOnlyLobby(){try{chClose();rkHide()}catch(_){}modeScreen.classList.add('hidden');selection.classList.add('hidden');prebattle.classList.add('hidden');$o('selLeave').style.display='none';$o('onlineLobby').classList.remove('hidden')}
+function olOnlyLobby(){try{rkHide()}catch(_){}modeScreen.classList.add('hidden');selection.classList.add('hidden');prebattle.classList.add('hidden');$o('selLeave').style.display='none';$o('onlineLobby').classList.remove('hidden')}
 function openOnlineLobby(){online=true;NET.battleOn=false;gameRng=Math.random;olOnlyLobby();qStart()}   // V34: 'JOGAR ONLINE' procura uma partida sozinho
 function genRoomCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',b=new Uint8Array(6);try{crypto.getRandomValues(b)}catch(_){for(let i=0;i<6;i++)b[i]=Math.floor(Math.random()*256)}let c='';for(let i=0;i<6;i++)c+=A[b[i]%A.length];return c}
 
@@ -3841,7 +3841,7 @@ window.addEventListener('pagehide',()=>{if(Q.ch)try{Q.ch.untrack()}catch(_){}if(
 const Q_SEARCH_MS=60000;   // V129: tempo MÁXIMO da busca automática por adversário (a contagem começa no clique em JOGAR ONLINE e inclui a conexão)
 const Q={sb:null,ch:null,id:'',t:0,st:'off',seen:{},partner:'',offerTo:'',code:'',timer:0,tick:0,hb:0,note:'',noteUntil:0,deadline:0,cd:0,retry:0,conn:false,ranked:false,pts:0};   // st: off | connecting | seeking | offered | accepted | V139/V140: ranked = fila ranqueada (canal proprio) | pts = meus PONTOS enviados aos outros
 const Q_HB_MS=4000,Q_LIVE_MS=11000,Q_OFFER_MS=2000,Q_ACCEPT_MS=4500;
-const RK={data:null,top:null,tab:'rank',view:'general',mode:'1v1',from:false,back:'lobby',loading:false,topLoading:false,cur:null,msg:''};   // V140: estado do Ranqueado (view: general | league | back: sel | lobby)
+const RK={data:null,top:null,tab:'rank',view:'general',mode:'1v1',loading:false,topLoading:false,cur:null,msg:''};   // V140: estado do Ranqueado (view: general | league | back: sel | lobby)
 function qBefore(t1,i1,t2,i2){return t1<t2||(t1===t2&&i1<i2)}
 function qQuiet(fn){try{const p=fn();if(p&&p.catch)p.catch(()=>{})}catch(_){}}
 function olShowAuto(msg,err){
@@ -4779,14 +4779,14 @@ function lbCfgName(){const i=$lb('lbNameIn'),b=$lb('lbNameOk'),n=PROG.tickets|0;
 function lbSaveName(inp,msg,after){const v=$lb(inp).value.replace(/\s+/g,' ').trim();if(v.length<2){$lb(msg).textContent='Use de 2 a 16 caracteres.';return}PROG.name=v.slice(0,16);progSave();after();lbRender()}
 function lbPlay(){
   if(LB.cryon){
-    if(LB.mode==='online'){chOpen();return}
-    if(LB.mode==='ranked'){rkSelOpen();return}if(LB.mode!=='ai'){return}
+    if(LB.mode==='online'){lbOpen('lbBattleMenu');return}
+    if(LB.mode==='ranked'){LobbyPanels.openRanked();return}if(LB.mode!=='ai'){return}
     if(FB_ZEPHY_VIS.disabled||AUTH.on){lbToast('Cryon indisponível nesta sessão');return}
     if(!FB_CRYON_VIS.runtime){fbCryonWarm(true);lbToast(FB_CRYON_VIS.failed?'Arte do Cryon indisponível':'Carregando Cryon. Tente jogar novamente.');return}
     LB.play='';FB_CRYON_VIS.menuRequested=true;chooseMode('ai');selectionPhase='player';selectHero('Lithorn');return;
   }
-  if(LB.mode==='ranked'){rkSelOpen();return}   // V140: RANQUEADO abre a tela de selecao (1 contra 1 / 2 contra 2)
-  if(LB.mode==='online'){chOpen();return}   // V136: CASUAL abre a tela com as opcoes (partida online / contra um amigo); a montaria e escolhida ao tocar numa delas
+  if(LB.mode==='ranked'){LobbyPanels.openRanked();return}
+  if(LB.mode==='online'){lbOpen('lbBattleMenu');return}
   const hPick=lbPickMount();LB.play=hPick;if(!lbMount())lbToast('Montaria sorteada: '+LB_INFO[hPick].nm);   // V89: montaria equipada ou sorteada
   chooseMode('ai');selectionPhase='player';selectHero(hPick);return;
 }
@@ -5154,7 +5154,7 @@ function shieldApply(d){   // d vem do servidor: {stock, armed_left, losses, pri
   if(!d||typeof d!=='object')return;
   PROG.sh={stock:Math.max(0,d.stock|0),armed:Math.max(0,d.armed_left|0),pg:(d.price_gems|0)||SHIELD.gems,pc:(d.price_coins|0)||SHIELD.coins,losses:(d.losses|0)||SHIELD.losses,on:d.enabled!==false};
   if(typeof d.coins==='number')PROG.coins=Math.max(0,d.coins|0);if(typeof d.gems==='number')PROG.gems=Math.max(0,Number(d.gems)||0);
-  progSave();try{lbEconRefresh();const s=document.getElementById('lbShop');if(s&&s.classList.contains('show'))shopRender();rkSelRender()}catch(_){}}
+  progSave();try{lbEconRefresh();const s=document.getElementById('lbShop');if(s&&s.classList.contains('show'))shopRender();rkBattleRender()}catch(_){}}
 async function shieldMe(){   // estoque e estado do escudo (ACC.sh=false se o 09_escudo_elo_parte1.sql ainda nao foi instalado)
   if(!(ACC.server&&ACC.p3&&ACC.sb))return;
   try{const d=await accRpc('fb_shield_me');ACC.sh=true;shieldApply(d)}catch(e){ACC.sh=false}}
@@ -5172,11 +5172,11 @@ async function shopShield(cur,btn){
 let SH_CONF=0;
 async function shieldActivate(){   // botao da tela RANQUEADO: toque duplo para confirmar
   const b=document.getElementById('rsShield'),s=PROG.sh||{};if(!b||!ACC.sh||(s.stock|0)<1||(s.armed|0)>0)return;
-  const now=Date.now();if(now-SH_CONF>3500){SH_CONF=now;b.textContent='TOQUE DE NOVO PARA ATIVAR';setTimeout(()=>{if(Date.now()-SH_CONF>=3400)rkSelRender()},3600);return}
+  const now=Date.now();if(now-SH_CONF>3500){SH_CONF=now;b.textContent='TOQUE DE NOVO PARA ATIVAR';setTimeout(()=>{if(Date.now()-SH_CONF>=3400)rkBattleRender()},3600);return}
   SH_CONF=0;b.disabled=true;
   try{const d=await accRpc('fb_shield_activate');shieldApply(d);rkToast('Escudo de ELO ativo: suas próximas '+SHIELD.losses+' derrotas ranqueadas não tiram pontos.')}
   catch(e){const m=String((e&&e.message)||e);rkToast(/match_active/.test(m)?'Termine a partida ranqueada em andamento antes de ativar.':(/already_armed/.test(m)?'O escudo já está ativo.':(/no_stock/.test(m)?'Você não tem Escudo de ELO. Compre na loja.':'Não foi possível ativar agora.')));shieldMe()}
-  b.disabled=false;rkSelRender()}
+  b.disabled=false;rkBattleRender()}
 async function shopGoldPack(code,btn){
   const msg=document.getElementById('lbShopMsg'),p=goldPacks().find(x=>x.code===code);if(!p)return;
   if(!(ACC.server&&ACC.p3)){msg.textContent='Indisponível: o servidor de cristais ainda não está ativo.';return}
@@ -5861,30 +5861,16 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
 })();
 
 // ===================================================================================================================
-// V136: TELA CASUAL (nova). Lobby > JOGAR (com CASUAL selecionado) abre esta tela com as opcoes: PARTIDA ONLINE (busca automatica de 60 s)
-// e CONTRA UM AMIGO (sala por codigo/link). Voltar na busca/sala retorna para ela. Ranqueado (futuro 2v2/ELO) e Treino nao passam por aqui.
-// ===================================================================================================================
-const CH={from:false};
-function chFit(){const st=document.getElementById('chStage');if(!st)return;st.style.setProperty('--chk',Math.max(.3,Math.min(window.innerWidth/844,window.innerHeight/390)).toFixed(4))}
-function chHint(){const m=lbMount(),e=document.getElementById('chHint');if(e)e.textContent=LB.cryon?'SUA MONTARIA: CRYON':m?('SUA MONTARIA: '+LB_INFO[m].nm):'SUA MONTARIA SERÁ SORTEADA NA PARTIDA'}
-function chOpen(){CH.from=false;modeScreen.classList.add('hidden');document.getElementById('casualHub').classList.remove('hidden');document.body.classList.add('chOn');chFit();chHint()}
-function chClose(){const h=document.getElementById('casualHub');if(h)h.classList.add('hidden');document.body.classList.remove('chOn')}
-function chBackTo(){if(RK.from){rkSelBack();return}if(CH.from){document.getElementById('casualHub').classList.remove('hidden');document.body.classList.add('chOn');chFit();chHint();return}modeScreen.classList.remove('hidden')}
+// Encaminhamento das modalidades Casual e Contra amigo ao serviço oficial.
+function chBackTo(){const ranked=Q.ranked;modeScreen.classList.remove('hidden');lbOpen('lbBattleMenu');if(ranked)LobbyPanels.openRanked()}
 function chStart(kind){
-  Q.ranked=false;RK.from=false;   // V139: casual / amigo nao valem ELO
-  const hPick=LB.cryon?'Cryon':lbPickMount();LB.play=hPick;CH.from=true;chClose();
+  Q.ranked=false;   // V139: casual / amigo nao valem ELO
+  const hPick=LB.cryon?'Cryon':lbPickMount();LB.play=hPick;
   document.getElementById('olTitle').textContent=kind==='friend'?'CONTRA UM AMIGO':'PARTIDA ONLINE';
   document.getElementById('olSub').textContent=kind==='friend'?'Crie uma sala ou entre com o código de um amigo':'1 contra 1 · busca automática de adversário';
   if(kind==='friend'){online=true;NET.battleOn=false;gameRng=Math.random;olOnlyLobby();olShowMenu('')}
   else chooseMode('online');
 }
-(function chInit(){
-  const on=document.querySelector('#casualHub #chOnline'),fr=document.getElementById('chFriend'),bk=document.getElementById('chBack');if(!on||!fr||!bk)return;
-  const bind=(el,fn)=>{el.addEventListener('click',fn);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})};
-  bind(on,()=>chStart('auto'));bind(fr,()=>chStart('friend'));
-  bk.addEventListener('click',()=>{CH.from=false;chClose();modeScreen.classList.remove('hidden')});
-  window.addEventListener('resize',chFit);window.addEventListener('orientationchange',()=>setTimeout(chFit,200));chFit();
-})();
 // ===================================================================================================================
 // V136: PATENTE NO HUD DA BATALHA (insignia sobre o avatar, igual ao lobby). O adversario online manda o XP no 'hero' (rx); contra a IA so aparece a sua.
 // ===================================================================================================================
@@ -5951,9 +5937,9 @@ async function rkLoad(){
     else{const d=await accRpc('fb_ranked_me');RK.data=d;ACC.rk=!!(d&&d.season&&d.modes);if(ACC.rk){rkApplyMe(d);await rkLoadTop(true)}else RK.msg='Ranqueado indisponível.'}
   }catch(e){const m=String((e&&e.message)||e);ACC.rk=false;RK.msg=/does not exist|schema cache|PGRST202|42883|Could not find/i.test(m)?'O Ranqueado ainda não está instalado no servidor (rode o 07_ranqueado.sql).':'Não foi possível carregar o Ranqueado. Tente de novo.'}
   RK.loading=false}
-function rkFit(){const k=Math.max(.3,Math.min(window.innerWidth/844,window.innerHeight/390)).toFixed(4);for(const id of ['rhStage','rsStage']){const st=document.getElementById(id);if(st){st.style.setProperty('--rhk',k);st.style.setProperty('--chk',k)}}}
-let rkToastT=0;function rkToast(t){const e=document.getElementById('rsToast');if(!e)return;e.textContent=t;e.classList.add('show');clearTimeout(rkToastT);rkToastT=setTimeout(()=>e.classList.remove('show'),2600)}
-function rkHide(){for(const id of ['rankSel','rankBoard']){const h=document.getElementById(id);if(h)h.classList.add('hidden')}document.body.classList.remove('rhOn');rkPrizeClose()}
+function rkFit(){const k=Math.max(.3,Math.min(window.innerWidth/844,window.innerHeight/390)).toFixed(4);for(const id of ['rhStage']){const st=document.getElementById(id);if(st){st.style.setProperty('--rhk',k);st.style.setProperty('--chk',k)}}}
+let rkToastT=0;function rkToast(t){const e=document.getElementById('rsToast');if(!e)return;e.textContent=t;clearTimeout(rkToastT);rkToastT=setTimeout(()=>e.textContent='',2600)}
+function rkHide(){for(const id of ['rankBoard']){const h=document.getElementById(id);if(h)h.classList.add('hidden')}document.body.classList.remove('rhOn')}
 // ---- contador: quantos dias faltam para encerrar a temporada ----
 function rkLeftTxt(sec){sec=sec|0;if(sec<=0)return 'ENCERRANDO...';if(sec>=86400){const d=Math.ceil(sec/86400);return d===1?'FALTA 1 DIA':'FALTAM '+d+' DIAS'}const h=Math.floor(sec/3600);return h>=1?'FALTAM '+h+' H':'FALTAM '+Math.max(1,Math.floor(sec/60))+' MIN'}
 function rkDaysFill(id){
@@ -5961,35 +5947,28 @@ function rkDaysFill(id){
   if(!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season)){el.classList.add('hidden');return}
   const sec=d.season.seconds_left|0,dt=new Date(d.season.ends_at),ds=isNaN(dt.getTime())?'':dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
   el.classList.remove('hidden');el.querySelector('b').textContent=rkLeftTxt(sec);el.querySelector('small').textContent=ds?('ENCERRA EM '+ds):'FIM DA TEMPORADA';el.classList.toggle('low',sec<7*86400)}
-// ---- tela RANQUEADO (selecao 1 contra 1 / 2 contra 2) ----
-function rkSelShow(){document.getElementById('rankBoard').classList.add('hidden');document.getElementById('rankSel').classList.remove('hidden');document.body.classList.add('rhOn');rkFit();rkSelRender()}
-function rkSelOpen(){RK.from=false;modeScreen.classList.add('hidden');rkSelShow();rkLoad().then(()=>{rkSelRender();rkPrizeRender()})}
-function rkSelBack(){rkSelShow();rkLoad().then(()=>rkSelRender())}   // volta da busca (os pontos podem ter mudado)
-function rkSelClose(){RK.from=false;rkHide();modeScreen.classList.remove('hidden')}
-function rkSelRender(){
-  const h=document.getElementById('rankSel');if(!h||h.classList.contains('hidden'))return;
-  const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes),$h=id=>document.getElementById(id);
-  const m1=ok?d.modes['1v1']:null,m2=ok?d.modes['2v2']:null;
-  $h('rsSeason').textContent=ok?String(d.season.name||'').toUpperCase():(RK.loading?'CARREGANDO...':'ESCOLHA O MODO');
+// Dados ranqueados dentro da janela Batalhar.
+function rkBattleRender(){
+  const h=document.getElementById('battleRanked');if(!h||h.hidden||!document.getElementById('lbBattleMenu').classList.contains('show'))return;
+  const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes?.['1v1']&&!RK.loading),$h=id=>document.getElementById(id);
+  const m1=ok?d.modes['1v1']:null;
+  $h('rsSeason').textContent=ok?String(d.season.name||'').toUpperCase():(RK.loading?'CARREGANDO...':'RANQUEADO INDISPONÍVEL');
   rkDaysFill('rsDays');
-  $h('rsW1').textContent='VITÓRIA +'+(m1?m1.pts_win:10);
+  $h('rsW1').textContent=m1?'VITÓRIA +'+m1.pts_win:'VITÓRIA —';
   const shS=PROG.sh||{},shOn=!!(ACC.sh&&(shS.armed|0)>0);   // V146: escudo ATIVO = a derrota nao tira pontos
-  $h('rsL1').textContent=shOn?'DERROTA 0 \u00b7 ESCUDO ('+(shS.armed|0)+')':'DERROTA \u2212'+(m1?m1.pts_loss:8);$h('rsL1').classList.toggle('sh',shOn);
+  $h('rsL1').textContent=shOn?'DERROTA 0 \u00b7 ESCUDO ('+(shS.armed|0)+')':m1?'DERROTA \u2212'+m1.pts_loss:'DERROTA —';$h('rsL1').classList.toggle('sh',shOn);
   const sb=$h('rsShield');if(sb){const st=shS.stock|0,ar=shS.armed|0;sb.classList.toggle('hidden',!(ACC.sh&&(st>0||ar>0)));sb.classList.toggle('on',ar>0);sb.disabled=ar>0;
     sb.textContent=ar>0?'\uD83D\uDEE1 ESCUDO ATIVO \u00b7 '+ar+(ar>1?' derrotas':' derrota'):'\uD83D\uDEE1 ATIVAR ESCUDO ('+st+')'}
-  $h('rsW2').textContent='VITÓRIA +'+(m2?m2.pts_win:14);$h('rsL2').textContent='DERROTA \u2212'+(m2?m2.pts_loss:10);
   if(m1){const L=lgInfo(m1.pts);$h('rsB1').innerHTML=lgBadge(L,38)+'<div><b style="color:'+L.c+'">'+L.name.toUpperCase()+'</b><span>'+lbFmt(m1.pts)+' PTS</span></div>'}else $h('rsB1').innerHTML='';
-  h.querySelector('#rsC1').classList.toggle('off',!ok);
+  $h('rsC1').disabled=!ok;
   let hint='';
   if(!ok)hint=RK.loading?'Carregando o Ranqueado...':(RK.msg||'Ranqueado indisponível.');
   else if(m1.position)hint='SUA POSIÇÃO NO RANKING GERAL: #'+m1.position+' · '+(m1.wins|0)+'V '+(m1.losses|0)+'D';
   else hint=m1.qualified?'':Math.max(0,(m1.min_matches|0)-(m1.matches|0))+' PARTIDAS PARA ENTRAR NO RANKING E CONCORRER AOS PRÊMIOS ('+(m1.matches|0)+'/'+(m1.min_matches|0)+')';
   $h('rsHint').textContent=hint}
 // ---- PREMIOS: so dentro da tela Ranqueado (janela sobre a selecao) ----
-function rkPrizeOpen(){const o=document.getElementById('rsPrizeOv');if(!o)return;o.classList.remove('hidden');rkPrizeRender();try{document.getElementById('rsPrizeX').focus()}catch(_){}}
-function rkPrizeClose(){const o=document.getElementById('rsPrizeOv');if(o)o.classList.add('hidden')}
 function rkPrizeRender(){
-  const o=document.getElementById('rsPrizeOv'),b=document.getElementById('rsPrizeBody');if(!o||!b||o.classList.contains('hidden'))return;
+  const o=document.getElementById('battlePrizes'),b=document.getElementById('rsPrizeBody');if(!o||!b||o.hidden)return;
   const d=RK.data,ok=!!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season);let left='';
   if(ok){const dt=new Date(d.season.ends_at),ds=isNaN(dt.getTime())?'':dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});left='<div class="rsPrDays">'+rkLeftTxt(d.season.seconds_left|0)+(ds?' · ENCERRA EM '+ds:'')+'</div>'}
   b.innerHTML=left+rkPaneRewards()}
@@ -6018,26 +5997,15 @@ function lbFramesOpen(category='all'){BagPanel.open(category)}
 // ---- iniciar a busca (1 contra 1) ----
 function rkStart(){
   const d=RK.data,warn=t=>rkToast(t);
-  if(!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes)){warn(RK.msg||'Ranqueado indisponível.');return}
+  if(!(ACC.server&&ACC.p3&&ACC.rk&&d&&d.season&&d.modes?.['1v1']&&!RK.loading)){warn(RK.msg||'Ranqueado indisponível.');return}
   if(!PROG.name||!PROG.pilot){warn('Escolha seu piloto e nome antes de jogar o Ranqueado.');return}
   const m1=d.modes['1v1'],L=lgInfo(m1.pts);
-  const hPick=LB.cryon?'Cryon':lbPickMount();LB.play=hPick;RK.from=true;RK.back='sel';rkHide();
+  const hPick=LB.cryon?'Cryon':lbPickMount();LB.play=hPick;lbClose('lbBattleMenu');rkHide();
   document.getElementById('olTitle').textContent='PARTIDA RANQUEADA 1 CONTRA 1';document.getElementById('olSub').textContent=d.season.name+' · '+L.name+' · '+lbFmt(m1.pts)+' pontos';
   Q.ranked=true;Q.pts=m1.pts|0;
   chooseMode('online')}
 // CEN05B8: liquidação ranqueada exclusivamente pelo motor oficial.
 (function rkInit(){
-  const sel=document.getElementById('rankSel'),brd=document.getElementById('rankBoard');if(!sel||!brd)return;
-  const bind=(el,fn)=>{el.addEventListener('click',fn);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})};
-  // tela RANQUEADO
-  document.getElementById('rsBack').addEventListener('click',rkSelClose);
-  document.getElementById('rsPrize').addEventListener('click',rkPrizeOpen);
-  document.getElementById('rsShield').addEventListener('click',shieldActivate);
-  document.getElementById('rsPrizeX').addEventListener('click',rkPrizeClose);
-  document.getElementById('rsPrizeOv').addEventListener('click',e=>{if(e.target===e.currentTarget)rkPrizeClose()});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')rkPrizeClose()});
-  bind(document.getElementById('rsC1'),rkStart);
-  bind(document.getElementById('rsC2'),()=>rkToast('Ranqueado 2 contra 2 chega em breve. Os pontos já estão definidos: vitória +14 e derrota −10.'));
   RankingPanel.init();
   window.addEventListener('resize',rkFit);window.addEventListener('orientationchange',()=>setTimeout(rkFit,200));rkFit();
 })();
@@ -6865,7 +6833,7 @@ function home(ack=true){
   }
   if(L.phase==='finished')clearPending(id);
   if(receiptDialog.open)receiptDialog.close();
-  AUTH.on=false;AUTH.v2=false;AUTH.state=null;AUTH.id=null;online=false;mySide='player';NET.battleOn=false;stopTurnClock();hideEndScreen();pbClear();prebattle.classList.add('hidden');game.classList.add('hidden');document.body.classList.remove('playing');FB_CRYON_VIS.sides={player:false,enemy:false};sndStopAll();gameOver=false;fresh();L.active=false;L.cancelRequested=false; $('onlineLobby').classList.add('hidden');$('lobby')?.classList.remove('hidden');modeScreen.classList.remove('hidden');chClose();CH.from=false;paint();
+  AUTH.on=false;AUTH.v2=false;AUTH.state=null;AUTH.id=null;online=false;mySide='player';NET.battleOn=false;stopTurnClock();hideEndScreen();pbClear();prebattle.classList.add('hidden');game.classList.add('hidden');document.body.classList.remove('playing');FB_CRYON_VIS.sides={player:false,enemy:false};sndStopAll();gameOver=false;fresh();L.active=false;L.cancelRequested=false; $('onlineLobby').classList.add('hidden');$('lobby')?.classList.remove('hidden');modeScreen.classList.remove('hidden');paint();
 }
 window.authLeave=()=>{if(!AUTH.v2)return original.leave();if(L.presenting)return;if(L.phase==='finished'){if(!L.busy)home()}else if(L.phase==='prebattle')run(async()=>{await ingest(await rpc('leave',{session_id:L.session}));home()});else notice('Use rendição para encerrar esta partida.')};
 $('v2Leave').onclick=()=>window.authLeave();
@@ -6918,7 +6886,7 @@ function startNative(msg,mode=Q.ranked?'ranked':'casual',action='search',code=''
     await ingest(await rpc(action,payload));if(L.cancelRequested)await cancelNow();
   });
 }
-window.fbV2Friend=(action,code='')=>{Q.ranked=false;RK.from=false;CH.from=true;return startNative('', 'friend',action,code)};
+window.fbV2Friend=(action,code='')=>{Q.ranked=false;return startNative('', 'friend',action,code)};
 qStart=function(msg){return startNative(msg,Q.ranked?'ranked':'casual')};
 setInterval(()=>{
   if(!L.active)return;

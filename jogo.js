@@ -1194,7 +1194,7 @@ function drawPoisonClouds(){drawFogLayer(fxCx,true)}   // camada da FRENTE (a de
 
 function applyShake(){
   const host=cv.parentElement;if(!host||!host.style)return;const now=performance.now();
-  if(now<shakeUntil){const m=shakeAmp*(shakeUntil-now)/shakeDur;host.style.transform='translate('+((Math.random()-.5)*2*m).toFixed(1)+'px,'+((Math.random()-.5)*2*m).toFixed(1)+'px)';host._shk=true}
+  if(!aimDrag&&now<shakeUntil){const m=shakeAmp*(shakeUntil-now)/shakeDur;host.style.transform='translate('+((Math.random()-.5)*2*m).toFixed(1)+'px,'+((Math.random()-.5)*2*m).toFixed(1)+'px)';host._shk=true}
   else if(host._shk){host.style.transform='';host._shk=false}
 }
 function addHitReact(side,dir,hero){hitReact={side,start:performance.now(),fire:(hero==='Ignarok'||hero==='Lithorn'),dir,small:true}}   // V24: reação do personagem atingido por ataque comum
@@ -2053,59 +2053,108 @@ function dolmenStepFx(key,x,fr){   // fr 4 = patas do par A encostam (NB, FF) | 
   if(now>=shakeUntil){shakeDur=120;shakeAmp=1.3;shakeUntil=now+120}
 }
 let skyImg=new Image(); // O fundo da arena é carregado atomicamente em applyMap.
-// ===== V27/V29: CÂMERA QUE ACOMPANHA O PROJÉTIL (SÓ NA VERTICAL) =====
-// Só entra em ação quando o projétil sobe acima do topo da tela: a câmera sobe junto, mantendo-o visível. Nas laterais NÃO acompanha.
-// Com o projétil em altura normal a câmera fica parada (idêntica à V26). Ao terminar o tiro, volta suavemente ao enquadramento normal.
-const CAM_TOP_MARGIN=70,CAM_HARD_MARGIN=24,CAM_FOLLOW=.28,CAM_RETURN=.12;   // margem desejada | margem mínima (o projétil nunca passa dela) | suavidade ao seguir | ao voltar
-let CAM={x:0,fx:0,y:0,z:1,w:900,h:470,on:false,last:0,lastTx:450,holdUntil:0};   // V146: x = camera horizontal (inteira, para tudo alinhar); fx = valor suave
-// CEN05B3.1: margem exclusivamente visual; nunca altera coordenadas fisicas.
-const CAM_EDGE_PAD=120;
+// Câmera de apresentação: uma transformação compartilhada por cenário, sprites, VFX e mira.
+const CAM_EDGE_PAD=120,CAM_H=470;
+const camLimit=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v));
+let CAM={x:0,y:0,z:1,w:VIEW_W,h:CAM_H,on:false,last:0,turnKey:'',turnAt:0,startUntil:0,impact:null,phase:'overview'};
 function fbNativeCaldeira(){return fbCen05Stage()?.m.kind==='caldeira'}
 function camBounds(w,newStage){const pad=newStage&&!fbNativeCaldeira()?CAM_EDGE_PAD:0;return [-pad,WORLD_W+pad-w]}
-function camClamp(x,w,newStage){const [lo,hi]=camBounds(w,newStage);return Math.max(lo,Math.min(hi,x))}
-function camSafeFrame(a,b,overview){
-  if(fbNativeCaldeira())return {left:Math.max(0,(overview?Math.min(a,b):a)-90),right:Math.min(WORLD_W,(overview?Math.max(a,b):a)+90)};
-  const nearLeft=Math.min(a,b)<CAM_EDGE_PAD,nearRight=Math.max(a,b)>WORLD_W-CAM_EDGE_PAD;
-  const left=overview?Math.min(a,b)-90:a-90,right=overview?Math.max(a,b)+90:a+90;
-  return {left:nearLeft&& (overview||a<CAM_EDGE_PAD)?Math.min(left,-CAM_EDGE_PAD):left,right:nearRight&&(overview||a>WORLD_W-CAM_EDGE_PAD)?Math.max(right,WORLD_W+CAM_EDGE_PAD):right};
+function camClamp(x,w,newStage){const [lo,hi]=camBounds(w,newStage);return camLimit(x,lo,hi)}
+function camPairFrame(a,b,newStage){
+  const pad=newStage&&!fbNativeCaldeira()?CAM_EDGE_PAD:0;
+  let left=Math.min(a,b)-105,right=Math.max(a,b)+105;
+  if(pad&&Math.min(a,b)<pad)left=Math.min(left,-pad);
+  if(pad&&Math.max(a,b)>WORLD_W-pad)right=Math.max(right,WORLD_W+pad);
+  return {left:Math.max(-pad,left),right:Math.min(WORLD_W+pad,right)};
 }
-function camUpdate(){
-  const now=performance.now(),dt=Math.min(64,CAM.last?now-CAM.last:16.7);CAM.last=now;
-  const trk=shot?shot:(bombs.length?bombs.reduce((a,b)=>b.y<a.y?b:a):null);   // V36: sem tiro em voo, acompanha a bomba mais alta
-  const active=!!(trk&&!gameOver);
-  const newStage=!!fbCen05Stage(),locked=newStage&&!!aimDrag&&!active;
-  const overview=newStage&&!active&&!gameOver&&(now>=CAM.holdUntil||aimPanel||charging)&&(!holdState.dir||aimPanel||charging);
-  const a=turn==='enemy'?ex:px,b=turn==='enemy'?px:ex,frame=camSafeFrame(a,b,overview);
-  const desired=overview?Math.min(1,VIEW_W/Math.max(VIEW_W,frame.right-frame.left)):1;
-  // Keep pointer-to-world mapping stable during a sling gesture.
-  if(!locked){CAM.z=newStage?CAM.z+(desired-CAM.z)*(1-Math.exp(-dt/105)):1;if(Math.abs(CAM.z-desired)<.001)CAM.z=desired;CAM.w=VIEW_W/CAM.z;CAM.h=470/CAM.z}
-  const baseY=470-CAM.h;
-  const ty=active?Math.min(baseY,trk.y-CAM_TOP_MARGIN):baseY,k=1-Math.pow(1-(active?CAM_FOLLOW:CAM_RETURN),dt/16.667);
-  if(!locked)CAM.y+=(ty-CAM.y)*k;
-  if(active&&trk.y-CAM.y<CAM_HARD_MARGIN)CAM.y=trk.y-CAM_HARD_MARGIN;   // nunca deixa o projétil sair pelo topo
-  if(!active){if(CAM.y>baseY||Math.abs(CAM.y-baseY)<.5)CAM.y=baseY;}
-  // V146: horizontal. Com tiro em voo acompanha o projétil; 0,8 s depois do impacto ainda mostra a explosão; depois enquadra o jogador da vez (e o adversário, se couber).
-  let tx;
-  if(active){CAM.lastTx=trk.x;CAM.holdUntil=now+800;tx=Math.max(0,Math.min(WORLD_W-VIEW_W,trk.x-VIEW_W/2))}
-  else if(now<CAM.holdUntil)tx=Math.max(0,Math.min(WORLD_W-VIEW_W,CAM.lastTx-VIEW_W/2));
-  else tx=camFocusX(false);
-  if(overview)tx=camClamp((frame.left+frame.right-CAM.w)/2,CAM.w,newStage);
-  else if(newStage&&!fbNativeCaldeira()&&!active&&now>=CAM.holdUntil&&!gameOver){
-    if(a<CAM_EDGE_PAD)tx=Math.min(tx,-CAM_EDGE_PAD*(1-a/CAM_EDGE_PAD));
-    if(a>WORLD_W-CAM_EDGE_PAD)tx=Math.max(tx,WORLD_W-CAM.w+CAM_EDGE_PAD*(1-(WORLD_W-a)/CAM_EDGE_PAD));
+// Consome somente a posição já apresentada pelo combate; não avança física ou animações.
+function camActor(side){
+  const raw=side==='player'?px:ex,v=visPos[side],moving=walkVis[side]||(side==='enemy'&&!online&&performance.now()<aiMovingUntil);
+  const x=moving&&Number.isFinite(v)?v:raw;
+  return {x,y:ground(x)};
+}
+function camNoteImpact(x,y,kind,wide=false){
+  if(kind==='outside'||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>WORLD_W||game.classList.contains('hidden')||endShown)return;
+  const now=performance.now();
+  // Raios e impactos adicionais próximos compartilham o enquadramento, sem saltos de zoom.
+  const old=CAM.impact,near=old&&now<=old.until&&Math.abs(x-old.x)<240&&Math.abs(y-old.y)<180;
+  CAM.impact={x:near?(old.x+x)/2:x,y:near?(old.y+y)/2:y,wide:wide||!!(near&&old.wide),until:now+750};
+}
+function camDeathFrame(){
+  if(surrenderSide||(!gameOver&&!defeatFxTriggered))return null;
+  const a=hpR.player<=0||!!fallStart.player,b=hpR.enemy<=0||!!fallStart.enemy;
+  if(!a&&!b)return null;
+  if(a&&b){const p=camActor('player'),e=camActor('enemy');return {x:(p.x+e.x)/2,y:Math.min(p.y,e.y)-45,span:Math.abs(p.x-e.x)+210}}
+  const p=camActor(a?'player':'enemy');return {x:p.x,y:p.y-45,span:0};
+}
+function camUpdate(now=performance.now()){
+  const dt=camLimit(CAM.last?now-CAM.last:16.7,0,64);CAM.last=now;
+  const stage=!!fbCen05Stage(),key=turn+':'+turnNo;
+  if(key!==CAM.turnKey){CAM.turnKey=key;CAM.turnAt=now}
+  // A resposta V2 pode abrir o próximo turno no mesmo quadro do impacto.
+  // Preserve esse destaque no intervalo visual da introdução, nunca sobre a ação do jogador.
+  if(!turnIntro&&(holdState.dir||aimPanel||charging)&&!turnFired&&!gameOver)CAM.impact=null;
+  // No movimento de mira, nem o zoom nem a origem podem mudar.
+  if(aimDrag||endShown)return;
+  const a=camActor(turn==='enemy'?'enemy':'player'),b=camActor(turn==='enemy'?'player':'enemy');
+  const pair=camPairFrame(a.x,b.x,stage);
+  const minZ=VIEW_W/(WORLD_W+(stage&&!fbNativeCaldeira()?2*CAM_EDGE_PAD:0));
+  let phase='aim',z=Math.max(minZ,Math.min(1,VIEW_W/Math.max(1,pair.right-pair.left),CAM_H/Math.max(1,Math.abs(a.y-b.y)+210)));
+  let x=(pair.left+pair.right)/2,y=Math.min(a.y,b.y)-120,top=true;
+  const death=camDeathFrame(),trk=shot||null;
+  const flights=(trk?[trk,...bombs]:bombs).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+  let flight=null;
+  if(death){
+    phase='death';x=death.x;y=death.y;top=false;z=Math.min(1.20,VIEW_W/Math.max(1,death.span));
+  }else if(flights.length&&!gameOver){
+    phase='flight';CAM.impact=null;top=false;
+    let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
+    for(const p of flights){
+      const bx=camLimit(p.x,0,WORLD_W),by=Math.min(CAM_H,p.y);
+      loX=Math.min(loX,bx);hiX=Math.max(hiX,bx);loY=Math.min(loY,by);hiY=Math.max(hiY,by);
+    }
+    z=Math.min(1,VIEW_W/Math.max(1,hiX-loX+150),CAM_H/Math.max(1,hiY-loY+125));
+    x=(loX+hiX)/2;y=(loY+hiY)/2;
+    if(flights.length===1){const p=flights[0];x+=camLimit((p.vx||0)*7,-85,85);y+=camLimit((p.vy||0)*4,-55,55)}
+    flight={loX,hiX,loY,hiY};
+  }else if(CAM.impact&&now<CAM.impact.until){
+    phase='impact';x=CAM.impact.x;y=CAM.impact.y-35;top=false;z=CAM.impact.wide?1.12:1.25;
+  }else if(now<CAM.startUntil){
+    phase='overview';z=VIEW_W/WORLD_W;x=WORLD_W/2;y=0;top=true;
+  }else if(!gameOver&&!aimPanel&&!charging&&!turnFired&&(holdState.dir||walkVis[turn]||(!online&&turn==='enemy'&&now<aiMovingUntil)||now<Math.max(CAM.turnAt+600,CAM.startUntil+330))){
+    phase='actor';z=1.18;x=a.x;y=a.y-75;top=false;
+    // Preserve the visual precipice margin near the ends of the map.
+    if(stage&&!fbNativeCaldeira()){
+      if(a.x<CAM_EDGE_PAD)x-=CAM_EDGE_PAD*(1-a.x/CAM_EDGE_PAD);
+      if(a.x>WORLD_W-CAM_EDGE_PAD)x+=CAM_EDGE_PAD*(1-(WORLD_W-a.x)/CAM_EDGE_PAD);
+    }
   }
-  const kx=1-Math.pow(1-(active?CAM_FOLLOW:.08),dt/16.667);
-  CAM.fx+=(tx-CAM.fx)*kx;if(Math.abs(tx-CAM.fx)<.3)CAM.fx=tx;
-  if(!locked){CAM.x=camClamp(Math.round(CAM.fx),CAM.w,newStage);if(overview&&Math.abs(CAM.z-desired)<.001){const [min,max]=camBounds(CAM.w,newStage),lo=Math.max(min,frame.right-CAM.w),hi=Math.min(max,frame.left);if(lo<=hi)CAM.x=Math.max(lo,Math.min(hi,CAM.x));CAM.fx=CAM.x}}
-  CAM.on=CAM.y!==0||CAM.x!==0;
+  if(!stage)z=1; // compatibility renderer
+  z=camLimit(z,minZ,1.25);
+  const oldCx=CAM.x+CAM.w/2,oldCy=CAM.y+CAM.h/2;
+  const k=1-Math.exp(-dt/(phase==='flight'?75:115));
+  CAM.z+=(z-CAM.z)*k;if(Math.abs(CAM.z-z)<.001)CAM.z=z;
+  // Simultaneous auxiliary flights can need a wider frame immediately.
+  if(flight)CAM.z=Math.max(minZ,Math.min(CAM.z,VIEW_W/Math.max(1,flight.hiX-flight.loX+48),CAM_H/Math.max(1,flight.hiY-flight.loY+48)));
+  CAM.w=VIEW_W/CAM.z;CAM.h=CAM_H/CAM.z;
+  const base=CAM_H-CAM.h;
+  const tx=camClamp(x-CAM.w/2,CAM.w,stage);
+  const ty=phase==='overview'?base:Math.min(base,top?y-20:y-CAM.h*.48);
+  let nx=oldCx-CAM.w/2+(tx-(oldCx-CAM.w/2))*k,ny=oldCy-CAM.h/2+(ty-(oldCy-CAM.h/2))*k;
+  if(Math.abs(nx-tx)<.25)nx=tx;if(Math.abs(ny-ty)<.25)ny=ty;
+  if(flight){
+    const margin=Math.min(24/CAM.z,CAM.w/4,CAM.h/4);
+    nx=camLimit(nx,flight.hiX+margin-CAM.w,flight.loX-margin);
+    ny=camLimit(ny,flight.hiY+margin-CAM.h,flight.loY-margin);
+  }
+  CAM.x=camClamp(nx,CAM.w,stage);CAM.y=Math.min(base,ny);
+  CAM.phase=phase;CAM.on=CAM.x!==0||CAM.y!==0||CAM.z!==1;
 }
-function camFocusX(raw){   // enquadramento da vez: o jogador ativo; se os dois cabem na tela (com 45 de margem) centraliza entre os dois
-  const a=turn==='enemy'?'enemy':'player',o=a==='player'?'enemy':'player',P=raw?{player:px,enemy:ex}:visPos,pa=isFinite(P[a])?P[a]:(a==='player'?px:ex),po=isFinite(P[o])?P[o]:(o==='player'?px:ex);
-  const M=45,span=Math.abs(pa-po);let left;
-  if(span<=VIEW_W-2*M)left=(pa+po)/2-VIEW_W/2;else left=pa-(po>pa?.3:.7)*VIEW_W;   // longe demais: o ativo fica num dos lados e a tela mostra o lado do adversário
-  return Math.max(0,Math.min(WORLD_W-VIEW_W,left));
+function camSnap(initial=true){
+  const stage=!!fbCen05Stage(),now=performance.now(),z=stage?VIEW_W/WORLD_W:1;
+  CAM.z=z;CAM.w=VIEW_W/z;CAM.h=CAM_H/z;CAM.x=camClamp((WORLD_W-CAM.w)/2,CAM.w,stage);CAM.y=CAM_H-CAM.h;
+  CAM.last=now;CAM.turnKey='';CAM.turnAt=now;CAM.startUntil=initial?now+450:0;CAM.impact=null;CAM.phase='overview';CAM.on=true;
 }
-function camSnap(){CAM.z=1;CAM.w=VIEW_W;CAM.h=470;CAM.fx=camFocusX(true);CAM.x=Math.round(CAM.fx);CAM.y=0;CAM.holdUntil=0;CAM.on=CAM.x!==0}
 // COM04A: isolate canvas state; a failed impact/particle renderer must never
 // leave a camera translation, clip or alpha active on subsequent frames.
 const FB_CANVAS_STACK=new WeakMap();
@@ -2155,13 +2204,14 @@ function buildSkyBlur(){   // desfoca UMA vez por mapa: reduz a imagem à metade
 }
 let SKY_BASE_PX=803;   // V41: por mapa (skyBase)   // altura (em pixels) do cenário original dentro da imagem: é a parte que ocupa a tela com a câmera parada
 function drawSky(g){
-  if(!(skyImg.complete&&skyImg.naturalWidth>0)){g.fillStyle='#3aa9f0';g.fillRect(CAM.x,CAM.y,VIEW_W,470);return}
-  const W=skyImg.naturalWidth,H=skyImg.naturalHeight,sy=SKY_BASE_PX/470,extU=Math.max(0,(H-SKY_BASE_PX)/sy);   // extU = altura do céu extra (unidades do jogo) acima do cenário
-  const topW=Math.max(CAM.y,-extU),vh=CAM.y+470-topW;                                                         // trecho visível que cai dentro da imagem
-  const kx=W/WORLD_W,sxw=VIEW_W*kx,sx0=Math.max(0,Math.min(W-sxw,CAM.x*kx));                                   // V146: a imagem (1,5x mais larga) cobre o MUNDO; recorta o trecho visivel
-  if(CAM.y<-extU){g.fillStyle=SKY_TOP_FILL;g.fillRect(CAM.x,CAM.y-2,VIEW_W,-extU-CAM.y+3)}
+  g.fillStyle=SKY_TOP_FILL;g.fillRect(CAM.x,CAM.y,CAM.w,CAM.h);
+  if(!(skyImg.complete&&skyImg.naturalWidth>0))return;
+  const W=skyImg.naturalWidth,H=skyImg.naturalHeight,sy=SKY_BASE_PX/CAM_H,extU=Math.max(0,(H-SKY_BASE_PX)/sy),kx=W/WORLD_W;
+  const left=Math.max(0,CAM.x),right=Math.min(WORLD_W,CAM.x+CAM.w),top=Math.max(-extU,CAM.y),bottom=Math.min(CAM_H,CAM.y+CAM.h);
+  if(right<=left||bottom<=top)return;
   if(skyTried!==skyImg.src)buildSkyBlur();
-  if(vh>0){if(SKYB&&SKYB.src===skyImg.src)g.drawImage(SKYB.cv,sx0*SKYB.sx,(topW+extU)*sy*SKYB.sy,sxw*SKYB.sx,vh*sy*SKYB.sy,CAM.x,topW,VIEW_W,vh);else g.drawImage(skyImg,sx0,(topW+extU)*sy,sxw,vh*sy,CAM.x,topW,VIEW_W,vh)}
+  const img=SKYB&&SKYB.src===skyImg.src?SKYB.cv:skyImg,ax=img.width/W,ay=img.height/H;
+  g.drawImage(img,left*kx*ax,(top+extU)*sy*ay,(right-left)*kx*ax,(bottom-top)*sy*ay,left,top,right-left,bottom-top);
 }
 function draw(){if(game.classList.contains('hidden')){drawStarted=false;return}const t=FB_PERF_ON?performance.now():0;try{draw0()}catch(e){logErr('quadro',e);requestAnimationFrame(draw)}finally{if(FB_PERF_ON)fbPerfSample('draw_ms',performance.now()-t)}}
 function fbCameraExtendBackground(g,scenario){
@@ -2176,7 +2226,7 @@ function fbCameraExtendBackground(g,scenario){
 }
 function draw0(){
   const tn=performance.now();perfTick(tn);fbVfxCall('setQuality',PERF.k);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
-  syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate();
+  syncAngleLimit();document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));renderSteps();holdTick();netPump();camUpdate(tn);
   canvasLayer(cx,()=>{
     const scenario=fbCen05Stage();
     if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);if(scenario.m.kind!=='caldeira')fbCameraExtendBackground(cx,scenario)});else drawSky(cx);
@@ -2352,6 +2402,8 @@ function slingApply(d){
 }
 cv.addEventListener('pointerdown',e=>{
   if(aimDrag||shot||charging||!canAct())return;
+  // Remove transient presentation shake before measuring the sling anchor.
+  const host=cv.parentElement;if(host?._shk){host.style.transform='';host._shk=false}
   const w=worldPt(e),side=uiSide(),b=charBox(side);
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const onHero=Math.hypot(w.x-b.x,w.y-(b.yb-b.h*.5))<=Math.max(AIM_DRAG_RADIUS,b.w*.8);
@@ -2758,6 +2810,7 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   sfxImpact(shot,impact,impactType);nfxOnImpact(shot,impact,impactType);
   const reachH=Math.max(0,(shot.y0!==undefined?shot.y0:shot.y)-(shot.minY!==undefined?shot.minY:shot.y)),hMult=heightMult(reachH),wasPlayer=shot.player,shotAttack=shot.attack,shotHero=shot.hero,fxK=shotHero==='Ignarok'?KAELEN_FX:1;
   const tx=wasPlayer?ex:px,ty=ground(tx)-48*CHAR_SCALE,impactX=impact?impact.x:shot.x,impactY=impact?impact.y:shot.y;
+  camNoteImpact(impactX,impactY,impactType,shotAttack==='special');
   const bal=fbBalanceActive(),srcSide=wasPlayer?'player':'enemy',realHero=bal?fbBalanceHero(srcSide):shotHero,crySpecial=bal&&realHero==='Cryon'&&shotAttack==='special',balSk=bal?fbBalanceSkill(srcSide,shotAttack):null;
   const kSpecial=(shotAttack==='special'&&shotHero==='Ignarok'),dSpecial=(shotAttack==='special'&&shotHero==='Lithorn'&&!crySpecial),impactRadius=kSpecial?KAELEN_SPECIAL_AREA:(dSpecial?DOLMEN_SPECIAL_AREA:50*CHAR_SCALE),craterReach=(kSpecial||dSpecial)?72*CHAR_SCALE:50*CHAR_SCALE,craterR0=kSpecial?FBRegras.SKILLS.special.Ignarok.crater_radius_px:((shotHero==='Lithorn'&&!dSpecial)?DOLMEN_NORMAL_CRATER:0),craterR=bal?balSk.crater_radius_px:((shotAttack==='special')?craterR0:(craterR0>0?craterR0:36*CHAR_SCALE)*NORMAL_CRATER_K);
   const directHit=impactType==='character',vSpecial=(!bal&&shotAttack==='special'&&shotHero==='Venex'),zSpecial=(shotAttack==='special'&&shotHero==='Zephy');   // V99: zSpecial = Tempestade de Raios: o projetil nao causa dano nem destroi o cenario   // V57: vSpecial = especial da Véspera: sem dano de impacto e sem destruir o cenário
@@ -2834,7 +2887,7 @@ const SND_DEFAULTS=Object.freeze({music:true,fx:true,musicVol:1,fxVol:1});
 const SNDCFG={...SND_DEFAULTS};
 try{const j=JSON.parse(localStorage.getItem('fb_som_cfg')||'null');if(j&&typeof j==='object'){for(const k of Object.keys(SNDCFG))if(j[k]!==undefined)SNDCFG[k]=j[k]}else if(localStorage.getItem('fb_som')==='0'){SNDCFG.fx=false;SNDCFG.music=false}}catch(_){}
 SND.on=!!SNDCFG.fx;SND.vol=.9*Math.max(0,Math.min(1,+SNDCFG.fxVol));
-const rr=a=>1+(Math.random()*2-1)*a,sfxPan=x=>Math.max(-.7,Math.min(.7,((x-CAM.x)/900-.5)*1.4));
+const rr=a=>1+(Math.random()*2-1)*a,sfxPan=x=>Math.max(-.7,Math.min(.7,((x-CAM.x)/CAM.w-.5)*1.4));
 function sndLoadAll(){
   const AC=window.AudioContext||window.webkitAudioContext;
   try{if(AC){SND.ctx=new AC();const comp=SND.ctx.createDynamicsCompressor();comp.threshold.value=-9;comp.knee.value=12;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.2;SND.master=SND.ctx.createGain();SND.master.gain.value=SND.on?SND.vol:0;SND.master.connect(comp);comp.connect(SND.ctx.destination)}}catch(_){SND.ctx=null;SND.master=null}
@@ -3109,6 +3162,8 @@ function runStorm(plan,done){
 }
 function stormStrike(st,b){
   b.fired=performance.now();if(b.voidCol)return;
+  // Old delayed ray callbacks must not move the camera of a restarted battle.
+  if(storms.includes(st))camNoteImpact(b.x,b.gy,'terrain',!st.single);
   const now=b.fired,R=Math.random;
   b.pts=stormZig(b.x+(R()-.5)*10,st.cloudY+24,b.x,b.gy);
   b.br=[];for(let k=0;k<2;k++){const j=1+Math.floor(R()*Math.max(1,b.pts.length-3)),p=b.pts[j],dr=R()<.5?-1:1;b.br.push([[p[0],p[1]],[p[0]+dr*(12+R()*12),p[1]+14+R()*12],[p[0]+dr*(18+R()*18),p[1]+30+R()*20]])}
@@ -3264,6 +3319,7 @@ function bombTick(){
 function bombImpact(b,impact,type){
   if(b.kind==='extra'){extraImpact(b,impact,type);return}
   const now=performance.now(),wasP=b.player,tx=wasP?ex:px,ty=ground(tx)-48*CHAR_SCALE,ix=impact.x,iy=impact.y;
+  camNoteImpact(ix,iy,type,true);
   const underB=(type==='terrain'&&!!impact.under),directHit=type==='character',floorAt=(ix>=0&&ix<=WORLD_W)?ground(ix):9999,br=bombResult(wasP,ix,iy,directHit),hit=br.hit;
   sndAny('bomba_impacto','k_imp',{pan:sfxPan(ix),rate:rr(.03)});
   hitFx.push({x:ix,y:(underB?iy:Math.min(iy,floorAt))-4,start:now,heavy:false,k:1.25});addHitBurst(ix,(underB?iy:Math.min(iy,floorAt))-4,'Ignarok',false,true);
@@ -3287,6 +3343,7 @@ function bombImpact(b,impact,type){
 function extraImpact(b,impact,type){
   const now=performance.now(),wasP=b.player,hh=b.hero,defSide=wasP?'enemy':'player',tx=wasP?ex:px,ix=impact.x,iy=impact.y,directHit=type==='character';
   const floorAt=(ix>=0&&ix<=WORLD_W)?ground(ix):9999,underHit=(type==='terrain'&&!!impact.under),craterY=underHit?iy:floorAt,fxY=underHit?iy:Math.min(iy,floorAt),fxK=hh==='Ignarok'?KAELEN_FX:1;
+  camNoteImpact(ix,iy,type);
   const nr=attackResult(wasP,hh,'normal',ix,iy,directHit,Math.max(0,b.y0-b.minY),FBRegras.ITEMS.extra.damage_mult);
   try{sfxImpact(b,impact,type);nfxOnImpact(b,impact,type)}catch(e){logErr('eco-fx',e)}
   const craterR0=(hh==='Lithorn')?DOLMEN_NORMAL_CRATER:0,craterR=fbBalanceActive()?FBRegras.BAL.normal.crater_radius_px:(craterR0>0?craterR0:36*CHAR_SCALE)*NORMAL_CRATER_K,craterReach=50*CHAR_SCALE;
@@ -5604,6 +5661,7 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
  function impactFx(s){
   const pn=s.aplan,im=pn.imp,now=performance.now(),special=pn.attack==='special',k=pn.hero==='Ignarok'?KAELEN_FX:1;
   const type=pn.type,fake={x:im.x,y:im.y,t:1};
+   camNoteImpact(im.x,im.y,type,special);
   try{sfxImpact(s,type==='outside'?null:fake,type);nfxOnImpact(s,type==='outside'?null:fake,type==='character'?'character':type)}catch(e){logErr('p09f-imp',e)}
   if(type==='terrain'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y-4,start:now,heavy:special,k});if(!(special&&pn.hero==='Venex'&&fbVfxHas('Venex')))try{spawnTerrainDebris({x:im.x,y:im.y,r:(special?55:36)*CHAR_SCALE})}catch(_){}if(special&&pn.hero==='Ignarok')try{addBigExplosion(im.x,im.y-8,pn.dir)}catch(_){}if(special&&pn.hero==='Lithorn')try{addQuakeFx(im.x,0,true)}catch(_){}}
   else if(type==='character'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y,start:now,heavy:special,k})}
@@ -6586,6 +6644,7 @@ function eventImpact(a,event,p,source,storm,index){
  if(event.void||event.impact_kind==='outside'||(event.kind==='main'&&a.impact.kind==='outside'))return;
  if(!Number.isFinite(event.x)||!Number.isFinite(event.y))return;
  const type=event.impact_kind||a.impact.kind,sp=a.kind==='special'&&event.kind==='main',dir=p.dir||1,now=performance.now(),x=event.x,y=event.y;
+  if(event.kind!=='ray'||!storm)camNoteImpact(x,y,type,sp||event.kind!=='main');
  if(event.kind==='ray'){if(storm)try{stormStrike(storm,storm.bolts[index])}catch(e){logErr('mp11-raio',e)}}
  else if(event.kind==='bomb'){try{sndPlay('bomba_impacto',{pan:sfxPan(x)});addHitBurst(x,y,'Ignarok',false,true)}catch(_){}hitFx.push({x,y,start:now,heavy:false,k:1.25})}
  else{
@@ -6687,7 +6746,7 @@ async function ingestNow(r,recovery=false){
     // Snapshot already includes all revisions, even if action history was capped at 32.
     L.cursor=Math.max(L.cursor,r.state.revision);
     L.visualState=r.state;applyState(r.state,shown,recovery);
-    if(recovery&&L.phase==='battle'){walkVis={player:null,enemy:null};walkEnd={player:0,enemy:0};holdState.dir=0;}
+    if(recovery&&L.phase==='battle'){walkVis={player:null,enemy:null};walkEnd={player:0,enemy:0};holdState.dir=0;camSnap(false);}
   }else{if(!L.pre)prebattleShow(r.state);pbClear();L.pre=true;L.preparing=false;pbSub.textContent='PRÉ-BATALHA ENCERRADA · SAIA PARA TENTAR NOVAMENTE'}
   paint();
 }

@@ -557,9 +557,9 @@ function effectCanvas(a,key,now,q,gm){
 function stamp(g,c,tr,blend){if(!c)return;g.save();if(blend)g.globalCompositeOperation=blend;g.drawImage(c,tr.x,tr.y,tr.w,tr.h);g.restore()}
 // Same 2172x724 -> 1410x470 proportional framing as Cryon/Zephy.
 // Only decorative transforms change. Terrain, spawns, camera, world and masks are unchanged.
-function caleTr(cam,f,y=0){const center=(W-VIEW)/2,iw=1410,source=clamp(120+center+(cam.x-center)*f,0,iw-VIEW);return{x:cam.x-source,y,w:iw,h:470}}
+function caleTr(cam,f,y=0){const vw=cam.w||VIEW,iw=1410,center=cam.x+vw/2,source=clamp(iw/2+(center-W/2)*f-vw/2,0,Math.max(0,iw-vw));return{x:cam.x-source,y,w:iw,h:470}}
 function standardTr(m,cam){
- const scale=m.kind==='zephy'?1410/2172:W/2172,shift=clamp((cam.x-(W-VIEW)/2)*.12,-24*scale,24*scale),pad=Math.abs(shift),x=shift-pad,w=W+2*pad;
+ const scale=m.kind==='zephy'?1410/2172:W/2172,shift=clamp((cam.x+(cam.w||VIEW)/2-W/2)*.12,-24*scale,24*scale),pad=Math.abs(shift),x=shift-pad,w=W+2*pad;
  if(m.kind==='zephy')return{x:x-120*w/W,y:0,w:1410*w/W,h:470,drawX:x,drawW:w};
  return{x,y:m.art.y,w,h:m.art.h,drawX:x,drawW:w}
 }
@@ -625,7 +625,8 @@ function skyExtension(g,a,cam,layers,ceiling=0){
  // approved artwork. Fade short sky strips into the upper atmosphere;
  // preserves the exact art at world y=0 with no hard horizontal boundary.
  let e=a.skyEdge;
- if(!e||e.x!==cam.x){
+ const cameraKey=cam.x+':'+(cam.w||VIEW);
+ if(!e||e.x!==cameraKey){
   if(!e)e=a.skyEdge={c:make(W,94),scratch:make(W,94),x:null};
   const k=e.c.getContext('2d'),s=e.scratch.getContext('2d');k.clearRect(0,0,W,94);
   // Reflect short strips at original scale. Only sky-only layers get all
@@ -641,7 +642,7 @@ function skyExtension(g,a,cam,layers,ceiling=0){
    const f=s.createLinearGradient(0,94-span,0,94);
    f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(.35,'rgba(0,0,0,.09)');f.addColorStop(.75,'rgba(0,0,0,.66)');f.addColorStop(1,'rgba(0,0,0,1)');
    s.fillStyle=f;s.fillRect(0,94-span,W,span);s.restore();k.drawImage(e.scratch,0,0);
-  }e.x=cam.x;
+  }e.x=cameraKey;
  }
  g.drawImage(e.c,0,ceiling-94,W,94);
 }
@@ -654,7 +655,7 @@ function drawBack(g,a,cam,now,perf){
   skyExtension(g,a,cam,[[im.bg,sky],[im.distant,far],[im.ambient,mid]]);
   stamp(g,im.bg,sky);stamp(g,im.distant,far);stamp(g,effectCanvas(a,'back',now,q),far);stamp(g,im.ambient,mid);stamp(g,effectCanvas(a,'mid',now,q),mid,'screen');
  }else if(m.kind==='cryon'){
-  const shift=clamp((cam.x-(W-VIEW)/2)*.13,-18,18),sky={x:-120+shift*.35,y:0,w:1410,h:470},far={x:shift*.6,y:80,w:W,h:390},mid={x:shift*.25,y:80,w:W,h:390};
+  const shift=clamp((cam.x+(cam.w||VIEW)/2-W/2)*.13,-18,18),sky={x:-120+shift*.35,y:0,w:1410,h:470},far={x:shift*.6,y:80,w:W,h:390},mid={x:shift*.25,y:80,w:W,h:390};
   skyExtension(g,a,cam,[[im.bg,sky]]);
   stamp(g,im.bg,sky);stamp(g,effectCanvas(a,'sky',now,q),m.art);stamp(g,im.distant,far);stamp(g,im.ambient,mid);stamp(g,effectCanvas(a,'sea',now,q),mid);
  }else{

@@ -299,6 +299,7 @@ function distToCol(defSide,bx,rMax){
 // ataque PADRÃO e especiais de IMPACTO (Ignarok e Lithorn): acerto direto/indireto + altura + ATQ/DEF (regras aprovadas). Devolve dano em HP REAL.
 // null = sem regra aqui (Venex e Zephy têm cálculo próprio: névoa e raios) ou herói desconhecido.
 function attackResult(wasPlayer,shHero,kind,ix,iy,direct,reachH,kMult){
+  reachH=fbHeightForDamage(reachH);
   if(kind==='special'&&(shHero==='Zephy'||(!fbBalanceActive()&&shHero==='Venex')))return null;
   const atkSide=wasPlayer?'player':'enemy',defSide=wasPlayer?'enemy':'player',bal=fbBalanceActive();
   const sk=bal?fbBalanceSkill(atkSide,kind):FBRegras.SKILLS[kind]&&FBRegras.SKILLS[kind][shHero];if(!sk)return null;
@@ -2054,31 +2055,75 @@ function drawKaelenFx(){
 }
 let skyImg=new Image(); // O fundo da arena é carregado atomicamente em applyMap.
 // Câmera de apresentação: uma transformação compartilhada por cenário, sprites, VFX e mira.
-const CAM_EDGE_PAD=120,CAM_H=470,CAM_SAFE_L=.12,CAM_SAFE_R=.84;
+const CAM_EDGE_PAD=120,CAM_BOTTOM_PAD=240,CAM_H=470,CAM_SAFE_L=.12,CAM_SAFE_R=.84;
+const CAM_HUD_INTERVAL=220,CAM_FLIGHT_LIFT=55,CAM_FLIGHT_DROP=30,CAM_FLIGHT_PAN=70;
+// Margins in logical viewport fractions; until the HUD is measurable, use a conservative layout.
+const CAM_HUD_FALLBACK=Object.freeze({l:.035,r:.92,t:.13,b:.80});
 const camLimit=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v));
-let CAM={x:0,y:0,z:1,w:VIEW_W,h:CAM_H,on:false,last:0,startUntil:0,impact:null,tactical:null,action:null,phase:'overview'};
+let CAM={x:0,y:0,z:1,w:VIEW_W,h:CAM_H,on:false,last:0,startUntil:0,impact:null,tactical:null,action:null,phase:'overview',safe:CAM_HUD_FALLBACK,hudAt:-Infinity,hudViewport:''};
 function camBounds(w,newStage){const pad=newStage?CAM_EDGE_PAD:0;return [-pad,WORLD_W+pad-w]}
 function camClamp(x,w,newStage){const [lo,hi]=camBounds(w,newStage);return camLimit(x,lo,hi)}
-// Reserve room for the riders and fixed controls. If the safe zone cannot fit
-// the whole pair, use the widest legal view and center both instead of cropping one.
-function camFitX(left,right,w,preferred,stage,l=CAM_SAFE_L,r=CAM_SAFE_R){
-  const lo=right-r*w,hi=left-l*w;
-  return camClamp(lo<=hi?camLimit(preferred,lo,hi):(lo+hi)/2,w,stage);
+// Measure the existing fixed HUD, not individual animated buttons, on a bounded cadence.
+// Keep reserving the movement area during aim (visibility:hidden does not alter layout).
+function camReadSafe(now){
+  const vp=typeof window!=='undefined'?window.innerWidth+'x'+window.innerHeight:'';
+  if(now-CAM.hudAt<CAM_HUD_INTERVAL&&vp===CAM.hudViewport)return CAM.safe;
+  CAM.hudAt=now;CAM.hudViewport=vp;
+  const host=cv.parentElement,rect=cv.getBoundingClientRect();
+  if(!host?.querySelector||!(rect.width>0&&rect.height>0))return CAM.safe;
+  const get=sel=>{
+    const el=host.querySelector(sel);if(!el)return null;
+    const r=el.getBoundingClientRect();
+    return r.width>0&&r.height>0&&r.right>rect.left&&r.left<rect.left+rect.width&&r.bottom>rect.top&&r.top<rect.top+rect.height?r:null;
+  };
+  const gap=8,top=get('.hudTopRow'),bottom=get('.mobileControls');
+  let l=.025,r=.975,t=.025,b=.975;
+  if(top)t=Math.max(t,(top.bottom-rect.top+gap)/rect.height);
+  if(bottom)b=Math.min(b,(bottom.top-rect.top-gap)/rect.height);
+  for(const sel of ['#sndBtn','#emoBtn','#surBtn']){
+    const side=get(sel);if(!side)continue;
+    if((side.left+side.right)/2>=rect.left+rect.width/2)r=Math.min(r,(side.left-rect.left-gap)/rect.width);
+    else l=Math.max(l,(side.right-rect.left+gap)/rect.width);
+  }
+  // On unusually tiny layouts the region may not fit both actors; retain a
+  // finite, best-effort frame instead of inverting its bounds.
+  CAM.safe={l:camLimit(l,0,.46),r:camLimit(r,.54,1),t:camLimit(t,0,.46),b:camLimit(b,.54,1)};
+  return CAM.safe;
 }
-function camTactical(a,b,stage,minZ){
+function camAxisFit(left,right,span,preferred,l,r){
+  const lo=right-r*span,hi=left-l*span;
+  return lo<=hi?camLimit(preferred,lo,hi):(lo+hi)/2;
+}
+function camFitX(left,right,w,preferred,stage,l=CAM_SAFE_L,r=CAM_SAFE_R){
+  return camClamp(camAxisFit(left,right,w,preferred,l,r),w,stage);
+}
+function camFitY(top,bottom,h,preferred,safe){
+  return Math.min(CAM_H+CAM_BOTTOM_PAD-h,camAxisFit(top,bottom,h,preferred,safe.t,safe.b));
+}
+// Presentation envelope only: covers the modular riders, pilot and lower HP feedback.
+// No physical hitbox, muzzle, terrain or damage geometry is changed.
+function camRiderFrame(a,b=a){
+  return {left:Math.min(a.x,b.x)-100,right:Math.max(a.x,b.x)+100,
+    top:Math.min(a.y,b.y)-120,bottom:Math.max(a.y,b.y)+50};
+}
+function camFrameZoom(f,safe){
+  return Math.min(VIEW_W*(safe.r-safe.l)/Math.max(1,f.right-f.left),
+    CAM_H*(safe.b-safe.t)/Math.max(1,f.bottom-f.top));
+}
+function camTactical(a,b,stage,minZ,safe,frame){
   const left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y)-125;
-  const fit=camLimit(Math.min(.98,VIEW_W*(CAM_SAFE_R-CAM_SAFE_L-.04)/Math.max(1,right-left),
-    CAM_H/Math.max(1,Math.abs(a.y-b.y)+240)),minZ,1);
+  const fit=camLimit(Math.min(.88,VIEW_W*(CAM_SAFE_R-CAM_SAFE_L-.04)/Math.max(1,right-left),
+    CAM_H/Math.max(1,Math.abs(a.y-b.y)+240),camFrameZoom(frame,safe)),minZ,1);
   const p=CAM.tactical||(CAM.tactical={z:fit,x:(left+right)/2-(CAM_SAFE_L+CAM_SAFE_R)*VIEW_W/(2*fit),y:CAM.y});
-  // Keep the tactical zoom during the battle; only widen if separation demands it.
-  // No re-centering on turn, face, aim or small movements.
-  const widen=right-left>VIEW_W/p.z*(CAM_SAFE_R-CAM_SAFE_L)||Math.abs(a.y-b.y)+240>CAM_H/p.z;
+  const widen=right-left>VIEW_W/p.z*(CAM_SAFE_R-CAM_SAFE_L)||Math.abs(a.y-b.y)+240>CAM_H/p.z||camFrameZoom(frame,safe)<p.z;
   const z=stage?(widen?Math.min(p.z,fit):p.z):1,w=VIEW_W/z,h=CAM_H/z;
   if(z!==p.z)p.x-=(w-VIEW_W/p.z)/2;
-  p.z=z;p.x=camFitX(left,right,w,p.x,stage);
-  p.y=Math.min(CAM_H-h,top-h*.16);
+  p.z=z;
+  p.x=camFitX(frame.left,frame.right,w,camFitX(left,right,w,p.x,stage),stage,safe.l,safe.r);
+  p.y=camFitY(frame.top,frame.bottom,h,Math.min(CAM_H-h,top-h*.16),safe);
   return p;
 }
+function camFlights(){return (shot?[shot,...bombs]:bombs).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))}
 // Consome somente a posição já apresentada pelo combate; não avança física ou animações.
 function camActor(side){
   const raw=side==='player'?px:ex,v=visPos[side],moving=walkVis[side]||(side==='enemy'&&!online&&performance.now()<aiMovingUntil);
@@ -2114,74 +2159,98 @@ function camUpdate(now=performance.now()){
   if(!turnIntro&&(holdState.dir||walkingVisual(turn,now)||aimPanel||charging)&&!turnFired&&!gameOver)CAM.impact=null;
   // Never change pointer/world transforms during a sling gesture.
   if(aimDrag||endShown)return;
-  const a=camActor('player'),b=camActor('enemy'),death=camDeathFrame();
-  const tactical=camTactical(a,b,stage,minZ);
-  let phase=walkingVisual(turn,now)?'move':'aim',z=tactical.z,x=tactical.x,y=tactical.y;
-  const flights=(shot?[shot,...bombs]:bombs).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
-  const impact=CAM.impact&&now<CAM.impact.until?CAM.impact:null;
+  const safe=camReadSafe(now),a=camActor('player'),b=camActor('enemy'),death=camDeathFrame(),pair=camRiderFrame(a,b);
+  const tactical=camTactical(a,b,stage,minZ,safe,pair);
+  let phase=walkingVisual(turn,now)?'move':'aim',z=tactical.z,x=tactical.x,y=tactical.y,frame=pair;
+  const flights=camFlights(),impact=CAM.impact&&now<CAM.impact.until?CAM.impact:null;
   const attacking=!gameOver&&(flights.length||turnFired||bombRun||stormRun||impact);
-  let bounds=null;
   if(death){
     phase='death';CAM.action=null;
-    // Only confirmed defeat receives a modest focus, never an ordinary hit.
-    z=camLimit(Math.min(1.08,VIEW_W/Math.max(1,death.span)),minZ,stage?1.08:1);
-    x=camClamp(death.x-VIEW_W/z/2,VIEW_W/z,stage);y=Math.min(CAM_H-CAM_H/z,death.y-CAM_H/z*.5);
+    if(!death.span)frame=camRiderFrame({x:death.x,y:death.y+45});
+    // Retain the existing defeat focus, subject to the same HUD safety.
+    z=camLimit(Math.min(1.08,VIEW_W/Math.max(1,death.span),camFrameZoom(frame,safe)),minZ,stage?1.08:1);
+    x=camFitX(frame.left,frame.right,VIEW_W/z,death.x-VIEW_W/z/2,stage,safe.l,safe.r);
+    y=camFitY(frame.top,frame.bottom,CAM_H/z,Math.min(CAM_H-CAM_H/z,death.y-CAM_H/z*.5),safe);
   }else if(attacking){
     phase=flights.length?'flight':impact?'impact':'action';
-    // One presentation frame for the entire attack, including intervals between
-    // the main shot, rays, ECO and bombs. Never zoom in between those events.
+    // One stable zoom for the entire attack. A high projectile must never
+    // force a zoom-out or lift that hides the riders behind the controls.
     const p=CAM.action||(CAM.action={z:Math.min(CAM.z,tactical.z),x:CAM.x,y:CAM.y});
-    let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity,nextY=Infinity;
+    const fit=Math.min(p.z,tactical.z),w=VIEW_W/fit,h=CAM_H/fit;
+    if(fit!==p.z){p.x-=(w-VIEW_W/p.z)/2;p.y-=h-CAM_H/p.z}
+    p.z=fit;
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
     for(const f of flights){
       const bx=camLimit(f.x,0,WORLD_W),by=Math.min(CAM_H,f.y);
-      loX=Math.min(loX,bx);hiX=Math.max(hiX,bx);loY=Math.min(loY,by);hiY=Math.max(hiY,by);
-      nextY=Math.min(nextY,by+Math.min(0,camLimit((f.vy||0)*7,-90,0)));
+      left=Math.min(left,bx-8);right=Math.max(right,bx+8);top=Math.min(top,by-8);bottom=Math.max(bottom,by+8);
     }
-    if(flights.length)bounds={loX,hiX,loY,hiY};
-    if(impact){loX=Math.min(loX,impact.x);hiX=Math.max(hiX,impact.x);loY=Math.min(loY,impact.y-35);hiY=Math.max(hiY,impact.y)}
-    if(Number.isFinite(loX)){
-      const left=Math.min(a.x,b.x,loX),right=Math.max(a.x,b.x,hiX);
-      const floor=Math.max(a.y,b.y),top=Math.min(loY,nextY);
-      // Expand only when a flight actually needs the space; reserve terrain where possible.
-      const fit=camLimit(Math.min(p.z,VIEW_W*.80/Math.max(1,right-left),
-        CAM_H*.80/Math.max(1,floor-top+20,hiY-loY+20)),minZ,1);
-      const w=VIEW_W/fit,h=CAM_H/fit,oldW=VIEW_W/p.z,oldH=CAM_H/p.z;
-      if(fit!==p.z){p.x-=(w-oldW)/2;p.y-=h-oldH}
-      p.z=fit;
-      // Keep the previous frame if the projectile stays inside its safe rectangle.
-      p.x=camFitX(left,right,w,p.x,stage,.10,.88);
-      const lower=Math.max(hiY,floor-top<=h*.80?floor:hiY)-h*.90,upper=top-h*.13;
-      p.y=Math.min(CAM_H-h,lower<=upper?camLimit(p.y,lower,upper):upper);
+    if(impact){left=Math.min(left,impact.x-12);right=Math.max(right,impact.x+12);top=Math.min(top,impact.y-35);bottom=Math.max(bottom,impact.y+12)}
+    if(Number.isFinite(left)){
+      p.x=camLimit(camFitX(left,right,w,p.x,stage,safe.l,safe.r),tactical.x-CAM_FLIGHT_PAN,tactical.x+CAM_FLIGHT_PAN);
+      const preferred=camAxisFit(top,bottom,h,p.y,safe.t,safe.b);
+      // Modest lift only, independent of the actual ballistic height.
+      p.y=camLimit(preferred,tactical.y-CAM_FLIGHT_LIFT,tactical.y+CAM_FLIGHT_DROP);
     }
+    // Rider visibility has priority; the projectile receives an edge marker
+    // if its position cannot be accommodated by the safe interval.
+    p.x=camFitX(pair.left,pair.right,w,p.x,stage,safe.l,safe.r);
+    p.y=camFitY(pair.top,pair.bottom,h,p.y,safe);
     z=p.z;x=p.x;y=p.y;
   }else{
     CAM.action=null;
     if(now<CAM.startUntil){
-      phase='overview';z=stage?VIEW_W/WORLD_W:1;x=camClamp((WORLD_W-VIEW_W/z)/2,VIEW_W/z,stage);y=CAM_H-CAM_H/z;
+      phase='overview';z=stage?Math.min(VIEW_W/WORLD_W,tactical.z):1;
+      x=camClamp((WORLD_W-VIEW_W/z)/2,VIEW_W/z,stage);y=CAM_H-CAM_H/z;
     }
   }
-  // Frame-rate independent damping; only actual on-screen projectile safety can override it.
   const oldW=CAM.w,oldH=CAM.h,k=1-Math.exp(-dt/(phase==='flight'?220:phase==='death'?250:320));
   CAM.z+=(z-CAM.z)*k;if(Math.abs(CAM.z-z)<.0008)CAM.z=z;
-  if(bounds)CAM.z=Math.max(minZ,Math.min(CAM.z,VIEW_W/Math.max(1,bounds.hiX-bounds.loX+16),CAM_H/Math.max(1,bounds.hiY-bounds.loY+16)));
+  // Only the actors (not the projectile) can require an immediate widening.
+  CAM.z=Math.max(minZ,Math.min(CAM.z,camFrameZoom(frame,safe)));
   CAM.w=VIEW_W/CAM.z;CAM.h=CAM_H/CAM.z;
-  const tw=VIEW_W/z,th=CAM_H/z,tx=camClamp(x+(tw-CAM.w)/2,CAM.w,stage),ty=Math.min(CAM_H-CAM.h,y+th-CAM.h);
+  const tw=VIEW_W/z,th=CAM_H/z,tx=camClamp(x+(tw-CAM.w)/2,CAM.w,stage),ty=y+th-CAM.h;
   let nx=CAM.x+(oldW-CAM.w)/2,ny=CAM.y+oldH-CAM.h;
   nx+=(tx-nx)*k;ny+=(ty-ny)*k;
   if(Math.abs(nx-tx)<.25)nx=tx;if(Math.abs(ny-ty)<.25)ny=ty;
-  if(bounds){
-    // Do not chase the projectile center: intervene only if it would leave the view.
-    const margin=8/CAM.z;
-    nx=camLimit(nx,bounds.hiX+margin-CAM.w,bounds.loX-margin);
-    ny=camLimit(ny,bounds.hiY+margin-CAM.h,bounds.loY-margin);
-  }
-  CAM.x=camClamp(nx,CAM.w,stage);CAM.y=Math.min(CAM_H-CAM.h,ny);
+  // Correct only crossings of the safe actor envelope; normal moves retain damping.
+  CAM.x=camFitX(frame.left,frame.right,CAM.w,nx,stage,safe.l,safe.r);
+  CAM.y=camFitY(frame.top,frame.bottom,CAM.h,ny,safe);
   CAM.phase=phase;CAM.on=CAM.x!==0||CAM.y!==0||CAM.z!==1;
 }
 function camSnap(initial=true){
   const stage=!!fbCen05Stage(),now=performance.now(),z=stage?VIEW_W/WORLD_W:1;
   CAM.z=z;CAM.w=VIEW_W/z;CAM.h=CAM_H/z;CAM.x=camClamp((WORLD_W-CAM.w)/2,CAM.w,stage);CAM.y=CAM_H-CAM.h;
   CAM.last=now;CAM.startUntil=initial?now+450:0;CAM.impact=null;CAM.tactical=null;CAM.action=null;CAM.phase='overview';CAM.on=true;
+  CAM.safe=CAM_HUD_FALLBACK;CAM.hudAt=-Infinity;CAM.hudViewport='';
+}
+// Logical screen coordinates: pure presentation, no modification of any carrier.
+function camProjectileMarkers(flights,safe=CAM.safe,cam=CAM){
+  const l=safe.l*VIEW_W,r=safe.r*VIEW_W,t=safe.t*CAM_H,b=safe.b*CAM_H,margin=21,out=[];
+  for(const f of flights){
+    const sx=(f.x-cam.x)*cam.z,sy=(f.y-cam.y)*cam.z;
+    if(!Number.isFinite(sx)||!Number.isFinite(sy)||(sx>=l&&sx<=r&&sy>=t&&sy<=b))continue;
+    const x=camLimit(sx,l+margin,r-margin),y=camLimit(sy,t+margin,b-margin);
+    const near=out.find(v=>Math.hypot(x-v.x,y-v.y)<28);
+    if(near){near.count++;continue}
+    out.push({x,y,angle:Math.atan2(sy-y,sx-x),count:1});
+  }
+  return out;
+}
+function drawCameraProjectileMarkers(g){
+  if(!g||gameOver||endShown||(!shot&&!bombs.length))return;
+  const marks=camProjectileMarkers(camFlights());if(!marks.length)return;
+  // fxCx is already back in logical screen coordinates after canvasLayer().
+  g.save();try{
+    for(const m of marks){
+      g.save();g.translate(m.x,m.y);
+      g.fillStyle='rgba(7,19,33,.88)';g.strokeStyle='#ffe8a0';g.lineWidth=1.5;
+      g.beginPath();g.arc(0,0,13,0,Math.PI*2);g.fill();g.stroke();
+      g.save();g.rotate(m.angle);g.fillStyle='#ffe8a0';g.beginPath();
+      g.moveTo(8,0);g.lineTo(-4,-5);g.lineTo(-2,0);g.lineTo(-4,5);g.closePath();g.fill();g.restore();
+      if(m.count>1){g.fillStyle='#fff';g.font='bold 10px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(String(m.count),0,16)}
+      g.restore();
+    }
+  }finally{g.restore()}
 }
 // COM04A: isolate canvas state; a failed impact/particle renderer must never
 // leave a camera translation, clip or alpha active on subsequent frames.
@@ -2252,6 +2321,17 @@ function fbCameraExtendBackground(g,scenario){
   if(right&&2*right<=w){const edge=w-right;g.save();g.translate(2*edge,0);g.scale(-1,1);g.drawImage(g.canvas,edge-right,0,right,h,edge-right,0,right,h);g.restore()}
   g.restore();
 }
+function fbCameraExtendBottom(g){
+  const edge=Math.max(0,Math.min(g.canvas.height,Math.round((CAM_H-CAM.y)*CAM.z))),h=g.canvas.height,w=g.canvas.width;
+  if(edge<=0||edge>=h)return;
+  g.save();try{
+    g.setTransform(1,0,0,1,0,0);
+    g.drawImage(g.canvas,0,edge-1,w,1,0,edge,w,h-edge);
+    const shade=g.createLinearGradient(0,edge,0,h);
+    shade.addColorStop(0,'rgba(7,16,31,0)');shade.addColorStop(1,'rgba(7,16,31,.48)');
+    g.fillStyle=shade;g.fillRect(0,edge,w,h-edge);
+  }finally{g.restore()}
+}
 function draw0(){
   const tn=performance.now();perfTick(tn);fbVfxCall('setQuality',PERF.k);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
   syncAngleLimit();renderSteps();holdTick();netPump();
@@ -2260,7 +2340,7 @@ function draw0(){
   canvasLayer(cx,()=>{
     const scenario=fbCen05Stage();
     if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);if(scenario.m.kind!=='caldeira')fbCameraExtendBackground(cx,scenario)});else drawSky(cx);
-    drawPlatforms(true);drawTerrainLayer();
+    fbCameraExtendBottom(cx);drawPlatforms(true);drawTerrainLayer();
     if(scenario)canvasFx(cx,'cen05-frente',()=>FrontlineCenarios.drawFront(cx,scenario,CAM,tn,PERF.k,GM));
     drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();
     if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}
@@ -2274,7 +2354,7 @@ function draw0(){
     canvasFx(fxCx,'elemental-vfx',()=>fbVfxOverlay(fxCx,tn));
     drawAimOverlay();drawEmoFx();fbDrawEdgeWarning(fxCx,tn);drawHitFx();fbDrawHitboxes(fxCx);
   });
-  canvasLayer(aimCx,drawSling);
+  drawCameraProjectileMarkers(fxCx);canvasLayer(aimCx,drawSling);
   applyShake();requestAnimationFrame(draw)
 }
 // ===== Walking: wider stride, max steps per turn, and the pit rule =====
@@ -2436,7 +2516,7 @@ function slingApply(d){
   d.cancel=false;
   if(!d.moved){d.moved=true;openAimPanel()}
   syncAngleLimit(side);
-  const aReal=Math.atan2(vy,fd*vx)*180/Math.PI,rel=Math.max(+angle.min,Math.min(+angle.max,Math.round(aReal-leanOf(tilt,fd))));
+  const aReal=Math.atan2(vy,fd*vx)*180/Math.PI,rel=Math.max(+angle.min,Math.min(+angle.max,Math.round(fbNominalFromAim(aReal)-leanOf(tilt,fd))));
   if(String(rel)!==angle.value){angle.value=String(rel);angleLabel.textContent=rel+'\u00B0'}
   const f=Math.max(0,Math.min(1,(len-cr)/(SLING_PULL-cr))),dist=Math.round(f*fbPowerMaxDist()),old=Math.round(power*fbPowerMaxDist()/100);
   if(Math.floor(dist/100)!==Math.floor(old/100)){slingPulseAt=performance.now();try{if(navigator.vibrate)navigator.vibrate(10)}catch(_){}}   // a cada 100 de DIST: número "pula" e o aparelho vibra de leve
@@ -2469,15 +2549,23 @@ function endAimDrag(e){
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,endAimDrag);
 // ----- previsão da trajetória (SEM vento) e desenho da mira estilingue -----
 function combatVector(side,rel,pw,fd,sx,mode){
-  const tilt=combatTilt(side,sx),aDeg=launchAngle(rel,tilt,fd),a=aDeg*Math.PI/180,hr=side==='enemy'?enemyHero:hero,mz=muzzle(side,fd,sx,false),
+  const tilt=combatTilt(side,sx),nominal=launchAngle(rel,tilt,fd),hr=side==='enemy'?enemyHero:hero,mz=muzzle(side,fd,sx,false),
     rad=projectileSpec({attack:mode==='special'?'special':'normal',hero:hr}).radius,
-    str=speedForRange(pw*fbPowerMaxDist()/100,(aDeg>90?180-aDeg:aDeg),rad,(aDeg>90?-1:1)*fd*(mz.x-sx),ground(sx)-mz.y);
-  return{fd,aDeg,mz,sx,rad,vx:fd*Math.cos(a)*str,vy:-Math.sin(a)*str,str};
+    vec=fbBallisticVector(pw*fbPowerMaxDist()/100,nominal,fd,mz.x-sx,ground(sx)-mz.y,rad,fbArcActive());
+  return{fd,mz,sx,rad,...vec};
+}
+// Cache only presentation: the real launch and AI always use the current vector.
+const fbAimVectorCache=new Map();
+function fbAimVector(side,rel,pw,fd,sx,mode){
+  const mz=muzzle(side,fd,sx,false),rad=projectileSpec({attack:mode==='special'?'special':'normal',hero:side==='enemy'?enemyHero:hero}).radius,
+    key=[side,rel,pw,fd,sx,combatTilt(side,sx),mz.x,mz.y,ground(sx),rad,fbPowerMaxDist(),fbArcActive()].join('|');
+  if(fbAimVectorCache.has(key))return fbAimVectorCache.get(key);
+  const value=combatVector(side,rel,pw,fd,sx,mode);if(fbAimVectorCache.size>=12)fbAimVectorCache.clear();fbAimVectorCache.set(key,value);return value;
 }
 function slingData(side,rel,pw){return combatVector(side,rel,pw,aimDir[side],side==='enemy'?ex:px,attackMode)}
 function slingTrace(side){   // trajetória real (terreno, ilhas e personagem), sem vento; em cache enquanto nada muda
   const rel=Math.round(+angle.value),pw=power,fd=aimDir[side],sx=side==='enemy'?ex:px,tx=side==='enemy'?px:ex,now=performance.now(),
-    key=[side,fd,rel,pw,tiltOf(side).toFixed(1),Math.round(sx),Math.round(tx),attackMode,hero,enemyHero,craters.length,platforms.length].join('|');
+    key=[side,fd,rel,pw,tiltOf(side).toFixed(1),Math.round(sx),Math.round(tx),attackMode,hero,enemyHero,craters.length,platforms.length,fbArcActive()].join('|');
   if(slingTr.key===key&&now-slingTr.t<1200)return slingTr;
   const D=slingData(side,rel,pw),p={x:D.mz.x,y:D.mz.y,vx:D.vx,vy:D.vy,player:side==='player'},pts=[[p.x,p.y]];let end=null;
   {
@@ -2492,7 +2580,7 @@ function slingTrace(side){   // trajetória real (terreno, ilhas e personagem), 
   slingTr={key,t:now,pts,end};return slingTr;
 }
 function slingSimple(side,rel,pw){   // trajetória leve (só para a dica animada): sem colisão, até o chão
-  const key=side+'|'+rel+'|'+pw+'|'+Math.round(side==='enemy'?ex:px);
+  const key=side+'|'+rel+'|'+pw+'|'+Math.round(side==='enemy'?ex:px)+'|'+fbArcActive();
   if(slingDemo.key===key)return slingDemo.pts;
   const D=slingData(side,rel,pw),pts=[[D.mz.x,D.mz.y]];let x=D.mz.x,y=D.mz.y,vx=D.vx,vy=D.vy;
   for(let i=0;i<700;i++){x+=vx;y+=vy;vy+=.115;pts.push([x,y]);if(y>=ground(Math.max(0,Math.min(WORLD_W-1,x)))&&vy>0)break;if(x<-40||x>WORLD_W+40)break}
@@ -2501,7 +2589,7 @@ function slingSimple(side,rel,pw){   // trajetória leve (só para a dica animad
 function slingCol(f){return 'hsl('+Math.round(190-190*Math.max(0,Math.min(1,f)))+',92%,58%)'}   // ciano (fraco) -> vermelho (forte)
 function slingText(g,t,x,y,size,fill){g.font='bold '+size+'px Arial';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3.5;g.strokeStyle='rgba(7,16,31,.88)';g.strokeText(t,x,y);g.fillStyle=fill||'#fff';g.fillText(t,x,y)}
 function slingDots(g,pts,end,side,K,alpha){   // linha de bolinhas espaçadas por igual, do fim do mostrador até o ponto de queda (anel amarelo)
-  const KK=Math.max(1,aimK||1),a=launchAngle(+angle.value,tiltOf(side),aimDir[side])*Math.PI/180,half=Math.abs(Math.cos(a))*20*KK+Math.abs(Math.sin(a))*10*KK,
+  const KK=Math.max(1,aimK||1),a=fbAimVector(side,+angle.value,power,aimDir[side],side==='enemy'?ex:px,attackMode).aDeg*Math.PI/180,half=Math.abs(Math.cos(a))*20*KK+Math.abs(Math.sin(a))*10*KK,
     skip=74*CHAR_SCALE*1.18+14+2*half+6,STEP=15*Math.min(K,1.25),mx=pts[0][0],my=pts[0][1];   // as bolinhas só começam depois do mostrador e da plaquinha do ângulo
   g.save();g.globalAlpha=alpha;g.fillStyle='#fff';g.strokeStyle='rgba(7,16,31,.6)';g.lineWidth=1.2;
   let acc=0;
@@ -2628,7 +2716,7 @@ function drawAimDial(g,ox,oy,fd,off,aReal,rel,rayLen){
   g.save();g.shadowColor=atLimit?'#ff9a3c':'#22d3ee';g.shadowBlur=held?10:5;rr();g.strokeStyle=edge;g.lineWidth=2*Math.min(K,1.3);g.stroke();g.restore();
   g.beginPath();g.moveTo(x0+r*.9,y0+2.6*K);g.lineTo(x0+w-r*.9,y0+2.6*K);g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1;g.stroke();
   for(const sx of [x0+5.5*K,x0+w-5.5*K]){g.beginPath();g.arc(sx,c[1],1.5*K,0,PI*2);g.fillStyle=edge;g.fill();g.lineWidth=.7;g.strokeStyle='rgba(7,16,31,.9)';g.stroke()}
-  const num=String(rel),fn=13.5*K,fd2=9.5*K;g.textBaseline='alphabetic';g.textAlign='left';
+  const num=String(fbArcActive()?Math.round(aReal):rel),fn=13.5*K,fd2=9.5*K;g.textBaseline='alphabetic';g.textAlign='left';
   g.font='bold '+fn+'px Arial';const wn=g.measureText(num).width;g.font='bold '+fd2+'px Arial';const wd=g.measureText('\u00b0').width;
   const tx=c[0]-(wn+wd)/2,ty=c[1]+fn*.34;
   g.save();g.shadowColor=atLimit?'#ff9a3c':'#22d3ee';g.shadowBlur=6;g.fillStyle=atLimit?'#ffe2bd':'#e6fbff';
@@ -2642,12 +2730,12 @@ function drawAimOverlay(){
   if(!active)return;
   gx=fxCx;const g=fxCx,S=CHAR_SCALE,fireDir=aimDir[side],sx=side==='enemy'?ex:px,tX=side==='enemy'?px:ex;
   const tiltD=tiltOf(side),tr=tiltD*Math.PI/180,off=-fireDir*tiltD;
-  const a=launchAngle(+angle.value,tiltD,fireDir)*Math.PI/180,mzp=muzzle(side,fireDir,sx),ox=mzp.x,oy=mzp.y,dist=Math.round(Math.abs(tX-sx));
+  const av=fbAimVector(side,+angle.value,power,fireDir,sx,attackMode),a=av.aDeg*Math.PI/180,mzp=av.mz,ox=mzp.x,oy=mzp.y,dist=Math.round(Math.abs(tX-sx));
   g.save();g.globalAlpha=aimAlpha();
   // V135: removida a pilula 'DIST n' sobre o alvo
   const ray=74*S,la=lastAim[side];
   if(la&&la.dir===fireDir&&Math.abs(la.angle-Math.round(+angle.value))>=1){
-    const pa=(la.angle+off)*Math.PI/180;g.setLineDash([4,5]);g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=2;g.beginPath();g.moveTo(ox,oy);g.lineTo(ox+fireDir*Math.cos(pa)*ray,oy-Math.sin(pa)*ray);g.stroke();g.setLineDash([]);
+    const pa=fbAimVector(side,la.angle,la.power,fireDir,sx,attackMode).aDeg*Math.PI/180;g.setLineDash([4,5]);g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=2;g.beginPath();g.moveTo(ox,oy);g.lineTo(ox+fireDir*Math.cos(pa)*ray,oy-Math.sin(pa)*ray);g.stroke();g.setLineDash([]);
     aimText(la.angle+'\u00b0',ox+fireDir*Math.cos(pa)*(ray+14),oy-Math.sin(pa)*(ray+14)+3,9,'rgba(255,255,255,.75)');
   }
   if(a*180/Math.PI>90){const pyy=Math.max(CAM.y+14,oy-ray*1.18-34*aimK);aimPill('\u21B6 POR TR\u00C1S',ox,pyy,78,17,'#ff9a3c')}   // V45: o tiro sai por cima das costas
@@ -2673,6 +2761,39 @@ function speedForRange(D,launchDeg,radius,mzFwd,mzUp){
 }
 // V27: ângulo real de saída = ângulo do controle + inclinação do terreno, limitado entre LAUNCH_MIN e LAUNCH_MAX (nunca um tiro "para trás" nem para baixo).
 const LAUNCH_MIN=5,LAUNCH_MAX=85;
+// Ballistics v2: same distance/ground solver and discrete gravity, flatter angle.
+// The vertical speed ceiling is about 1192 world px of rise (extreme arcs only).
+const FB_ARC_RATIO=.8,FB_ARC_MAX_VY=16.5;
+function fbArcActive(){return !online||!!(AUTH.v2&&AUTH.state?.ballistics_version===2)}
+function fbHeightForDamage(h){return fbArcActive()?h/FB_ARC_RATIO:h}
+function fbBallisticVector(D,nominal,fd,mx,up,rad,arc){
+  const back=nominal>90,dir=back?-fd:fd,fwd=dir*mx,old=back?180-nominal:nominal;
+  let deg=old;
+  if(arc){const a=old*Math.PI/180;deg=Math.max(LAUNCH_MIN,Math.atan2(FB_ARC_RATIO*Math.sin(a),Math.cos(a))*180/Math.PI)}
+  let v=speedForRange(D,deg,rad,fwd,up);
+  // At the minimum speed, keep the old short-shot behavior (muzzle offset limits range).
+  if(arc&&v<.50000001){deg=old;v=speedForRange(D,deg,rad,fwd,up)}
+  const a=deg*Math.PI/180;
+  let vx=v*Math.cos(a),vy=-v*Math.sin(a);
+  if(arc){
+    // Preserve vertical ceiling even at the exact 90-degree singularity, and
+    // recover desired flat range by deriving vx from the actual landing tick.
+    if(-vy>FB_ARC_MAX_VY){
+      vy=-FB_ARC_MAX_VY;
+      let y=-up,dy=vy,t=0;
+      for(let i=0;i<4000;i++){const ny=y+dy;if(ny>=-rad&&dy>0){t=i+(-rad-y)/(ny-y);break}y=ny;dy+=.115}
+      if(t>0)vx=Math.max(0,(D-fwd)/t);
+    }
+    // Keep direction semantics even in zero-distance/backwards edge cases.
+    vx=Math.max(1e-9,vx);
+  }
+  const real=arc?Math.atan2(-vy,vx)*180/Math.PI:old;
+  return {aDeg:back?180-real:real,vx:dir*vx,vy,str:Math.hypot(vx,vy)};
+}
+function fbNominalFromAim(real){
+  if(!fbArcActive()||real<=0||real>=180)return real;
+  const a=real*Math.PI/180;return Math.atan2(Math.sin(a)/FB_ARC_RATIO,Math.cos(a))*180/Math.PI;
+}
 // V45: TIRO POR CIMA DAS COSTAS. "lean" = quanto o personagem está inclinado PARA TRÁS (graus; > 0 = ladeira acima na direção em que ele olha).
 // Ângulo real (a partir do horizonte, no lado em que ele olha) = ângulo do controle + lean. No plano (lean <= BACK_DEAD) nada muda: teto 75 no controle e 85 no ângulo real.
 // Acima de BACK_DEAD, cada grau de inclinação libera +2 graus no controle (teto 120), então o ângulo real passa de 90 e o tiro sai PARA TRÁS, por cima do personagem.
@@ -2691,7 +2812,7 @@ function syncAngleLimit(side){   // o teto do controle de ângulo acompanha a in
 }
 // ===== V21: multiplicador de dano pela ALTURA do tiro =====
 const HEIGHT_DMG={per100:.15,max:2};   // V29: +15% de dano a cada 100 de altura do tiro; teto de 2x (na V26 o teto era 1,75x). O teto é atingido com altura >= 667
-function heightMult(h){return Math.min(HEIGHT_DMG.max,1+HEIGHT_DMG.per100*Math.max(0,h)/100)}
+function heightMult(h){return Math.min(HEIGHT_DMG.max,1+HEIGHT_DMG.per100*Math.max(0,fbHeightForDamage(h))/100)}
 // --- Projectile sprites (optional images; falls back to the old glowing ball if a file is missing) ---
 const SPECIAL_MISSILE_SCALE=3;
 const SPECIAL_MISSILE_VIS=0.35;   // V27: tamanho do DESENHO do míssil grande do Ignarok (0.7 = 30% menor). Não muda o raio de colisão. Voltar ao antigo: 1
@@ -2710,7 +2831,7 @@ function projectileSpec(p){
 function launch(player,p){if(gameOver||turnFired)return;const enemyTurn=online&&turn==='enemy';if(enemyTurn)player=false;
     // V12: jogador humano atira na direção escolhida (aimDir); a IA continua atirando para a esquerda. Online: o oponente humano é o lado 'enemy'.
 const human=player||enemyTurn,humanSide=enemyTurn?'enemy':'player';
-  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:enemyFacing,sx=player?px:ex,sd0=player?'player':'enemy',tiltDeg=combatTilt(sd0,sx),aDeg=launchAngle(relDeg,tiltDeg,fireDir),a=aDeg*Math.PI/180,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=muzzle(sd0,fireDir,sx,false),str=speedForRange(p*fbPowerMaxDist()/100,(aDeg>90?180-aDeg:aDeg),projectileSpec({attack:attackMode==='special'?'special':'normal',hero:shooterHero}).radius,(aDeg>90?-1:1)*fireDir*(mz.x-sx),ground(sx)-mz.y),currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*fbPowerMaxDist()/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:fireDir*Math.cos(a)*str,vy:-Math.sin(a)*str,player,attack:usingSpecial?'special':'normal',hero:shooterHero,actualHero:fbBalanceActive()?fbBalanceHero(sd0):shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;takeItemShots(sd0,shot);if(usingSpecial){try{enSpend(player?'player':'enemy')}catch(e){logErr('energia',e)}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
+  const relDeg=(enemyTurn||player)?+angle.value:aiAngle,fireDir=human?aimDir[humanSide]:enemyFacing,sx=player?px:ex,sd0=player?'player':'enemy',vec=combatVector(sd0,relDeg,p,fireDir,sx,attackMode),aDeg=vec.aDeg,sy=ground(sx)-39*CHAR_SCALE,shooterHero=player?hero:enemyHero,mz=vec.mz,currentSpecial=player?special:(online?enemySpecial:aiSpecial),usingSpecial=attackMode==='special';if(usingSpecial&&currentSpecial<3){status.textContent='Especial ainda não está carregado';return}turnFired=true;stopTurnClock();aimGuideUntil=0;resetAimUI();{const sd=player?'player':'enemy';lastAim[sd]={angle:Math.round(relDeg),power:Math.round(p),dist:Math.round(p*fbPowerMaxDist()/100),dir:fireDir};lastImpact[sd]=null}const eventId=++shotEventId;shot={x:mz?mz.x:sx+fireDir*28*CHAR_SCALE,y:mz?mz.y:sy-8*CHAR_SCALE,vx:vec.vx,vy:vec.vy,player,attack:usingSpecial?'special':'normal',hero:shooterHero,actualHero:fbBalanceActive()?fbBalanceHero(sd0):shooterHero,eventId,sx,dir:(aDeg>90?-fireDir:fireDir),back:aDeg>90};shot.radius=projectileSpec(shot).radius;shot.tn=turnNo;shot.y0=shot.y;shot.minY=shot.y;takeItemShots(sd0,shot);if(usingSpecial){try{enSpend(player?'player':'enemy')}catch(e){logErr('energia',e)}attackMode='normal'}try{killPrep(shot);nfxLaunch(shot)}catch(e){logErr('lancar',e)}recoilStart=performance.now();recoilPower=p;recoilShooter=player?'player':'enemy';recoilAttack=usingSpecial?'special':'normal';sfxLaunch(shot);update();animateShot()}
 // ===================================================================================================================
 // V67: fogo realista do ícone do especial (partículas com brilho aditivo; nada de arquivo de imagem)
 const SPFIRE=(function(){
@@ -3221,7 +3342,7 @@ function stormStrike(st,b){
     if(hpR[side]<=0||fellSide===side)continue;
     const dist=distToCol(side,b.x,sk.damage_radius_px);if(dist>sk.damage_radius_px)continue;   // V116: o raio acerta quem estiver a até 25 px da coluna (silhueta)
     const tx=side==='player'?px:ex,chipA=(itemFx[st.owner]&&itemFx[st.owner].atk>0)?ITEM_CFG.atk:1,chipD=itemFx[side].def>0?ITEM_CFG.def:1,blocked=itemFx[side].shield>0,
-      raw=bal?FBRegras.BAL.damage('Zephy',fbBalanceHero(side),hpStatsOf(st.owner).atk,hpStatsOf(side).def,dist===0,dist,st.reachH,sk):FBRegras.damage(hpStatsOf(st.owner).atk,hpStatsOf(side).def,false,dist,0,sk),dmg=blocked?0:Math.max(1,Math.round(raw*chipA*chipD));
+      raw=bal?FBRegras.BAL.damage('Zephy',fbBalanceHero(side),hpStatsOf(st.owner).atk,hpStatsOf(side).def,dist===0,dist,fbHeightForDamage(st.reachH),sk):FBRegras.damage(hpStatsOf(st.owner).atk,hpStatsOf(side).def,false,dist,0,sk),dmg=blocked?0:Math.max(1,Math.round(raw*chipA*chipD));
     if(blocked){if(!st.blocked[side]){st.blocked[side]=true;addBlockFx(side,tx)}continue}
     hpApply(side,dmg);
     st.tot[side]+=dmg;if(side!==st.owner){try{progDmg(st.owner,Math.round(st.tot[side]/HP_K))}catch(_){}}
@@ -4205,7 +4326,7 @@ function fbVfxOverlay(g,now){
   const sd=turn==='enemy'?'enemy':'player',local=online?sd===mySide:sd==='player',aiAim=!online&&sd==='enemy'&&status.textContent==='IA mirando...';
   if(!(local&&(aimPanel||charging)||aiAim))return;
   const h=fbBalanceHero(sd);if(!fbVfxHas(h))return;
-  const x=sd==='player'?px:ex,fd=aiAim?enemyFacing:aimDir[sd],mz=muzzle(sd,fd,x,false),rel=aiAim?aiAngle:+angle.value,a=launchAngle(rel,combatTilt(sd,x),fd)*Math.PI/180,dir=Math.atan2(-Math.sin(a),fd*Math.cos(a));
+  const x=sd==='player'?px:ex,fd=aiAim?enemyFacing:aimDir[sd],mz=muzzle(sd,fd,x,false),rel=aiAim?aiAngle:+angle.value,a=fbAimVector(sd,rel,aiAim?(aiStrength-1.8)/.078:power,fd,x,attackMode).aDeg*Math.PI/180,dir=Math.atan2(-Math.sin(a),fd*Math.cos(a));
   fbVfxCall('charge',h,g,mz.x,mz.y,dir,aiAim?(aiStrength-1.8)/.078:power,attackMode==='special',now)
 }
 function nfxTrailEmit(s){

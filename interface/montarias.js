@@ -87,7 +87,7 @@ const MountPanel=(()=>{
   }
  }
  function preview(){
-  const im=q('mpHero'),pilot=myPilot();fbUiRemove(im);im.src=stageOf(hero,null,pilot);im.alt=heroDisp(hero)+' com piloto';fbUiBind(im,hero,pilot,true,'montarias');
+  const im=q('mpHero'),pilot=myPilot();im.parentElement.dataset.mount=hero;fbUiRemove(im);im.src=stageOf(hero,null,pilot);im.alt=heroDisp(hero)+' com piloto';fbUiBind(im,hero,pilot,true,'montarias');
  }
  function fetchXp(h){
   if(tab!=='maestria'||confirmed.has(h)||pending.has(h)||!ACC.server||!ACC.user||!ACC.sb)return;

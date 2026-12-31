@@ -19,8 +19,17 @@
 #lobby .mpCardText .fbElIcon{width:19px;height:19px}
 #lobby .mpCardText small{font:700 11px Arial;color:#f6d693;padding-left:22px}
 #lobby .mpCenter{display:grid;grid-template-rows:minmax(0,1fr) 75px;min-height:0;gap:4px}
-#lobby .mpStage{position:relative;min-height:0;isolation:isolate;background:linear-gradient(#081c4255,#123b7233),url('../imagens/ui/lobby/cenario_com_plataforma.png') center 28%/155% auto no-repeat;border-radius:12px;overflow:hidden}
-#lobby .mpStage>img,#lobby .mpStage>.fbIdleCanvas{position:absolute;left:7%;bottom:13%;width:86%;height:85%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 5px 4px #0008)}
+/* Cenario original, piso à altura do centro da plataforma (y=665/941).
+   Carta e canvas têm o mesmo aspecto 112:88; os apoios variam por montaria. */
+#lobby .mpStage{--floor:77.5%;--mount-top:4.8%;--mount-x:0px;--shadow-w:120px;position:relative;min-height:0;isolation:isolate;background:linear-gradient(#081c4222,#123b7211),url('../imagens/ui/lobby/cenario_com_plataforma.png') center top/auto 110% no-repeat;border-radius:12px;overflow:hidden}
+#lobby .mpStage[data-mount="Ignarok"]{--mount-x:-18px;--shadow-w:125px}
+#lobby .mpStage[data-mount="Venex"]{--mount-x:21px;--shadow-w:115px}
+#lobby .mpStage[data-mount="Lithorn"]{--mount-top:1.5%;--shadow-w:146px}
+#lobby .mpStage[data-mount="Cryon"]{--mount-x:16px;--shadow-w:125px}
+#lobby .mpStage[data-mount="Zephy"]{--mount-top:-2%;--mount-x:-2px;--shadow-w:93px}
+#lobby .mpStage[data-mount]::before{content:"";position:absolute;left:50%;top:var(--floor);width:var(--shadow-w);height:15px;transform:translate(-50%,-50%);background:radial-gradient(ellipse,#050e23a8 0%,#050e2359 40%,transparent 73%);border-radius:50%;pointer-events:none}
+#lobby .mpStage[data-mount="Zephy"]::before{height:12px;opacity:.5}
+#lobby .mpStage>img,#lobby .mpStage>.fbIdleCanvas{position:absolute;left:calc(50% + var(--mount-x));top:var(--mount-top);transform:translateX(-50%);width:auto;height:78%;max-width:none;max-height:none;object-fit:contain;object-position:center;filter:none}
 #lobby .mpArrow{position:absolute;top:43%;width:32px;height:46px;border:0;background:transparent;color:#ffe5a4;text-shadow:0 2px 2px #4f2b03,0 0 5px #ffc94a;font:900 43px/40px Georgia;padding:0;z-index:2}
 #lobby .mpArrow.prev{left:1px}#lobby .mpArrow.next{right:1px}
 #lobby .mpActions,#lobby .mpProgressBox{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:4px;min-width:0;text-align:center}

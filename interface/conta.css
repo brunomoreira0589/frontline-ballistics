@@ -1,0 +1,89 @@
+/* Perfil e Configurações: mesma composição azul/dourada das interfaces oficiais. */
+#lobby #lbStatsOv,#lobby #lbCfg{z-index:60;background:#081935 url('../imagens/ui/lobby/cenario_com_plataforma.png') center/cover no-repeat}
+#lobby .accountFrame{box-sizing:border-box;position:relative;width:820px;height:343px;max-width:calc(100% - 24px);max-height:calc(100% - 47px);margin-top:23px;padding:25px 13px 12px;display:flex;flex-direction:column;border:3px solid #e8ac42;border-radius:20px;background:linear-gradient(135deg,#102e56,#06182e 62%,#132e50);box-shadow:inset 0 0 0 2px #75441f,inset 0 0 0 5px #f7d589,0 8px 25px #000b;color:#f3f7ff}
+#lobby .accountHeader{position:absolute;top:-27px;left:8px;right:8px;height:44px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#lobby .accountHeader img{position:absolute;left:4px;top:-8px;width:110px;height:56px;object-fit:contain;filter:drop-shadow(0 2px 2px #000a)}
+#lobby .accountHeader h2{box-sizing:border-box;margin:0;min-width:225px;padding:0 22px;display:block;text-align:center;font:900 24px/39px Georgia,serif;letter-spacing:.055em;color:#ffdb80;text-transform:uppercase;text-shadow:0 2px 2px #000;background:linear-gradient(#1d5081,#061935);border:3px solid #efbc5c;border-radius:9px 9px 16px 16px;box-shadow:0 3px 0 #603612,inset 0 0 0 1px #ffe9ad}
+#lobby .accountClose{position:absolute;right:0;top:6px;width:38px;height:38px;border:3px solid #ffc46b;border-radius:50%;background:linear-gradient(#ed6151,#8d140d);color:#fff4cd;font:bold 28px/28px Arial;box-shadow:0 3px 5px #0008;pointer-events:auto}
+#lobby .profileBody{display:grid;grid-template-columns:310px minmax(0,1fr);gap:10px;flex:1;min-height:0;min-width:0}
+#lobby .profileIdentity,#lobby .profileStats,#lobby .profileMount,#lobby .settingsAccount,#lobby .settingsAudio{border:2px solid #cc9b44;border-radius:12px;background:linear-gradient(145deg,#102f54,#061a34);box-shadow:inset 0 0 0 1px #68471f;min-width:0;min-height:0}
+#lobby .accountAction{display:flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 12px;border:2px solid #579bd6;border-radius:9px;background:linear-gradient(#275c99,#0b284e);color:#f3f7ff;font:bold 13px/16px Arial;box-shadow:inset 0 0 0 1px #11335a,0 2px 3px #0006;text-align:center}
+#lobby .accountAction.gold{border-color:#ffce72;background:linear-gradient(#b8791f,#68400a);color:#fff4ce;box-shadow:inset 0 0 0 1px #ac7826,0 2px 3px #0006}
+#lobby .accountFrame button:focus-visible,#lobby .accountFrame input:focus-visible{outline:2px solid #fff1ad;outline-offset:2px}
+#lobby .accountFrame button:active{filter:brightness(1.12)}
+#lobby .accountFrame [hidden]{display:none!important}
+/* Perfil: retrato, placa de identificação e patente em destaque; sem ranqueado/temporada. */
+#lobby .profileIdentity{position:relative;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:12px;background:radial-gradient(ellipse at 48% 32%,#3284bf 0%,#123c68 47%,#07192f 90%);box-shadow:inset 0 0 0 2px #6d481e,inset 0 0 16px #010913a0}
+#lobby .profilePilot{position:absolute;left:50%;top:1px;transform:translateX(-50%);width:111%;height:119%;object-fit:contain;object-position:center top;filter:drop-shadow(0 4px 5px #0007)}
+#lobby .profileIdentityCard{position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:60px;background:linear-gradient(#205985,#092748 60%,#071a31);border:2px solid #eabb65;border-radius:12px;padding:6px 10px;box-shadow:inset 0 0 0 1px #60441c,0 3px 5px #000b}
+#lobby .profileAvatar{position:relative;width:45px;height:45px;margin:2px 5px;flex:none}
+#lobby .profileAvatar>img:not(.avFr){width:100%;height:100%;object-fit:cover;border-radius:50%;background:#0a1c34;border:1px solid #d8bb70}
+#lobby .profileAvatar img.avFr{max-width:none;height:auto;border:0;border-radius:0;background:none}
+#lobby .profileIdentityText{flex:1;min-width:0}
+#lobby .profileIdentityText b{display:block;color:#ffdc84;font:900 23px/25px Georgia,serif;overflow-wrap:anywhere;text-shadow:0 2px 2px #000}
+#lobby .profileIdentityText small{display:block;color:#bed5ee;font:11px/14px Arial}
+#lobby .profileDetails{display:grid;grid-template-rows:144px 75px minmax(0,1fr);min-height:0;gap:7px}
+#lobby .profileStats{display:grid;grid-template-rows:repeat(4,1fr);padding:5px;gap:4px;border-color:#6297ca;background:linear-gradient(150deg,#16385d,#081d35)}
+#lobby .profileStats>div{display:grid;grid-template-columns:40px 1fr auto;align-items:center;background:linear-gradient(#134b80,#062749 52%,#081c36);border:1px solid #4ca4e2;border-radius:8px;padding:0 11px;gap:7px;box-shadow:inset 0 1px 0 #8dc7f02c}
+#lobby .profileStatIcon{display:block;flex:none;width:37px;height:28.46px;background:url('../imagens/ui/perfil/estatisticas.png') 0 0/100% 400% no-repeat;border-radius:4px;filter:drop-shadow(0 1px 1px #0009)}
+#lobby .profileStatIcon.vitorias{background-position:0 33.333333%}
+#lobby .profileStatIcon.derrotas{background-position:0 66.666667%}
+#lobby .profileStatIcon.taxa{background-position:0 100%}
+#lobby .profileStats small{font:900 16px/1 Arial;color:#f6f8ff;text-shadow:0 1px 2px #000}
+#lobby .profileStats b{font:900 22px/1 Arial;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 2px 2px #000}
+#lobby .profilePatente{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:10px;padding:4px 12px 4px 8px;border:2px solid #e6b653;border-radius:12px;background:linear-gradient(135deg,#204a73,#0b274d 55%,#06182f);box-shadow:inset 0 0 0 1px #725123,0 2px 4px #0007;min-width:0;min-height:0}
+#lobby .profilePatente .rkBadge{width:84px;height:65px;filter:drop-shadow(0 2px 2px #000a)}
+#lobby .profilePatenteInfo{min-width:0}
+#lobby .profilePatenteInfo>span{display:block;color:#b9d4ed;font:800 10px/12px Arial;letter-spacing:.08em;text-transform:uppercase}
+#lobby .profilePatenteInfo>b{display:block;color:#ffdf7e;font:900 23px/26px Georgia,serif;text-shadow:0 2px 2px #000}
+#lobby .profileXpLine{display:flex;align-items:center;gap:9px;margin-top:4px;min-width:0}
+#lobby .profileXpLine small{font:700 11px/13px Arial;color:#e4edfa;white-space:nowrap}
+#lobby .profileXpBar{height:8px;flex:1;min-width:30px;border:1px solid #7c98b9;border-radius:6px;background:#031123;overflow:hidden}
+#lobby .profileXpBar i{display:block;height:100%;background:linear-gradient(#fff4a1,#ffc700 55%,#d48b00)}
+#lobby .profileMount{display:flex;gap:8px;align-items:center;padding:4px 8px;overflow:hidden}
+#lobby .profileMount>img:not(.profileMountElement){width:100px;height:100%;object-fit:contain;flex:none}
+#lobby .profileMount>.profileMountElement{width:37px;height:37px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 2px #0008)}
+#lobby .profileMount>div{flex:1;min-width:0}
+#lobby .profileMount small{display:block;color:#bdd4ee;font:bold 11px/13px Arial}
+#lobby .profileMount b{display:block;font:900 21px/23px Georgia,serif;color:#ffdf87;overflow-wrap:anywhere;text-shadow:0 2px 2px #000}
+#lobby .profileMount .accountAction{font-size:11px;padding:4px 7px;min-height:30px}
+/* Configurações: navegação lateral da referência e somente funções existentes. */
+#lobby .settingsBody{display:grid;grid-template-columns:205px minmax(0,1fr);gap:13px;flex:1;min-height:0;min-width:0}
+#lobby .settingsNav{display:flex;flex-direction:column;gap:12px;padding:12px 2px 8px}
+#lobby .settingsTabs{display:flex;flex-direction:column;gap:12px}
+#lobby .settingsTab{display:flex;align-items:center;gap:12px;min-height:63px;padding:5px 13px;border:2px solid #4a9cdc;border-radius:18px 28px 28px 18px;background:linear-gradient(#225e97,#08284c 55%,#07213d);box-shadow:inset 0 0 0 1px #82c9f45e,0 3px 4px #0009;color:#fff;font:900 19px/24px Arial;text-shadow:0 2px 2px #000}
+#lobby .settingsTab[aria-selected="true"]{border-color:#ffdf8b;background:linear-gradient(#c48219,#8e4d05 62%,#ad6d0b);box-shadow:inset 0 0 0 2px #f7ad38,0 0 9px #ffc9407d,0 3px 4px #0008}
+#lobby .settingsIcon{display:block;flex:none;width:54px;height:54px;border-radius:10px;background:url('../imagens/ui/configuracoes/icones.png') 0 0/100% 300% no-repeat;filter:drop-shadow(0 2px 2px #0008)}
+#lobby .settingsIcon.fx{background-position:0 50%}
+#lobby .settingsIcon.user{background-position:0 100%}
+#lobby .settingsTab .settingsIcon{width:42px;height:42px}
+#lobby .settingsAccount,#lobby .settingsAudio{padding:12px;display:flex;flex-direction:column;gap:12px}
+#lobby .settingsNote,#lobby .settingsVersion{color:#c6dced;font:11px/15px Arial;margin:0}
+#lobby .settingsVersion{margin-top:auto;text-align:center;overflow-wrap:anywhere}
+#lobby .settingsSoundRow{display:grid;grid-template-columns:54px minmax(0,1fr) 61px 76px;gap:10px;align-items:center;padding:9px 10px;background:linear-gradient(135deg,#154976,#082746 70%,#071d37);border:1px solid #539bd4;border-radius:12px;min-height:88px;box-shadow:inset 0 0 0 1px #16609875}
+#lobby .settingsSoundControl{min-width:0}
+#lobby .settingsSoundControl label{display:block;color:#fff;font:900 17px/20px Arial;text-shadow:0 2px 2px #000}
+#lobby .settingsSoundControl input[type=range]{appearance:none;display:block;width:100%;min-width:0;height:33px;margin:1px 0 0;background:none;cursor:pointer;touch-action:none}
+#lobby .settingsSoundControl input[type=range]::-webkit-slider-runnable-track{height:15px;border:2px solid #75c9ff;border-radius:9px;background:linear-gradient(90deg,#ffd24c var(--sound-pct,100%),#092343 var(--sound-pct,100%));box-shadow:inset 0 1px 2px #0009,0 1px 2px #0008}
+#lobby .settingsSoundControl input[type=range]::-webkit-slider-thumb{appearance:none;width:21px;height:21px;margin-top:-5px;transform:rotate(45deg);border:3px solid #ffcf65;border-radius:3px;background:linear-gradient(135deg,#dffaff,#45cafa 48%,#0879bb 52%,#004e86);box-shadow:0 2px 3px #0009,inset 0 0 0 1px #ffefba}
+#lobby .settingsSoundControl input[type=range]::-moz-range-track{height:12px;border:2px solid #75c9ff;border-radius:9px;background:#092343}
+#lobby .settingsSoundControl input[type=range]::-moz-range-progress{height:12px;border-radius:7px;background:#ffd24c}
+#lobby .settingsSoundControl input[type=range]::-moz-range-thumb{width:16px;height:16px;transform:rotate(45deg);border:3px solid #ffcf65;border-radius:3px;background:linear-gradient(135deg,#b9f2ff,#167ebf);box-shadow:0 2px 3px #0009}
+#lobby .settingsSoundRow output{display:block;text-align:center;padding:7px 2px;border:1px solid #579bd6;border-radius:9px;background:#061c35;font:900 19px/23px Arial;color:#ffe08a;font-variant-numeric:tabular-nums;text-shadow:0 2px 2px #000}
+#lobby .settingsSwitch{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;font:700 11px/13px Arial;color:#e7f0fb;cursor:pointer}
+#lobby .settingsSwitch input{appearance:none;position:relative;width:42px;height:23px;flex:none;margin:0;background:#152b46;border:1px solid #6897c7;border-radius:20px;cursor:pointer}
+#lobby .settingsSwitch input::after{content:"";position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;background:#abc0d7;box-shadow:0 1px 2px #0008}
+#lobby .settingsSwitch input:checked{background:#a96915;border-color:#ecbc5d}
+#lobby .settingsSwitch input:checked::after{left:22px;background:#ffe294}
+#lobby .settingsSoundRow:has(.settingsSwitch input:not(:checked)) .settingsSoundControl,#lobby .settingsSoundRow:has(.settingsSwitch input:not(:checked)) output{opacity:.64}
+#lobby .settingsAudioActions{display:flex;gap:10px;margin-top:auto}
+#lobby .settingsAudioActions .accountAction{flex:1;min-height:37px;font-size:14px}
+#lobby .settingsAudio .settingsNote{text-align:center}
+#lobby .settingsNameCard{display:flex;flex-direction:column;gap:7px;padding:12px;background:linear-gradient(#17416b,#08243e);border:1px solid #539bd4;border-radius:12px}
+#lobby .settingsNameCard .lbLbl{font:700 13px/16px Arial;color:#d8e8f8;margin:0}
+#lobby .settingsNameRow{display:flex;align-items:stretch;gap:10px}
+#lobby .settingsNameRow #lbNameIn{flex:1;width:0;min-width:0;min-height:36px;background:#06182e;color:#fff;border:1px solid #6fa5d4;border-radius:7px;padding:6px 10px;font:900 17px/22px Arial}
+#lobby .settingsNameRow .accountAction{flex:none;padding:6px 13px}
+#lobby .settingsRoutes{display:grid;gap:8px;flex:1;grid-template-rows:repeat(3,minmax(0,1fr))}
+#lobby .settingsRoutes .accountAction{justify-content:space-between;padding:6px 16px;font-size:15px}
+#lobby .settingsRoutes .accountAction span:last-child{color:#ffdc87;font-size:23px}

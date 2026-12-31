@@ -11,9 +11,9 @@
     [50,52,'#ffbb55',3,7,-3,20], [10,43,'#ffd080',2,8,-5,13]
   ];
   function init(options) {
-    const query = new URLSearchParams(location.search);
+    const boot = document.documentElement;
     const dialog = document.getElementById('splash');
-    if (!dialog || dialog.dataset.initialized || query.get('sala') || query.has('pular')) return;
+    if (!dialog || dialog.dataset.initialized || !boot.classList.contains('ror-boot')) return;
     dialog.dataset.initialized = '1';
     const $ = id => document.getElementById(id);
     const button = $('abTap'), loading = $('abLoad'), progress = $('abProgress');
@@ -61,6 +61,7 @@
       clearTimeout(timer); clearTimeout(minTimer); clearTimeout(exitTimer);
       listeners.abort();
       fx.replaceChildren();
+      boot.classList.remove('ror-boot');
       if (dialog.open) dialog.close();
     }
     function finish(timedOut) {

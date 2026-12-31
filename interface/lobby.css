@@ -4,8 +4,30 @@
 #lobby .lbLogo{position:absolute;left:322px;top:0;width:200px;height:82px;object-fit:contain;filter:drop-shadow(0 3px 3px #07172b);pointer-events:none}
 #lobby .lbPortal{position:absolute;left:65%;top:15%;width:10%;height:28%;border-radius:50%;background:radial-gradient(ellipse,#baffff50,transparent 70%);pointer-events:none;animation:lbPortalGlow 4s ease-in-out infinite}
 @keyframes lbPortalGlow{50%{opacity:.35}}
-#lobby .lbPlayer{position:absolute;left:10px;top:9px;width:232px;height:48px;display:flex;align-items:center;gap:13px;padding:0 12px 0 4px}
-#lobby .lbPlayer,#lobby .lbCur,#lobby #lbMailBtn,#lobby #lbCfgBtn{background:linear-gradient(#183758,#081a36)}
+/* HUB: silhueta do cartão LOB aprovado, com os dados e a patente reais. */
+#lobby .lbPlayer{position:absolute;left:12px;top:4px;width:240px;height:55px;display:grid;grid-template-columns:54px minmax(0,1fr) 54px;gap:5px;align-items:center;isolation:isolate;background:none;border:0;padding:0;filter:drop-shadow(0 2px 1px #000b)}
+#lobby .lbPlayer::before,#lobby .lbPlayer::after{content:"";position:absolute;z-index:-1;clip-path:polygon(0 0,100% 0,89% 100%,0 100%);pointer-events:none}
+#lobby .lbPlayer::before{inset:6px 0 5px 23px;background:linear-gradient(#fff0b6,#fff8d7 12%,#9b611f 46%,#e6b75b 90%,#ffefaf)}
+#lobby .lbPlayer::after{inset:8px 3px 7px 25px;background:linear-gradient(180deg,#2c537a 0%,#123456 30%,#06162d 64%,#12243b 100%);box-shadow:inset 0 0 0 1px #062039}
+#lobby .lbAv{position:relative;width:53px;height:53px;border-radius:50%;padding:3px;background:conic-gradient(#fff6cb,#c68826,#744009,#ffcc62,#fff6cb);flex:none;box-shadow:0 0 0 1.5px #04172e,inset 0 0 0 1px #ffeab1,0 2px 3px #0008}
+#lobby .lbAv img{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#10253a;display:block}
+#lobby .lbPInfo{min-width:0;display:grid;gap:3px}
+#lobby .lbPName{display:flex;min-width:0;font:900 14px/16px Arial;color:#fff;text-shadow:0 1px 2px #000}
+#lobby .lbPName span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lobby .lbPLevel{display:flex;align-items:center;gap:5px;min-width:0}
+#lobby .lbPLevel small{max-width:93px;flex:none;font:900 9.5px/12px Arial;color:#ffde54;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 1px #000}
+#lobby .lbXpBar{height:9px;min-width:20px;flex:1;border:1px solid #8190a1;border-radius:6px;background:#050d1b;box-shadow:inset 0 1px 3px #000a;overflow:hidden}
+#lobby .lbXpBar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(#fff7a5,#ffc900 45%,#ee9c00);box-shadow:0 0 4px #ffc155;transition:width .8s}
+#lobby #lbRkBadge{width:54px;height:49px;z-index:2;justify-self:end;filter:drop-shadow(0 2px 2px #000d)}
+/* As imagens oficiais incluem margem transparente. Escala somente a apresentação destas duas patentes. */
+#lobby :is(#lbRkBadge,#lbSBadge){--pat-scale:1.30}
+#lobby :is(#lbRkBadge,#lbSBadge).t0{--pat-scale:1.68}
+#lobby :is(#lbRkBadge,#lbSBadge).t1{--pat-scale:1.40}
+#lobby :is(#lbRkBadge,#lbSBadge).t2{--pat-scale:1.35}
+#lobby :is(#lbRkBadge,#lbSBadge).t5{--pat-scale:1.22}
+#lobby :is(#lbRkBadge,#lbSBadge).t7{--pat-scale:1.10}
+#lobby :is(#lbRkBadge,#lbSBadge) .classArt{transform:scale(var(--pat-scale));transform-origin:center;pointer-events:none}
+#lobby .lbCur,#lobby #lbMailBtn,#lobby #lbCfgBtn{background:linear-gradient(#183758,#081a36)}
 #lobby .lbCur{position:absolute;top:13px;width:106px;height:29px;display:flex;align-items:center;gap:4px;padding:0 4px 0 2px;border-radius:99px;cursor:pointer}
 #lobby .lbCoin,#lobby .lbGem{flex:none;width:32px;height:32px;margin-left:-10px;border-radius:0;background:center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.65))}
 #lobby .lbCoin{background-image:url('../imagens/ui/moeda_a.png')}
@@ -17,6 +39,21 @@
 #lobby .lbCur b{font:800 11px Arial;flex:1;text-align:center;min-width:0;font-variant-numeric:tabular-nums;white-space:nowrap}
 #lobby .lbPlus{width:20px;height:20px;border-radius:50%;font:900 15px/19px Arial;text-align:center;flex:none;background:linear-gradient(#ffe39a,#c48720);color:#4a2b04;box-shadow:0 2px 0 #784709}
 #lobby .lbHeroWrap{position:absolute;touch-action:manipulation;left:224px;top:72px;width:396px;height:218px;background:none;border:0;padding:0;cursor:pointer}
+/* Lobby coordinates (844 × 390): platform surface centered at (422, 292).
+   Calibrate the visible feet/body, not the tail, claws or canvas bounds.
+   These offsets also apply to the official static cards during loading. */
+#lobby .lbHeroWrap[data-mount="Venex"]{--mount-x:26px;--mount-y:17px;--contact-width:142px}
+#lobby .lbHeroWrap[data-mount="Ignarok"]{--mount-x:-22px;--mount-y:17px;--contact-width:155px}
+#lobby .lbHeroWrap[data-mount="Lithorn"]{--mount-x:0px;--mount-y:8px;--contact-width:190px}
+#lobby .lbHeroWrap[data-mount="Cryon"]{--mount-x:20px;--mount-y:17px;--contact-width:155px}
+#lobby .lbHeroWrap[data-mount="Zephy"]{--mount-x:-3px;--mount-y:0px;--contact-width:115px}
+#lobby .lbHeroWrap[data-mount]:not([data-mount=""])::before{content:"";position:absolute;pointer-events:none;left:50%;top:220px;width:var(--contact-width,150px);height:18px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(5,13,29,.64) 0%,rgba(5,13,29,.36) 40%,transparent 73%)}
+#lobby .lbHeroWrap[data-mount="Zephy"]::before{height:14px;opacity:.5}
+#lobby .lbHeroWrap>.fbIdleCanvas,#lobby .lbHeroWrap[data-mount]:not([data-mount=""])>.lbQHero{position:absolute;left:var(--mount-x,0px);top:var(--mount-y,0px);filter:none}
+#lobby .lbHeroWrap[data-mount]:not([data-mount=""]):not([data-mount="Zephy"])>.lbQHero{animation:none}
+#lobby .lbHeroWrap[data-mount]:not([data-mount=""]):not([data-mount="Zephy"])>.lbQHero.swap{animation:lbIn .35s ease-out}
+@media(prefers-reduced-motion:reduce){#lobby .lbHeroWrap[data-mount]>.lbQHero.swap{animation:none}}
+
 /* Each silhouette follows the original artwork separately. The semantic button keeps
    a full touch target; only its decoration is clipped, so shadows remain outside. */
 #lobby .lbNavigation{position:absolute;right:9px;top:62px;width:166px;display:flex;flex-direction:column;gap:3px}
@@ -50,8 +87,6 @@
 #lobby .lbNav.ranking{--bs:515.7407% 960.2041%;--bp:99.0349% 49.9407%;--silhouette:polygon(0.31% 48.98%,2.16% 37.76%,10.19% 6.12%,12.65% 1.02%,87.65% 1.02%,90.43% 6.12%,98.15% 37.76%,99.38% 47.96%,99.07% 58.16%,90.43% 92.86%,87.65% 97.96%,12.35% 97.96%,9.88% 91.84%,2.16% 61.22%,0.31% 54.08%)}
 #lobby .lbNav.loja{--bs:515.7407% 950.5051%;--bp:99.0349% 64.6081%;--silhouette:polygon(0.31% 48.48%,1.85% 38.38%,9.88% 6.06%,12.65% 2.02%,87.96% 2.02%,90.43% 7.07%,98.15% 38.38%,99.38% 48.48%,99.07% 57.58%,90.74% 93.94%,87.65% 98.99%,12.35% 98.99%,9.88% 91.92%,1.85% 61.62%,0.31% 54.55%)}
 #lobby .lbBattle{--silhouette:polygon(49.85% 1.21%,56.57% 24.70%,54.18% 29.15%,83.58% 29.15%,87.01% 40.08%,90.30% 51.01%,91.79% 43.32%,93.58% 35.63%,94.93% 27.53%,96.12% 30.77%,97.01% 38.87%,97.01% 45.34%,98.21% 46.56%,98.81% 52.23%,97.91% 62.35%,98.81% 64.37%,98.06% 70.85%,96.27% 75.71%,94.03% 78.54%,95.82% 79.76%,93.73% 84.21%,90.45% 86.64%,89.25% 89.47%,86.27% 91.90%,84.18% 91.90%,84.03% 93.52%,51.79% 93.52%,49.85% 96.76%,48.06% 93.52%,15.52% 93.52%,13.88% 91.50%,11.19% 91.50%,8.81% 89.47%,7.76% 86.64%,5.67% 85.43%,3.28% 81.38%,3.88% 78.95%,2.24% 76.92%,0.75% 70.04%,0.30% 64.37%,1.79% 62.75%,0.75% 55.47%,0.75% 48.18%,1.94% 45.75%,3.13% 50.20%,2.39% 42.11%,2.39% 36.84%,4.18% 27.94%,5.37% 36.44%,6.57% 40.89%,7.76% 48.99%,8.66% 53.44%,11.94% 41.70%,15.52% 29.15%,45.82% 29.15%,43.43% 24.70%)}
-#lobby .lbBattleBox{width:430px;padding:14px;display:grid;gap:10px}
-#lobby .lbBattleGo{justify-self:center;min-width:170px}
 #lobby .lbChatDock{position:absolute;left:12px;bottom:14px;width:208px;filter:drop-shadow(0 3px 4px #0009)}
 #lobby .lbChatToggle{position:relative;width:100%;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border:1px solid #e6bc65;border-radius:9px 9px 0 0;background:linear-gradient(#254c77,#0b233d);color:#ffdf90;font:900 13px Georgia,serif}
 #lobby .lbChatDot{position:absolute;right:28px;top:5px;width:13px;height:13px;border-radius:50%;background:#ef4444;border:2px solid #0a0820;box-shadow:0 0 8px rgba(239,68,68,.85);display:none}
@@ -62,3 +97,36 @@
 #lobby #lbChat.show{justify-content:flex-start;align-items:flex-end;padding:12px}
 #lobby #lbChat .lbChatBox{width:360px;height:320px;background:linear-gradient(135deg,#183c61,#071528 65%);backdrop-filter:none}
 @media(prefers-reduced-motion:reduce){#lobby .lbPortal,#lobby .lbNav,#lobby .lbBattle,#lobby .lbNav::after,#lobby .lbBattle::before,#lobby .lbBattle::after{animation:none!important;transition:none!important}}
+
+
+/* Batalhar e Missões: mesmo palco e moldura das demais interfaces V151. */
+#lobby #lbBattleMenu,#lobby #lbMissions{z-index:60;background:#081935 url('../imagens/ui/lobby/cenario_com_plataforma.png') center/cover no-repeat}
+#lobby .battleFrame,#lobby .missionsFrame{gap:8px}
+#lobby .battleRail{display:flex;flex:1;min-height:0;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#c8953b #09213c;touch-action:pan-x;padding:2px 1px 4px}
+#lobby .battleCard{flex:0 0 calc((100% - 20px)/3);min-width:0;min-height:0;display:flex;flex-direction:column;align-items:stretch;padding:6px;gap:5px;scroll-snap-align:start;border:2px solid #d5a044;border-radius:12px;background:linear-gradient(145deg,#183b64,#051b37);box-shadow:inset 0 0 0 1px #f4d282,0 3px 4px #0009;overflow:hidden}
+#lobby .battleCard h3{margin:0;flex:none;text-align:center;padding:4px;border:1px solid #63a6de;border-radius:8px;background:linear-gradient(#24588b,#071b37);color:#ffdf80;font:900 16px/20px Georgia,serif;text-transform:uppercase;text-shadow:0 1px 2px #000}
+#lobby .battleCard>img{flex:1 1 0;min-height:0;width:100%;object-fit:contain;background:radial-gradient(ellipse,#225c8a,#081d3b);border-radius:7px;pointer-events:none}
+#lobby .battleCard p{margin:0;min-height:29px;display:grid;place-items:center;text-align:center;font:700 12px/14px Arial;color:#e7efff}
+#lobby .battleCard .accountAction{min-height:34px;flex:none;text-transform:uppercase;font-size:14px}
+#lobby .battleCard .accountAction:disabled{background:linear-gradient(#637080,#303b4b);color:#e1e6ec;border-color:#8995a1;box-shadow:none;cursor:default}
+#lobby .battleNav{display:flex;align-items:center;justify-content:center;gap:17px;min-height:32px}
+#lobby .battleNav button{font:900 24px/1 Georgia;width:48px;min-height:30px;padding:0}
+#lobby .battleNav button:disabled{opacity:.4;cursor:default}
+#lobby .battleNav span{min-width:75px;text-align:center;color:#ffe3a3;font:700 13px Arial}
+#lobby .battleRail:focus-visible{outline:2px solid #ffe7ad;outline-offset:2px}
+#lobby .missionsBody{display:grid;grid-template-columns:340px minmax(0,1fr);gap:10px;flex:1;min-height:0}
+#lobby .missionBoss{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative;border:2px solid #dba849;border-radius:13px;background:#071e3c}
+#lobby .missionBoss>img{flex:1 1 0;min-height:0;width:100%;object-fit:cover;object-position:center}
+#lobby .missionBossInfo{text-align:center;padding:4px;color:#ffdc83;background:linear-gradient(#183d69,#071c39);border-top:1px solid #d2a34e}
+#lobby .missionBossInfo span{font:900 17px/20px Georgia;text-transform:uppercase}
+#lobby .missionBossInfo h3{margin:3px 0;color:#fff;font:700 13px/16px Arial}
+#lobby .missionLife{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px;background:#08172c;color:#d1e2f6;font:700 11px/14px Arial}
+#lobby .missionLife span{color:#ffde8d}
+#lobby .missionDetails{min-height:0;display:flex;flex-direction:column;gap:9px}
+#lobby .missionEvent,#lobby .missionInfo>section{border:2px solid #d8a74c;border-radius:11px;background:linear-gradient(#17406b,#071d3a);padding:9px 10px;min-width:0}
+#lobby .missionDetails h3{margin:0 0 6px;font:900 16px/18px Georgia;color:#ffdf83;text-shadow:0 1px 2px #000}
+#lobby .missionDetails p{margin:0;color:#e7f1ff;font:700 12px/16px Arial}
+#lobby .missionPeriod{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:6px 8px;border:1px solid #5496c6;border-radius:6px;background:#06172e;color:#bcd7ef;font:700 11px Arial}
+#lobby .missionPeriod strong{color:#ffda6c;font-size:13px}
+#lobby .missionInfo{display:grid;grid-template-columns:1fr 1fr;gap:9px;flex:1;min-height:0}
+#lobby .missionSoon{align-self:center;min-width:210px;padding:6px 18px;text-align:center;border:2px solid #a3a9b3;border-radius:18px;color:#e1e6ec;background:linear-gradient(#6c7681,#343d49);font:900 18px Georgia;text-transform:uppercase}

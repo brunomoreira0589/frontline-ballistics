@@ -7376,6 +7376,21 @@ window.fbV2CancelSearch=function(){
   if(!L.active||L.started||L.pre||L.receiptOnly)return false;
   L.cancelRequested=true;if(!L.busy)run(cancelNow);return true;
 };
+async function prepareOnlinePilot(){
+  const uid=L.user;
+  const {data,error}=await ACC.sb.rpc('fb_me',{p_name:'',p_pilot:''});
+  if(ACC.user?.id!==uid||L.user!==uid)throw Error('Conta alterada durante a sincronização.');
+  if(error)throw Error(error.message||'Não foi possível conferir o piloto.');
+  if(L.cancelRequested){await cancelNow();return false}
+  ACC.p3=true;
+  if(!data?.exists){
+    if(!ACC.server)throw Error('Aguarde a sincronização da sua conta e tente novamente.');
+    home(false);pilOpen(true);lbToast('Confirme seu piloto para batalhar.');return false;
+  }
+  if(!['m','f'].includes(data.pilot))throw Error('Piloto oficial indisponível.');
+  accIdApply(data);L.selection.pilot=data.pilot;
+  return true;
+}
 function startNative(msg,mode=Q.ranked?'ranked':'casual',action='search',code=''){
   if(L.busy||L.started||L.pre||L.receiptOnly)return;
   qStop();if(NET.ch)netTeardown(false);fresh();L.active=true;L.cancelRequested=false;L.error='';L.searchAt=Date.now();L.mode=mode;L.selection={hero:LB.cryon?'Cryon':(LB.play||lbPickMount()),pilot:myPilot()};
@@ -7393,6 +7408,7 @@ function startNative(msg,mode=Q.ranked?'ranked':'casual',action='search',code=''
     if(remembered){acknowledgeSession(remembered);clearPending(remembered)}
     if(L.pending){L.pending=null;persist()}
     if(L.cancelRequested){home();return}
+    if(!await prepareOnlinePilot())return;
     // Negotiate only for new matches; old gateway returns P0001 for unknown action.
     const c=await rpc('capabilities');
     if(c?.cen05!==true)throw Error('Servidor do novo catálogo ainda indisponível. Tente novamente.');

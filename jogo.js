@@ -575,10 +575,10 @@ const CRATER_RIM=10,CRATER_TINT={caldeira:[178,118,89],cryon:[162,219,238],venex
 // Material da cratera por cenário: acabamento consolidado EXC07, sem alterar colisão.
 const CRATER_BASALT_RIM=31;
 const CRATER_MATERIALS={
-  cryon:{rim:31,lip:[177,235,255],shade:[15,51,107],face:[69,160,217],deep:[43,91,162],joint:[27,75,139],vein:[218,255,255],glint:[247,255,255],refraction:[47,171,238],dust:['158,217,245','89,155,213'],chunk:'rgba(82,173,226,.22)',spark:'#e5ffff',trail:'#59b9ee'},
-  venex:{rim:30,lip:[153,161,82],shade:[43,28,48],face:[104,78,81],deep:[65,50,65],joint:[39,27,43],vein:[182,145,93],dust:['162,151,95','81,68,78'],chunk:'rgba(93,63,69,.28)',spark:'#d8d396',trail:'#a08b57'},
-  lithorn:{rim:31,lip:[249,205,132],shade:[92,51,42],face:[194,133,80],deep:[156,90,60],joint:[94,56,45],vein:[247,188,112],dust:['218,167,105','153,99,66'],chunk:'rgba(169,97,53,.22)',spark:'#ffe2a7',trail:'#d99b5b'},
-  zephy:{rim:31,lip:[197,217,246],shade:[36,42,93],face:[104,121,170],deep:[69,78,135],joint:[38,43,82],vein:[155,255,255],glint:[229,255,255],refraction:[48,166,211],dust:['170,192,230','91,106,167'],chunk:'rgba(86,103,169,.25)',spark:'#ceffff',trail:'#65b6ed'}
+  cryon:{rim:23,lip:[163,219,248],shade:[29,75,130],face:[65,151,211],deep:[52,104,173],joint:[33,85,142],vein:[167,230,250],glint:[205,242,255],refraction:[56,152,214],dust:['158,217,245','89,155,213'],chunk:'rgba(82,173,226,.22)',spark:'#e5ffff',trail:'#59b9ee'},
+  venex:{rim:26,lip:[136,143,83],shade:[43,28,48],face:[104,78,81],deep:[65,50,65],joint:[39,27,43],vein:[163,126,86],dust:['162,151,95','81,68,78'],chunk:'rgba(93,63,69,.28)',spark:'#d8d396',trail:'#a08b57'},
+  lithorn:{rim:27,lip:[235,190,119],shade:[92,51,42],face:[194,133,80],deep:[156,90,60],joint:[94,56,45],vein:[229,169,105],dust:['218,167,105','153,99,66'],chunk:'rgba(169,97,53,.22)',spark:'#ffe2a7',trail:'#d99b5b'},
+  zephy:{rim:27,lip:[183,200,228],shade:[36,42,93],face:[104,121,170],deep:[69,78,135],joint:[38,43,82],vein:[106,219,244],glint:[184,244,255],refraction:[52,144,186],dust:['170,192,230','91,106,167'],chunk:'rgba(86,103,169,.25)',spark:'#ceffff',trail:'#65b6ed'}
 };
 function fbCraterMaterialRim(kind){return kind==='caldeira'?CRATER_BASALT_RIM:(CRATER_MATERIALS[kind]?.rim||CRATER_RIM)}
 // Bind the numerical intrinsics once; the material pass is a hot, per-pixel loop.
@@ -627,47 +627,52 @@ function fbMaterialFace(data,p,x,y,d,kind,m){
   const along=x+.32*y,cell=craterFloor(along/12),t=along/12-cell;
   const stone=fbCraterHash(cell,17),warp=(stone*(1-t)+fbCraterHash(cell+1,17)*t-.5)*4;
   const z=d+warp,grain=(fbCraterHash(x,y)-.5)*.10;
-  let tone=d<3?m.lip:d<8?m.shade:d<19?m.face:m.deep;
-  let blend=d<3?.67+stone*.20:d<8?.60+stone*.12:.63+stone*.15,shade=d<3?1.02:d<8?.70:.90;
+  const ice=kind==='cryon',lipDepth=ice?2:3,shadowDepth=ice?5:7;
+  let tone=d<lipDepth?m.lip:d<shadowDepth?m.shade:d<m.rim*.61?m.face:m.deep;
+  let blend=d<lipDepth?.42+stone*.16:d<shadowDepth?.47+stone*.13:.43+stone*.14,shade=d<lipDepth?1.01:d<shadowDepth?.82:.96;
   const q=x+(kind==='cryon'?.77:kind==='zephy'?-.58:.24)*y+(kind==='cryon'?0:craterFloor(z/8)*4);
   const width=kind==='cryon'?10:kind==='lithorn'?22:15;
   const block=craterFloor(q/width),u=q-block*width,facet=fbCraterHash(block,craterFloor(z/8));
-  shade+=(u<width*.38?.14:-.10)+(facet-.5)*.22+grain;
+  shade+=(u<width*.38?.10:-.07)+(facet-.5)*.17+grain*.75;
   if(d>=3){
     if(kind==='cryon'){
-      // Narrow, angular facets and pale fracture planes in blue ice.
-      const tip=8+fbCraterHash(block,11)*15,fracture=craterMin(u,width-u);
-      // Crystal planes vary in depth: bright edge, blue refracted shoulder,
-      // shadowed terminal facet. Preserve original texture and opaque collision silhouette.
-      if(fracture<1.35&&d<tip&&stone>.14){tone=m.glint;blend=.93;shade=1}
-      else if(fracture<2.8&&d<tip+3){tone=m.refraction;blend=.80;shade=.98}
-      else if(u<4.8&&d<tip&&fbCraterHash(block,11)>.35){tone=m.lip;blend=.72;shade=1.08}
-      else if(Math.abs(d-tip)<1.25||z%11<.9&&stone>.55){tone=m.joint;blend=.69}
-      else if(u>6.5&&d<tip+4){tone=m.face;blend=.55;shade=1.04}
+      // Sparse, short ice fractures of different slope, length and placement.
+      // The crystal face remains the original painted ice, not a repeated white grille.
+      const a=x+.37*y,group=craterFloor(a/18),local=a-group*18;
+      const h=fbCraterHash(group,53),h2=fbCraterHash(group,79);
+      const tip=7+h2*10,from=3+h*4;
+      const slash=5+7*h+(d-from)*((h2-.5)*1.65)+1.2*craterSin(d*.47+group);
+      const dist=Math.abs(local-slash),active=h>.26&&d>=from&&d<tip;
+      const taper=active?craterMin(1,(d-from+1)*.55,(tip-d)*.48):0;
+      if(active&&dist<.85){tone=m.glint;blend=.30+.33*taper;shade=1}
+      else if(active&&dist<2.6){tone=m.refraction;blend=.35+.17*taper;shade=.99}
+      else if(active&&local>slash&&local<slash+5){tone=m.face;blend=.34;shade=1.03}
+      else if(h>.68&&Math.abs(d-tip)<.9&&local>4&&local<12){tone=m.joint;blend=.38;shade=.88}
+      // Keep restrained blue shading and small discontinuous frost highlights at the lip.
     }else if(kind==='venex'){
       // Roots follow a crooked branching path across the exposed damp soil.
       const root=8+warp+2.7*craterSin(along*.19+cell*.35);
       const branch=u<1.55&&d>8&&d<20&&facet>.45;
       const rootDelta=d-root;
-      if((Math.abs(rootDelta)<1.25&&stone>.15)||branch){tone=m.vein;blend=.96;shade=.96}
-      else if(rootDelta>=1.25&&rootDelta<3&&stone>.15){tone=m.shade;blend=.83;shade=.79}
-      else if(u<1||z%8<.9){tone=m.joint;blend=.66}
-      else if(d<5&&stone>.55){tone=m.lip;blend=.7}
+      if((Math.abs(rootDelta)<1.15&&stone>.26)||branch){tone=m.vein;blend=.66;shade=.98}
+      else if(rootDelta>=1.25&&rootDelta<3&&stone>.15){tone=m.shade;blend=.60;shade=.85}
+      else if(u<1||z%8<.9){tone=m.joint;blend=.48}
+      else if(d<5&&stone>.55){tone=m.lip;blend=.48}
     }else if(kind==='lithorn'){
       // Ochre sediment bands separated by dark mineral joints.
       const layer=(d+warp*1.6+2.3*craterSin(x*.12)+1.4*craterSin(y*.2))%8;
-      if((layer<1.75&&stone>.18)||u<1.3){tone=m.joint;blend=.82;shade=.76}
-      else if(layer<3.5&&stone>.22){tone=m.vein;blend=.79;shade=1.06}
+      if((layer<1.75&&stone>.18)||u<1.3){tone=m.joint;blend=.59;shade=.88}
+      else if(layer<3.5&&stone>.22){tone=m.vein;blend=.60;shade=1.04}
     }else{
       // Slate facets interrupted by short cyan crystal veins, not volcanic glow.
       const v=9+warp+2.1*craterSin(along*.23),delta=Math.abs(d-v);
-      if((stone>.38&&t>.13&&t<.88&&delta<2.15)||(u<.9&&d>9&&d<16&&facet>.70)){
-        tone=delta<.85?m.glint:m.vein;blend=.98;shade=1
-      }else if(stone>.38&&t>.10&&t<.91&&delta<3.5){tone=m.refraction;blend=.70;shade=.86
-      }else if(u<1.2||z%8<.9){tone=m.joint;blend=.73;shade=.76}
+      if((stone>.38&&t>.13&&t<.88&&delta<1.65)||(u<.75&&d>9&&d<16&&facet>.70)){
+        tone=delta<.7?m.glint:m.vein;blend=.79;shade=1
+      }else if(stone>.38&&t>.10&&t<.91&&delta<2.65){tone=m.refraction;blend=.49;shade=.94
+      }else if(u<1.2||z%8<.9){tone=m.joint;blend=.57;shade=.85}
     }
   }
-  const falloff=d<m.rim-9?1:craterMax(0,(m.rim-d)/9);
+  const fade=ice?9:8,falloff=d<m.rim-fade?1:craterMax(0,(m.rim-d)/fade);
   for(let c=0;c<3;c++){
     const src=data[p+c],paint=craterMin(255,craterMax(0,src*shade*(1-blend)+tone[c]*blend));
     data[p+c]=craterRound(src+(paint-src)*falloff);

@@ -5,7 +5,7 @@
 .mobileControls{display:none;position:absolute;left:7px;right:7px;bottom:7px;z-index:14;pointer-events:none;justify-content:space-between;align-items:end}.mBtn{touch-action:none;-webkit-user-select:none;user-select:none;border:1px solid #6ee7f7;background:rgba(5,18,33,.84);color:#fff;border-radius:13px;min-width:48px;height:46px;font:bold 19px Arial;box-shadow:0 3px 10px #0008}.mBtn:active{transform:scale(.94);background:#164e63}.mAim{display:grid;grid-template-columns:42px 42px;gap:4px}.mAim .mBtn{min-width:42px;height:38px;font-size:16px}.mFire{width:62px;height:62px;border-radius:50%;background:#d88920;border:3px solid #ffd166;color:#17100a;font-size:12px}.mSpecial{height:42px;font-size:10px;border-color:#b084ff;color:#e9d5ff}.rotateNotice{display:none;position:fixed;inset:0;z-index:2000;background:#07111f;color:#fff;align-items:center;justify-content:center;text-align:center;padding:30px;font:bold 20px Arial}.rotateNotice span{display:block;font-size:44px;margin-bottom:15px}
 @media (max-width:700px),(hover:none) and (pointer:coarse){.mobileControls{display:flex}.controls{display:none}.status{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);z-index:13;margin:0;padding:3px 10px;font-size:8px;background:#07111dcc;border-radius:8px;pointer-events:none}.arena{height:auto;aspect-ratio:900/470;overflow:hidden}.arena canvas{display:block;width:100%;height:100%;touch-action:none}.hudTopRow{padding-top:env(safe-area-inset-top)}body{overscroll-behavior:none;touch-action:manipulation}}
 @media (orientation:portrait) and (max-width:700px),(orientation:portrait) and (hover:none) and (pointer:coarse){.rotateNotice{display:flex}html,body{overflow:hidden;height:100%}}
-body.playing #game>.wrap{padding-top:8px}body.playing #game>.wrap>.status{display:none!important}body.playing #game>.wrap{padding-top:0}body.playing #game{padding-top:0}.arena{margin-top:0}#modeScreen .card,#modeScreen .pick{touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}#modeScreen .pick{min-height:42px;padding:8px 15px}.arena{background:#172033 url('imagens/cenario_kaelen_largo.jpg') center bottom/cover no-repeat}.sceneBg{position:absolute;inset:0;background:url('imagens/cenario_kaelen_largo.jpg') center bottom/cover no-repeat;z-index:0;pointer-events:none}.arena canvas{position:relative;z-index:2;background:transparent!important}.arenaHud{z-index:12}.mobileControls{z-index:14}
+body.playing #game>.wrap{padding-top:8px}body.playing #game #status{display:none!important}body.playing #game>.wrap{padding-top:0}body.playing #game{padding-top:0}.arena{margin-top:0}#modeScreen .card,#modeScreen .pick{touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}#modeScreen .pick{min-height:42px;padding:8px 15px}.arena{background:#172033 url('imagens/cenario_kaelen_largo.jpg') center bottom/cover no-repeat}.sceneBg{position:absolute;inset:0;background:url('imagens/cenario_kaelen_largo.jpg') center bottom/cover no-repeat;z-index:0;pointer-events:none}.arena canvas{position:relative;z-index:2;background:transparent!important}.arenaHud{z-index:12}.mobileControls{z-index:14}
 .domSprite{position:absolute;z-index:6;pointer-events:none;object-fit:contain;transform-origin:50% 100%;filter:drop-shadow(0 6px 5px rgba(0,0,0,.4))}.arena canvas.domSprite{position:absolute;z-index:6;pointer-events:none;touch-action:auto;display:block;width:auto;height:auto;max-width:none}   /* V60: canvases dos heróis */
 .endOverlay{position:absolute;inset:0;z-index:31;border-radius:inherit;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;background:radial-gradient(ellipse at center,rgba(4,10,20,.55),rgba(4,10,20,.82))}
 .endOverlay.show{display:flex;animation:endFade .35s ease-out both}.endOverlay img{width:auto;height:auto;flex:0 1 auto;min-height:0;max-width:88%;max-height:56%;filter:drop-shadow(0 14px 28px rgba(0,0,0,.6));animation:endPop .7s cubic-bezier(.2,1.4,.4,1) both}
@@ -838,8 +838,8 @@ body.playing #game .arena{border:0;border-radius:0;overflow:hidden}
 
 /* Combat commands: approved transparent artwork, unchanged hit targets and handlers. */
 #game .commandArt{display:block;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 2px #041322b3)}
-#game .controls .moveBtn .commandArt{width:34px;height:34px;margin:auto}
-#game .controls #fire .commandArt{width:40px;height:40px;margin:auto}
+#game .controls .moveBtn .commandArt{width:46px;height:46px;margin:auto}
+#game .controls #fire .commandArt{width:54px;height:54px;margin:auto}
 body.combatMoveHidden #game .mobileControls .moveBtn,body.combatMoveHidden #game .combatMovePanel{visibility:hidden!important;pointer-events:none!important}
 body.combatMoveHidden #game .combatMovePanel *{pointer-events:none!important}
 /* Step budget is rendered with the local rider, independent of the controls. */
@@ -853,7 +853,7 @@ body.combatMoveHidden #game .combatMovePanel *{pointer-events:none!important}
 body.endOn #game .battleStepPips{opacity:0!important;visibility:hidden!important;transition:none}
 @media (max-width:700px),(hover:none) and (pointer:coarse){
  #game .mobileControls{
-  --command-size:clamp(34px,11.2vh,46px);--fire-size:calc(var(--command-size)*1.16);
+  --command-size:clamp(34px,11.2vh,46px);--move-size:calc(var(--command-size)*1.35);--fire-size:calc(var(--move-size)*1.16);
   display:grid;grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);
   align-items:center;column-gap:clamp(4px,1.1vw,12px);
   left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom));
@@ -872,12 +872,12 @@ body.endOn #game .battleStepPips{opacity:0!important;visibility:hidden!important
  #game .mobileControls .mAim .atkIcon[src*="/vfx/"]{transform:scale(1.10)}
  #game .mobileControls>.moveBtn,#game .mobileControls>.mFire{
   position:relative;display:flex;align-items:center;justify-content:center;pointer-events:auto;
-  width:max(44px,var(--command-size));height:max(44px,var(--command-size));min-width:0;
+  width:max(44px,var(--move-size));height:max(44px,var(--move-size));min-width:0;
   padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;transform:none;
   transition:filter .12s ease;
  }
  #game .mobileControls>.mFire{width:max(44px,var(--fire-size));height:max(44px,var(--fire-size))}
- #game .mobileControls>.moveBtn .commandArt{width:var(--command-size);height:var(--command-size)}
+ #game .mobileControls>.moveBtn .commandArt{width:var(--move-size);height:var(--move-size)}
  #game .mobileControls>.mFire .commandArt{width:var(--fire-size);height:var(--fire-size)}
  #game .mobileControls>.moveBtn.sel .commandArt{filter:drop-shadow(0 1px 2px #041322d9) drop-shadow(0 0 3px #75efffb0)}
  #game .mobileControls>.moveBtn:active,#game .mobileControls>.mFire:active{filter:brightness(1.35)}

@@ -486,15 +486,32 @@ function renderer(m,images){
   default:throw Error('efeito CEN05 desconhecido');
  }
 }
+// A single material atlas; decoded once per arena, never during the frame loop.
+const FRACTURE_ATLAS='imagens/cenarios/texturas/ruptura_materiais.png';
+const FRACTURE_TILE={caldeira:0,cryon:1,venex:2,lithorn:3,zephy:4};
+function fractureTile(img,kind){
+ const tile=FRACTURE_TILE[kind],size=64;
+ if(tile===undefined||!img||img.naturalWidth!==384||img.naturalHeight!==256)return null;
+ const c=make(size,size),g=c.getContext('2d');
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ // Crop inside the tile to avoid bleed across the independent materials.
+ g.drawImage(img,(tile%3)*128+2,Math.floor(tile/3)*128+2,124,124,0,0,size,size);
+ return {size,pixels:g.getImageData(0,0,size,size).data};
+}
 async function prepare(m,load,valid=()=>true){
  if(!m||!maps[m.id])return null;
  const keys=['bg','floor','foreground','distant','ambient','cloudTexture','lightningAtlas'].filter(k=>m[k]);
  const images={};
  // COM01 staging: no state of active arena is touched until every required asset is loaded.
- const loaded=await Promise.all(keys.map(async k=>{const img=new Image(),ok=await load(img,m[k]);if(ok)images[k]=img;return ok}));
+ const atlas=new Image();
+ const [loaded,atlasOk]=await Promise.all([
+  Promise.all(keys.map(async k=>{const img=new Image(),ok=await load(img,m[k]);if(ok)images[k]=img;return ok})),
+  Promise.resolve().then(()=>load(atlas,FRACTURE_ATLAS)).catch(()=>false)
+ ]);
  if(!valid()||!loaded.every(Boolean))return null;
  if(images.floor.naturalWidth!==W||images.floor.naturalHeight!==H||images.foreground.naturalWidth!==W||images.foreground.naturalHeight!==H)throw Error('dimensão de terreno CEN05 inválida');
  const initial=decode(m),a={m,images,initial,last:initial.slice(),foreground:make(W,H),cache:{},revision:0,start:null,fx:renderer(m,images)};
+ if(atlasOk){try{a.fracture=fractureTile(atlas,m.kind)}catch(_){a.fracture=null}}
  resetForeground(a);upperTile(a);return a;
 }
 function resetForeground(a){
@@ -505,29 +522,24 @@ function resetForeground(a){
 // cannot add or remove collision. Erase exactly the newly removed pixels, not an anti-aliased approximation.
 function syncRemoved(a,tc,gm){
  if(!gm||gm.length!==W*H)return 0;
- const old=a.last,fg=a.foreground.getContext('2d');let count=0,x0=W,y0=H,x1=-1,y1=-1;
+ const old=a.last,fg=a.foreground.getContext('2d');let count=0,x0=W,x1=-1;
  for(let y=0;y<H;y++){
   const row=y*W;let x=0;
   while(x<W){
    while(x<W&&(!old[row+x]||gm[row+x]))x++;
    if(x===W)break;
    const from=x;while(x<W&&old[row+x]&&!gm[row+x])x++;
-   count+=x-from;x0=Math.min(x0,from);x1=Math.max(x1,x-1);y0=Math.min(y0,y);y1=Math.max(y1,y);
+   count+=x-from;x0=Math.min(x0,from);x1=Math.max(x1,x-1);
    tc.clearRect(from,y,x-from,1);fg.clearRect(from,y,x-from,1);
   }
  }
- // A narrow shaded rim on surviving solid pixels, without changing alpha.
+ // Only erase removed artwork here; the cached material compositor owns the finish.
  if(count){
   for(let x=x0;x<=x1;x++){
    let top=0;while(top<H&&!a.initial[top*W+x])top++;
    if(top<H&&!gm[top*W+x]){tc.clearRect(x,0,1,top);fg.clearRect(x,0,1,top)}
   }
-  tc.save();tc.globalCompositeOperation='source-atop';tc.fillStyle='rgba(35,22,25,.38)';
-  for(let y=Math.max(1,y0-1);y<=Math.min(H-2,y1+1);y++)for(let x=Math.max(1,x0-1);x<=Math.min(W-2,x1+1);x++){
-   const i=y*W+x;if(!gm[i])continue;
-   if((old[i-1]&&!gm[i-1])||(old[i+1]&&!gm[i+1])||(old[i-W]&&!gm[i-W])||(old[i+W]&&!gm[i+W]))tc.fillRect(x,y,1,1);
-  }
-  tc.restore();a.last.set(gm);a.revision++;
+  a.last.set(gm);a.revision++;
  }
  return count;
 }

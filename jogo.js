@@ -570,160 +570,92 @@ function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;sp
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
 // EXC07: acabamento derivado exclusivamente da diferença entre máscaras.
 let terrainOriginalMask=null,terrainFinishCache=null;
-// A profundidade é apenas gráfica: nunca expande a máscara física.
-const CRATER_RIM=10,CRATER_TINT={caldeira:[178,118,89],cryon:[162,219,238],venex:[143,150,95],lithorn:[217,188,142],zephy:[176,188,224]};
-// Material da cratera por cenário: acabamento consolidado EXC07, sem alterar colisão.
-const CRATER_BASALT_RIM=31;
-// Limite real da pintura sobre a arte original por material (não altera a máscara).
-const CRATER_VISUAL_STRENGTH={caldeira:.59,cryon:.43,venex:.88,lithorn:.52,zephy:.55};
+// Profiles used exclusively by transient debris, dust and sparks.
 const CRATER_MATERIALS={
-  cryon:{rim:23,lip:[163,219,248],shade:[29,75,130],face:[65,151,211],deep:[52,104,173],joint:[33,85,142],vein:[167,230,250],glint:[205,242,255],refraction:[56,152,214],dust:['158,217,245','89,155,213'],chunk:'rgba(82,173,226,.22)',spark:'#e5ffff',trail:'#59b9ee'},
-  venex:{rim:26,lip:[136,143,83],shade:[43,28,48],face:[104,78,81],deep:[65,50,65],joint:[39,27,43],vein:[163,126,86],dust:['162,151,95','81,68,78'],chunk:'rgba(93,63,69,.28)',spark:'#d8d396',trail:'#a08b57'},
-  lithorn:{rim:27,lip:[235,190,119],shade:[92,51,42],face:[194,133,80],deep:[156,90,60],joint:[94,56,45],vein:[229,169,105],dust:['218,167,105','153,99,66'],chunk:'rgba(169,97,53,.22)',spark:'#ffe2a7',trail:'#d99b5b'},
-  zephy:{rim:27,lip:[183,200,228],shade:[36,42,93],face:[104,121,170],deep:[69,78,135],joint:[38,43,82],vein:[106,219,244],glint:[184,244,255],refraction:[52,144,186],dust:['170,192,230','91,106,167'],chunk:'rgba(86,103,169,.25)',spark:'#ceffff',trail:'#65b6ed'}
+  cryon:{dust:['158,217,245','89,155,213'],chunk:'rgba(82,173,226,.22)',spark:'#e5ffff',trail:'#59b9ee'},
+  venex:{dust:['162,151,95','81,68,78'],chunk:'rgba(93,63,69,.28)',spark:'#d8d396',trail:'#a08b57'},
+  lithorn:{dust:['218,167,105','153,99,66'],chunk:'rgba(169,97,53,.22)',spark:'#ffe2a7',trail:'#d99b5b'},
+  zephy:{dust:['170,192,230','91,106,167'],chunk:'rgba(86,103,169,.25)',spark:'#ceffff',trail:'#65b6ed'}
 };
-function fbCraterMaterialRim(kind){return kind==='caldeira'?CRATER_BASALT_RIM:(CRATER_MATERIALS[kind]?.rim||CRATER_RIM)}
-// Bind the numerical intrinsics once; the material pass is a hot, per-pixel loop.
-const craterImul=Math.imul,craterFloor=Math.floor,craterSin=Math.sin,craterMin=Math.min,craterMax=Math.max,craterRound=Math.round;
+// World-space material depth; never changes GM, visual alpha, or crater dimensions.
+const CRATER_FACE={
+ caldeira:{depth:20,strength:.85},
+ cryon:{depth:19,strength:.84},
+ venex:{depth:18,strength:.80},
+ lithorn:{depth:20,strength:.84},
+ zephy:{depth:19,strength:.84}
+};
+function fbCraterMaterialRim(kind){return (CRATER_FACE[kind]?.depth||15)+3}
 function fbCraterHash(x,y){
-  let n=craterImul(x+23,374761393)^craterImul(y+47,668265263);
-  n=craterImul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
+ let n=Math.imul(x+23,374761393)^Math.imul(y+47,668265263);
+ n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
 }
-// Variação coerente quebra a aparência de moldura contínua. A força fica sempre
-// abaixo da versão anterior; o acabamento dissolve progressivamente na arte.
-function fbCraterSoftness(x,y,d,kind,rim){
-  const a=(x+.41*y)/17,i=craterFloor(a),t=a-i,w=t*t*(3-2*t);
-  const n=fbCraterHash(i,83)*(1-w)+fbCraterHash(i+1,83)*w;
-  const wet=kind==='venex';
-  const variation=wet?.94+.06*n:.70+.30*n;
-  const lip=wet?1:d<3?.64+.12*d:1;
-  const depth=wet?1:1-.27*craterMin(1,d/rim);
-  return CRATER_VISUAL_STRENGTH[kind]*variation*lip*depth;
+const fbFaceClamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const fbFaceSmooth=t=>{t=fbFaceClamp(t);return t*t*(3-2*t)};
+function fbFaceNoise(x,y){
+ const ix=Math.floor(x),iy=Math.floor(y),u=fbFaceSmooth(x-ix),v=fbFaceSmooth(y-iy);
+ const a=fbCraterHash(ix,iy)*(1-u)+fbCraterHash(ix+1,iy)*u;
+ const b=fbCraterHash(ix,iy+1)*(1-u)+fbCraterHash(ix+1,iy+1)*u;
+ return a*(1-v)+b*v;
 }
-function fbBasaltFace(data,p,x,y,d){
-  // Staggered angular plates run along the cut, not across the empty cavity.
-  // Warp the depth coordinate by coherent world-space noise to break a uniform ring.
-  const t=(x%13+13)%13/13,cell=craterFloor(x/13);
-  const warp=(fbCraterHash(cell,9)*(1-t)+fbCraterHash(cell+1,9)*t-.5)*4;
-  const z=d+warp,band=craterFloor((z+1)/7),shift=band%2?6:0;
-  const xx=x+.29*y+shift+1.9*craterSin(y*.24+band);
-  const block=craterFloor(xx/13),u=xx-block*13,stone=fbCraterHash(block,band);
-  const seam=craterMin(u,13-u),v=(z+1)-band*7;
-  // Three distinct planes: fractured lip, deep shadowed face, and warmer inner strata.
-  const facet=(u/13<.42?.14:-.07)+(stone-.5)*.30+(fbCraterHash(x,y)-.5)*.055;
-  let tone,blend,shade;
-  if(d<3){tone=[161,111,169];blend=.25+stone*.32;shade=.89+facet}
-  else if(d<8){tone=[53,29,64];blend=.73;shade=.66+facet}
-  else if(d<17){tone=[110,72,116];blend=.53+stone*.20;shade=.88+facet}
-  else{tone=[82,49,95];blend=.32;shade=.96+facet}
-  const joint=(seam<1.15&&d>=2)||(v<1.1&&d>3&&stone>.25);
-  if(joint){tone=[33,17,42];blend=.82;shade=.64}
-  // Broken, narrow incandescent veins embedded within the surviving solid texture.
-  // Separate bright core and softer orange shoulder; never fill removed alpha.
-  const along=x+.38*y,seg=craterFloor(along/14),local=along-seg*14;
-  const hot=fbCraterHash(seg,31),veinAt=9+warp+2.8*craterSin(along*.185)+(hot-.5)*2,delta=Math.abs(d-veinAt);
-  const veinRun=hot>.18&&local>1.5&&local<12.6;
-  const branch=seam<1.05&&d>=10&&d<=19&&stone>.72&&hot>.48;
-  if((veinRun&&delta<2.7)||branch){
-    const core=delta<1.05||branch;
-    tone=core?[255,191,65]:[223,69,26];blend=core?.97:.78;shade=1;
-  }
-  // Fade the material into the existing art instead of leaving a rectangular patch.
-  const falloff=(d<22?1:craterMax(0,(CRATER_BASALT_RIM-d)/9))*fbCraterSoftness(x,y,d,'caldeira',CRATER_BASALT_RIM);
-  for(let c=0;c<3;c++){
-    const src=data[p+c],paint=craterMin(255,craterMax(0,src*shade*(1-blend)+tone[c]*blend));
-    data[p+c]=craterRound(src+(paint-src)*falloff);
-  }
-}
-// All new materials paint only surviving solid; patterns are anchored in world coordinates.
-function fbMaterialFace(data,p,x,y,d,kind,m){
-  const along=x+.32*y,cell=craterFloor(along/12),t=along/12-cell;
-  const stone=fbCraterHash(cell,17),warp=(stone*(1-t)+fbCraterHash(cell+1,17)*t-.5)*4;
-  const z=d+warp,grain=(fbCraterHash(x,y)-.5)*.10;
-  const ice=kind==='cryon',lipDepth=ice?2:3,shadowDepth=ice?5:7;
-  let tone=d<lipDepth?m.lip:d<shadowDepth?m.shade:d<m.rim*.61?m.face:m.deep;
-  let blend=d<lipDepth?.42+stone*.16:d<shadowDepth?.47+stone*.13:.43+stone*.14,shade=d<lipDepth?1.01:d<shadowDepth?.82:.96;
-  const q=x+(kind==='cryon'?.77:kind==='zephy'?-.58:.24)*y+(kind==='cryon'?0:craterFloor(z/8)*4);
-  const width=kind==='cryon'?10:kind==='lithorn'?22:15;
-  const block=craterFloor(q/width),u=q-block*width,facet=fbCraterHash(block,craterFloor(z/8));
-  shade+=(u<width*.38?.10:-.07)+(facet-.5)*.17+grain*.75;
-  if(d>=3){
-    if(kind==='cryon'){
-      // Sparse, short ice fractures of different slope, length and placement.
-      // The crystal face remains the original painted ice, not a repeated white grille.
-      const a=x+.37*y,group=craterFloor(a/18),local=a-group*18;
-      const h=fbCraterHash(group,53),h2=fbCraterHash(group,79);
-      const tip=7+h2*10,from=3+h*4;
-      const slash=5+7*h+(d-from)*((h2-.5)*1.65)+1.2*craterSin(d*.47+group);
-      const dist=Math.abs(local-slash),active=h>.26&&d>=from&&d<tip;
-      const taper=active?craterMin(1,(d-from+1)*.55,(tip-d)*.48):0;
-      if(active&&dist<.85){tone=m.glint;blend=.30+.33*taper;shade=1}
-      else if(active&&dist<2.6){tone=m.refraction;blend=.35+.17*taper;shade=.99}
-      else if(active&&local>slash&&local<slash+5){tone=m.face;blend=.34;shade=1.03}
-      else if(h>.68&&Math.abs(d-tip)<.9&&local>4&&local<12){tone=m.joint;blend=.38;shade=.88}
-      // Keep restrained blue shading and small discontinuous frost highlights at the lip.
-    }else if(kind==='venex'){
-      // Roots follow a crooked branching path across the exposed damp soil.
-      const root=8+warp+2.7*craterSin(along*.19+cell*.35);
-      const branch=u<1.55&&d>8&&d<20&&facet>.45;
-      const rootDelta=d-root;
-      if((Math.abs(rootDelta)<1.15&&stone>.26)||branch){tone=m.vein;blend=.66;shade=.98}
-      else if(rootDelta>=1.25&&rootDelta<3&&stone>.15){tone=m.shade;blend=.60;shade=.85}
-      else if(u<1||z%8<.9){tone=m.joint;blend=.48}
-      else if(d<5&&stone>.55){tone=m.lip;blend=.48}
-    }else if(kind==='lithorn'){
-      // Ochre sediment bands separated by dark mineral joints.
-      const layer=(d+warp*1.6+2.3*craterSin(x*.12)+1.4*craterSin(y*.2))%8;
-      if((layer<1.75&&stone>.18)||u<1.3){tone=m.joint;blend=.59;shade=.88}
-      else if(layer<3.5&&stone>.22){tone=m.vein;blend=.60;shade=1.04}
-    }else{
-      // Slate facets interrupted by short cyan crystal veins, not volcanic glow.
-      const v=9+warp+2.1*craterSin(along*.23),delta=Math.abs(d-v);
-      if((stone>.38&&t>.13&&t<.88&&delta<1.65)||(u<.75&&d>9&&d<16&&facet>.70)){
-        tone=delta<.7?m.glint:m.vein;blend=.79;shade=1
-      }else if(stone>.38&&t>.10&&t<.91&&delta<2.65){tone=m.refraction;blend=.49;shade=.94
-      }else if(u<1.2||z%8<.9){tone=m.joint;blend=.57;shade=.85}
-    }
-  }
-  const fade=ice?9:8,falloff=(d<m.rim-fade?1:craterMax(0,(m.rim-d)/fade))*fbCraterSoftness(x,y,d,kind,m.rim);
-  for(let c=0;c<3;c++){
-    const src=data[p+c],paint=craterMin(255,craterMax(0,src*shade*(1-blend)+tone[c]*blend));
-    data[p+c]=craterRound(src+(paint-src)*falloff);
-  }
-}
+// Mirror repeat avoids hard seams. Sampling is fixed to world coordinates,
+// not stretched along a crater, so the texture is material rather than a traced ring.
+function fbFaceCoord(v,n){const k=((v%(2*n))+2*n)%(2*n);return k<n?k:2*n-1-k}
 function fbCraterEdges(original,current,w,h,kind){
-  if(!original||!current||original.length!==current.length||current.length!==w*h)return null;
-  const edge=new Uint8Array(w*h),rim=fbCraterMaterialRim(kind),queue=[];
-  function add(i,k){if(current[i]&&!edge[i]){edge[i]=k;queue.push(i)}}
-  // Seed from actual REMOVED pixels only. The same multi-source distance field,
-  // with fewer neighborhood checks on large intact maps.
-  for(let i=0;i<current.length;i++)if(original[i]&&!current[i]){
-    const x=i%w;
-    if(x>0)add(i-1,rim);if(x<w-1)add(i+1,rim);if(i>=w)add(i-w,rim);if(i+w<current.length)add(i+w,rim);
-  }
-  let x0=w,y0=h,x1=-1,y1=-1;
-  for(let head=0;head<queue.length;head++){const i=queue[head],x=i%w,y=(i/w)|0,k=edge[i]-1;
-    if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-    if(!k)continue;
-    if(x>0)add(i-1,k);if(x<w-1)add(i+1,k);if(i>=w)add(i-w,k);if(i+w<current.length)add(i+w,k);
-  }
-  return {edge,queue,rim,bounds:queue.length?{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1}:null};
+ if(!original||!current||original.length!==current.length||current.length!==w*h)return null;
+ const edge=new Uint8Array(w*h),nearest=new Int32Array(w*h),rim=fbCraterMaterialRim(kind),queue=[];
+ function add(i,k,origin){if(current[i]&&!edge[i]){edge[i]=k;nearest[i]=origin;queue.push(i)}}
+ for(let i=0;i<current.length;i++)if(original[i]&&!current[i]){
+  const x=i%w;
+  if(x>0)add(i-1,rim,i);if(x<w-1)add(i+1,rim,i);if(i>=w)add(i-w,rim,i);if(i+w<current.length)add(i+w,rim,i);
+ }
+ let x0=w,y0=h,x1=-1,y1=-1;
+ for(let head=0;head<queue.length;head++){
+  const i=queue[head],x=i%w,y=(i/w)|0,k=edge[i]-1,j=nearest[i];
+  if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+  if(!k)continue;
+  if(x>0)add(i-1,k,j);if(x<w-1)add(i+1,k,j);if(i>=w)add(i-w,k,j);if(i+w<current.length)add(i+w,k,j);
+ }
+ return {edge,nearest,queue,rim,bounds:queue.length?{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1}:null};
 }
-function fbCraterFinishPixels(data,original,current,w,h,kind,edges,region){
-  const e=edges||fbCraterEdges(original,current,w,h,kind);if(!e)return false;
-  const tint=CRATER_TINT[kind]||[177,150,113],material=CRATER_MATERIALS[kind];let changed=false;
-  for(const i of e.queue){const x=i%w,y=craterFloor(i/w),p=region?((y-region.y)*region.w+x-region.x)*4:i*4;if(!data[p+3])continue;
-    const k=e.edge[i],d=e.rim-k;
-    if(kind==='caldeira'){fbBasaltFace(data,p,x,y,d);changed=true;continue}
-    if(material){fbMaterialFace(data,p,x,y,d,kind,material);changed=true;continue}
-    // Irregular facets follow the local rock texture; preserve the entire alpha channel.
-    const grain=((craterImul(x>>1,374761393)^craterImul(y>>1,668265263))>>>0)%13/12;
-    const facet=((craterImul(x>>3,83492791)^craterImul(y>>2,19349663))>>>0)%7/6;
-    const shade=d===0?.72:d===1?.43:d===2?.52:d===3?.61:craterMin(1,.64+(d-3)*.060);
-    const light=d===0?.44:d===1?.05:d===2?.09:.05*(k/CRATER_RIM);
-    for(let ch=0;ch<3;ch++)data[p+ch]=craterRound(craterMin(255,data[p+ch]*(shade+(grain-.5)*.09+(facet-.5)*.12*(k/CRATER_RIM))*(1-light)+tint[ch]*light));
-    changed=true;
-  }return changed;
+function fbCraterFinishPixels(data,original,current,w,h,kind,edges,region,texture){
+ const e=edges||fbCraterEdges(original,current,w,h,kind);if(!e)return false;
+ const m=CRATER_FACE[kind];if(!m)return false;
+ const tex=texture?.pixels,n=texture?.size,hasTex=!!(n&&tex?.length===n*n*4);
+ let changed=false;
+ for(const i of e.queue){
+  const x=i%w,y=(i/w)|0,p=region?((y-region.y)*region.w+x-region.x)*4:i*4;
+  if(!data[p+3])continue;
+  const d=e.rim-e.edge[i],j=e.nearest[i],bx=j%w,by=(j/w)|0;
+  // Vary exposed depth with coarse, coherent patches; feather into intact art.
+  const grain=fbFaceNoise(bx/11,by/9);
+  // Straight, irregular facet shoulders, not an even-width band.
+  const along=(bx+.57*by)/12,cell=Math.floor(along),t=along-cell;
+  const profile=fbCraterHash(cell,37)*(1-t)+fbCraterHash(cell+1,37)*t;
+  const depth=m.depth*(.28+.40*grain+.40*profile);
+  if(d>=depth)continue;
+  const fade=1-fbFaceSmooth((d-depth*.64)/(depth*.36));
+  const nx=bx-x,ny=by-y,normal=Math.hypot(nx,ny)||1;
+  const light=fbFaceClamp((-nx*.45-ny*.7)/normal,-1,1);
+  // A recessed contact face, not a separately drawn line; no luminous lip.
+  const contact=.94+.06*fbFaceSmooth(d/3);
+  const shade=contact*(1.01+.08*light);
+  const mix=m.strength*fade*(.70+.30*grain);
+  let tp=0;
+  if(hasTex){
+   const u=fbFaceCoord(x+Math.floor(by*.27),n),v=fbFaceCoord(by+d*2,n);
+   tp=(v*n+u)*4;
+  }
+  for(let k=0;k<3;k++){
+   const src=data[p+k];
+   // Retain some of the existing local colour so the new surface belongs to the map.
+   // In case of a missing optional atlas, fall back to neutral relief without a fake rim.
+   const material=hasTex?(tex[tp+k]*.86+src*.14)*shade:src*(.9+.1*shade);
+   const result=Math.round(fbFaceClamp(src+(material-src)*mix,0,255));
+   if(result!==src){data[p+k]=result;changed=true}
+  }
+ }
+ return changed;
 }
 function fbFinishedTerrain(){
   const scenario=fbCen05Stage();
@@ -737,7 +669,7 @@ function fbFinishedTerrain(){
       // Read back only the damaged rectangle; the unchanged artwork is copied as a raster.
       // A full-width accumulated cut is still bounded vertically by the actual cut edge.
       const r=edges.bounds,im=src.getContext('2d').getImageData(r.x,r.y,r.w,r.h);
-      if(!fbCraterFinishPixels(im.data,terrainOriginalMask,GM,GM_W,GM_H,scenario.m.kind,edges,r))return src;
+      if(!fbCraterFinishPixels(im.data,terrainOriginalMask,GM,GM_W,GM_H,scenario.m.kind,edges,r,scenario.fracture))return src;
       const c=document.createElement('canvas');c.width=GM_W;c.height=GM_H;const g=c.getContext('2d');
       g.drawImage(src,0,0);g.putImageData(im,r.x,r.y);return c;
     }
@@ -6989,7 +6921,7 @@ function maskCanvas(mask,w,h,color=[87,115,68]){
 window.fbV2Floor=function(g){
   const floor=L.renderFloor||L.floor;if(!floor)return;
   const originalFloor=GM;GM=floor.slice();for(let x=0;x<W;x++)colTop[x]=scanCol(x);colTop[W]=colTop[W-1];
-  if(fbCen05Stage())return; // syncRemoved cuida do recorte e da borda sem duplicar a sombra
+  if(fbCen05Stage())return; // syncRemoved recorta a arte; fbFinishedTerrain compõe a superfície exposta
   // Preserve the original alpha, including grass/rock fringes. Erase only actual damage.
   const removed=Uint8Array.from(originalFloor,(v,i)=>v&&!floor[i]?1:0);
   if(!removed.some(Boolean))return;

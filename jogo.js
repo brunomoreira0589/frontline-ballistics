@@ -2581,7 +2581,10 @@ function draw0(){
     if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);fbCameraExtendBackground(cx,scenario)});else{drawSky(cx);fbCameraExtendBackground(cx,null)}
     fbCameraExtendBottom(cx);drawPlatforms(true);drawTerrainLayer();
     if(scenario)canvasFx(cx,'cen05-frente',()=>FrontlineCenarios.drawFront(cx,scenario,CAM,tn,PERF.k,GM,terrainFinishCache?.layer===terrainLayer?terrainFinishCache.foreground:null));
-    drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();
+    drawPlatforms(false);drawFogLayer(cx,false);
+    const stormDusk=storms.some(st=>st.T!==STORM_ONE)?1:0,venomDusk=shot&&(shot.actualHero||shot.hero)==='Venex'&&shot.attack==='special'?.75:0;
+    canvasFx(cx,'elemental-back',()=>fbVfxCall('back',cx,tn,CAM,Math.max(stormDusk,venomDusk),x=>x<0||x>WORLD_W?FALL_Y:ground(x)));
+    drawAimGuide();syncDomCharacters();drawHpBars();
     if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}
     drawBombs();
   });
@@ -3285,8 +3288,15 @@ const SND_FILES={
  d_tiro:'dolmen_tiro.mp3',d_voo:'dolmen_voo.wav',d_imp:'dolmen_impacto.mp3',d_etiro:'dolmen_especial_tiro.mp3',d_eimp:'dolmen_especial_impacto.mp3',d_p1:'dolmen_passo_1.mp3',d_p2:'dolmen_passo_2.mp3',v_p1:'venaurum_passo_1.wav',v_p2:'venaurum_passo_2.wav',
  pb_giro:'sorteio_giro.wav',pb_tick:'sorteio_tick.mp3',pb_trava:'sorteio_trava.mp3',pb_revela:'sorteio_revela.mp3',cd_bip:'contagem_bip.mp3',cd_ja:'contagem_ja.mp3',bomba_lanca:'bomba_lanca.wav',bomba_impacto:'bomba_impacto.wav',emoji_pop:'emoji_pop.wav',
  z_tiro:'zephyron_tiro.wav',z_voo:'zephyron_voo.wav',z_imp:'zephyron_impacto.wav',z_etiro:'zephyron_especial_tiro.wav',z_evoo:'zephyron_especial_voo.wav',z_eimp:'zephyron_especial_trovao.wav'};   // V99 | V102: trovao grave (5 trovoes sincronizados com os raios)
+// Elemental SFX: one cue per existing visual event, no additional gameplay timers.
+for(const h of ['cryon','ignarok','zephy','lithorn','venex'])for(const k of ['normal','special'])for(const f of ['disparo','percurso','impacto']){
+  if(h==='zephy'&&k==='special'&&f==='impacto')continue;
+  const key='el_'+h+'_'+k+'_'+f;SND_FILES[key]='elementais/'+h+'_'+k+'_'+f+'.wav';
+}
+for(let i=1;i<=4;i++)SND_FILES['el_zephy_raio_'+i]='elementais/zephy_raio_'+i+'.wav';
 // Volume relativo de cada som (0 a 1). Se algum ficar alto ou baixo demais, ajuste aqui.
 const SND_VOL={v_p1:.8,v_p2:.8,k_tiro:.85,k_voo:.22,k_imp:.95,k_etiro:1,k_evoo:.28,k_eimp:1,l_tiro:.7,l_voo:.2,l_imp:.8,l_einv:.7,k_p1:.62,k_p2:.62,d_tiro:.9,d_voo:.25,d_imp:.95,d_etiro:1,d_eimp:1,d_p1:.8,d_p2:.8,pb_giro:.5,pb_tick:.6,pb_trava:.95,pb_revela:.85,cd_bip:.85,cd_ja:.95,bomba_lanca:.9,bomba_impacto:1,emoji_pop:.8,z_tiro:.85,z_voo:.22,z_imp:.9,z_etiro:1,z_evoo:.26,z_eimp:.95};
+for(const key of Object.keys(SND_FILES))if(key.startsWith('el_'))SND_VOL[key]=key.endsWith('_percurso')?.55:key.includes('_raio_')?.86:.95;
 const SND={ctx:null,master:null,buf:{},el:{},ready:{},on:true,vol:.9,active:new Set()};
 // ===== V24: configuração do MENU DE SOM (salva no aparelho) =====
 // music/fx = ligado ou desligado | musicVol/fxVol = volume de 0 a 1
@@ -3334,7 +3344,10 @@ function sndPlay(name,o){
   return null;
 }
 // ----- sons do jogo -----
+function elementalCue(s,phase){const name=(s.actualHero||s.hero||'').toLowerCase(),k='el_'+name+'_'+(s.attack==='special'?'special':'normal')+'_'+phase;return SND.ready[k]?k:null}
+function sfxRay(index,x){const k='el_zephy_raio_'+(Math.max(0,Math.min(3,index))+1);if(SND.ready[k])sndPlay(k,{pan:sfxPan(x),rate:1});else if(index===0)sndPlay('z_eimp',{pan:sfxPan(x),rate:1})}
 function sfxLaunch(s){
+  const cue=elementalCue(s,'disparo');if(cue){sndPlay(cue,{pan:sfxPan(s.sx??s.x),rate:rr(.02)});s.sfxFlightAt=performance.now()+100;return}
   const k=s.hero==='Ignarok',sp=s.attack==='special',d=s.hero==='Lithorn';
   if(s.hero==='Zephy'){sndPlay(sp?'z_etiro':'z_tiro',{pan:sfxPan(s.sx!==undefined?s.sx:s.x),rate:sp?1:rr(.03)});s.sfxFlightAt=performance.now()+(sp?300:70);return}   // V99
   if(d){sndPlay(sp?'d_etiro':'d_tiro',{pan:sfxPan(s.sx!==undefined?s.sx:s.x),rate:rr(.03)});s.sfxFlightAt=performance.now()+(sp?260:90);return}
@@ -3346,6 +3359,7 @@ function sfxLaunch(s){
 function sfxFlightStart(s){   // chamado a cada quadro durante o voo: começa o som de voo uma vez e acompanha a posição (pan)
   if(s.sndFlight){if(s.sndFlight.pan)s.sndFlight.pan.pan.value=sfxPan(s.x);return}
   if(s.sfxFlying)return;
+  const cue=elementalCue(s,'percurso');if(cue){if(performance.now()<(s.sfxFlightAt||0))return;s.sfxFlying=true;s.sndFlight=sndPlay(cue,{loop:true,pan:sfxPan(s.x)});return}
   const k=s.hero==='Ignarok',sp=s.attack==='special',now=performance.now();
   if(s.hero==='Zephy'){if(now<s.sfxFlightAt)return;s.sfxFlying=true;s.sndFlight=sndPlay(sp?'z_evoo':'z_voo',{loop:true,pan:sfxPan(s.x)});return}   // V99
   if(s.hero==='Lithorn'){if(now<s.sfxFlightAt)return;s.sfxFlying=true;s.sndFlight=sndPlay('d_voo',{loop:true,rate:sp?.82:1,pan:sfxPan(s.x)});return}
@@ -3354,7 +3368,9 @@ function sfxFlightStart(s){   // chamado a cada quadro durante o voo: começa o 
 }
 function sfxImpact(s,impact,type){
   if(s.sndFlight){s.sndFlight.stop(.06);s.sndFlight=null}
-  if(type==='outside'||!impact)return;                                   // saiu da tela: sem explosão
+  if(type==='outside'||!impact)return;
+  if((s.actualHero||s.hero)==='Zephy'&&s.attack==='special')return; // actual ray cues in stormStrike / legacy replay
+  const cue=elementalCue(s,'impacto');if(cue){sndPlay(cue,{pan:sfxPan(impact.x),rate:rr(.02)});return}                                   // saiu da tela: sem explosão
   const k=s.hero==='Ignarok',sp=s.attack==='special';
   if(s.hero==='Venex'&&sp&&!fbBalanceActive())return;                                      // V66: o especial da Véspera não tem som de impacto
   if(s.hero==='Zephy'){sndPlay(sp?'z_eimp':'z_imp',{pan:sfxPan(impact.x),rate:sp?1:rr(.03)});return}   // V99: o arquivo do especial traz a trovoada dos 5 raios
@@ -3571,7 +3587,7 @@ function stormStrike(st,b){
   b.fired=performance.now();if(b.voidCol)return;
   // Old delayed ray callbacks must not move the camera of a restarted battle.
   if(storms.includes(st))camNoteImpact(b.x,b.gy,'terrain',!st.single);
-  const now=b.fired,R=Math.random;
+  const now=b.fired,R=Math.random;if(st.T!==STORM_ONE&&storms.includes(st))sfxRay(b.i,b.x);
   b.pts=stormZig(b.x+(R()-.5)*10,st.cloudY+24,b.x,b.gy);
   b.br=[];for(let k=0;k<2;k++){const j=1+Math.floor(R()*Math.max(1,b.pts.length-3)),p=b.pts[j],dr=R()<.5?-1:1;b.br.push([[p[0],p[1]],[p[0]+dr*(12+R()*12),p[1]+14+R()*12],[p[0]+dr*(18+R()*18),p[1]+30+R()*20]])}
   if(!fbVfxCall('rayImpact','Zephy',b.x,b.gy,now,st.T===STORM_ONE)){
@@ -3649,7 +3665,7 @@ function drawStorms(){
     for(const b of st.bolts){
       if(!b.fired||b.voidCol||!b.pts)continue;
       const u=(now-b.fired)/230;if(u<0||u>=1)continue;
-      if(fbVfxCall('stormBolt','Zephy',g,b.x,st.cloudY+24,b.gy,u,b.i))continue;
+      if(fbVfxCall('stormBolt','Zephy',g,b.x,st.cloudY+24,b.gy,u,b.i,b.br,TS!==STORM_ONE))continue;
       const a=(u<.5?1:1-(u-.5)/.5)*(.78+.22*Math.random());
       const stroke=(pts,w1,w2,w3)=>{
         g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
@@ -4571,7 +4587,7 @@ function fbVfxHero(actual,legacy){return fbVfxHas(actual)?actual:legacy}
 function fbVfxCall(method,...args){try{return globalThis.FrontlineVFX?.[method]?.(...args)}catch(e){logErr('vfx-'+method,e);return false}}
 function fbVfxOverlay(g,now){
   if(!globalThis.FrontlineVFX||!g)return;
-  fbVfxCall('draw',g,now);
+  fbVfxCall('draw',g,now,x=>x<0||x>WORLD_W?FALL_Y:ground(x));
   for(const sd of ['player','enemy']){
     if(fbFreeze[sd]>0&&hpR[sd]>0&&fellSide!==sd&&!DEFS[sd]){
       const x=visPos[sd];if(Number.isFinite(x))fbVfxCall('slow','Cryon',g,x,ground(x),now)
@@ -4709,7 +4725,7 @@ function nfxOnImpact(s,impact,type){   // chamado em finishShot (antes de a crat
   try{
     if(!s||!impact||type==='outside')return;
     const visualHero=s.actualHero||s.hero,visualCenter=type==='character'&&(visualHero==='Cryon'||visualHero==='Ignarok'||visualHero==='Zephy'||visualHero==='Lithorn'||visualHero==='Venex')&&fbVfxHas(visualHero)?fbVfxTargetCenter(s,impact):null;
-    if(fbVfxCall('impact',s,visualCenter?{...impact,visualCenter}:impact,type,performance.now())){
+    if(fbVfxCall('impact',s,visualCenter?{...impact,visualCenter:{...visualCenter,ground:ground(visualCenter.x)}}:impact,type,performance.now())){
       // Preserve legacy normal fire/earth shake; special shake remains in its respective helper.
       if((visualHero==='Ignarok'||visualHero==='Lithorn')&&s.attack==='normal'){const nw=performance.now();if(nw>shakeUntil){shakeDur=240;shakeAmp=4.5;shakeUntil=nw+shakeDur}}return
     }
@@ -6084,7 +6100,7 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
   try{sfxImpact(s,type==='outside'?null:fake,type);nfxOnImpact(s,type==='outside'?null:fake,type==='character'?'character':type)}catch(e){logErr('p09f-imp',e)}
   if(type==='terrain'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y-4,start:now,heavy:special,k});if(!(special&&(pn.hero==='Venex'||pn.hero==='Zephy')))try{spawnTerrainDebris({x:im.x,y:im.y,r:(special?55:36)*CHAR_SCALE})}catch(_){}if(special&&pn.hero==='Ignarok')try{addBigExplosion(im.x,im.y-8,pn.dir)}catch(_){}if(special&&pn.hero==='Lithorn')try{addQuakeFx(im.x,0,true)}catch(_){}}
   else if(type==='character'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y,start:now,heavy:special,k})}
-  if(special&&pn.hero==='Zephy'&&type!=='outside'){for(let i=0;i<4;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i%2?17.5:-17.5),by=ground(bx);if(!(by<FALL_Y-4&&fbVfxCall('rayImpact','Zephy',bx,by,performance.now(),false)))hitFx.push({x:bx,y:by-6,start:performance.now(),heavy:false,k:1});try{spawnDust(bx,ground(bx),10)}catch(_){}if(i===0)try{sndPlay('z_eimp',{pan:sfxPan(bx)})}catch(_){}},i*300)}
+  if(special&&pn.hero==='Zephy'&&type!=='outside'){for(let i=0;i<4;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i%2?17.5:-17.5),by=ground(bx);if(!(by<FALL_Y-4&&fbVfxCall('rayImpact','Zephy',bx,by,performance.now(),false)))hitFx.push({x:bx,y:by-6,start:performance.now(),heavy:false,k:1});try{spawnDust(bx,ground(bx),10)}catch(_){}if(by<FALL_Y-4)try{sfxRay(i,bx)}catch(_){}},i*300)}
   if(pn.bomb){setTimeout(()=>{if(!AUTH.on)return;try{sndPlay('bomba_lanca',{})}catch(_){}},400);for(let i=0;i<2;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i?24:-24);hitFx.push({x:bx,y:ground(bx)-6,start:performance.now(),heavy:false,k:1});try{sndPlay('bomba_impacto',{pan:sfxPan(bx)})}catch(_){}try{spawnDust(bx,ground(bx),10)}catch(_){}},1200+i*220)}
   lastImpact[pn.side]={x:Math.max(6,Math.min(fbPowerMaxDist()-6,im.x)),y:im.y,lab:type==='character'?'HIT!':(type==='outside'?'OUT':'IMPACT'),kind:type==='character'?'hit':'out',angle:0,power:Math.round(pn.power),dist:0};
   const done=s.adone;shot=null;setTimeout(done,type==='outside'?60:Math.max(260,pn.bomb?1600:(special&&pn.hero==='Zephy'?1300:300)));

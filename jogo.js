@@ -574,6 +574,8 @@ let terrainOriginalMask=null,terrainFinishCache=null;
 const CRATER_RIM=10,CRATER_TINT={caldeira:[178,118,89],cryon:[162,219,238],venex:[143,150,95],lithorn:[217,188,142],zephy:[176,188,224]};
 // Material da cratera por cenário: acabamento consolidado EXC07, sem alterar colisão.
 const CRATER_BASALT_RIM=31;
+// Limite real da pintura sobre a arte original por material (não altera a máscara).
+const CRATER_VISUAL_STRENGTH={caldeira:.59,cryon:.43,venex:.88,lithorn:.52,zephy:.55};
 const CRATER_MATERIALS={
   cryon:{rim:23,lip:[163,219,248],shade:[29,75,130],face:[65,151,211],deep:[52,104,173],joint:[33,85,142],vein:[167,230,250],glint:[205,242,255],refraction:[56,152,214],dust:['158,217,245','89,155,213'],chunk:'rgba(82,173,226,.22)',spark:'#e5ffff',trail:'#59b9ee'},
   venex:{rim:26,lip:[136,143,83],shade:[43,28,48],face:[104,78,81],deep:[65,50,65],joint:[39,27,43],vein:[163,126,86],dust:['162,151,95','81,68,78'],chunk:'rgba(93,63,69,.28)',spark:'#d8d396',trail:'#a08b57'},
@@ -586,6 +588,17 @@ const craterImul=Math.imul,craterFloor=Math.floor,craterSin=Math.sin,craterMin=M
 function fbCraterHash(x,y){
   let n=craterImul(x+23,374761393)^craterImul(y+47,668265263);
   n=craterImul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
+}
+// Variação coerente quebra a aparência de moldura contínua. A força fica sempre
+// abaixo da versão anterior; o acabamento dissolve progressivamente na arte.
+function fbCraterSoftness(x,y,d,kind,rim){
+  const a=(x+.41*y)/17,i=craterFloor(a),t=a-i,w=t*t*(3-2*t);
+  const n=fbCraterHash(i,83)*(1-w)+fbCraterHash(i+1,83)*w;
+  const wet=kind==='venex';
+  const variation=wet?.94+.06*n:.70+.30*n;
+  const lip=wet?1:d<3?.64+.12*d:1;
+  const depth=wet?1:1-.27*craterMin(1,d/rim);
+  return CRATER_VISUAL_STRENGTH[kind]*variation*lip*depth;
 }
 function fbBasaltFace(data,p,x,y,d){
   // Staggered angular plates run along the cut, not across the empty cavity.
@@ -616,7 +629,7 @@ function fbBasaltFace(data,p,x,y,d){
     tone=core?[255,191,65]:[223,69,26];blend=core?.97:.78;shade=1;
   }
   // Fade the material into the existing art instead of leaving a rectangular patch.
-  const falloff=d<22?1:craterMax(0,(CRATER_BASALT_RIM-d)/9);
+  const falloff=(d<22?1:craterMax(0,(CRATER_BASALT_RIM-d)/9))*fbCraterSoftness(x,y,d,'caldeira',CRATER_BASALT_RIM);
   for(let c=0;c<3;c++){
     const src=data[p+c],paint=craterMin(255,craterMax(0,src*shade*(1-blend)+tone[c]*blend));
     data[p+c]=craterRound(src+(paint-src)*falloff);
@@ -672,7 +685,7 @@ function fbMaterialFace(data,p,x,y,d,kind,m){
       }else if(u<1.2||z%8<.9){tone=m.joint;blend=.57;shade=.85}
     }
   }
-  const fade=ice?9:8,falloff=d<m.rim-fade?1:craterMax(0,(m.rim-d)/fade);
+  const fade=ice?9:8,falloff=(d<m.rim-fade?1:craterMax(0,(m.rim-d)/fade))*fbCraterSoftness(x,y,d,kind,m.rim);
   for(let c=0;c<3;c++){
     const src=data[p+c],paint=craterMin(255,craterMax(0,src*shade*(1-blend)+tone[c]*blend));
     data[p+c]=craterRound(src+(paint-src)*falloff);

@@ -843,11 +843,11 @@ const HIT_STYLE={perfect:{size:27,fill:['#fffbe0','#ffd54a','#ff9a1a'],stroke:'#
 let poisonClouds=[],hitReact=null,shakeUntil=0,shakeDur=1,shakeAmp=0,fxCv=null,fxCx=null,aimCv=null,aimCx=null;   // V43: aimCv = camada só das alças da mira (acima dos botões)
 function ensureFxCanvas(){
   if(fxCv)return;
-  fxCv=document.createElement('canvas');fxCv.width=900;fxCv.height=470;
+  fxCv=document.createElement('canvas');fxCv.className='battleLayer';fxCv.width=900;fxCv.height=470;
   if(fxCv.style)fxCv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;z-index:8;pointer-events:none';
   const host=cv.parentElement;if(host&&host.appendChild)host.appendChild(fxCv);
   fxCx=fxCv.getContext('2d');
-  aimCv=document.createElement('canvas');aimCv.width=900;aimCv.height=470;
+  aimCv=document.createElement('canvas');aimCv.className='battleLayer';aimCv.width=900;aimCv.height=470;
   if(aimCv.style)aimCv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;z-index:15;pointer-events:none';
   if(host&&host.appendChild)host.appendChild(aimCv);
   aimCx=aimCv.getContext('2d');
@@ -2340,7 +2340,7 @@ function draw0(){
   const tn=performance.now();perfTick(tn);fbVfxCall('setQuality',PERF.k);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
   syncAngleLimit();renderSteps();holdTick();netPump();
   syncAimMovement(tn);
-  document.body.classList.toggle('aiming',!!(aimPanel&&canAct()));camUpdate(tn);
+  syncCombatControls();camUpdate(tn);
   canvasLayer(cx,()=>{
     const scenario=fbCen05Stage();
     if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);if(scenario.m.kind!=='caldeira')fbCameraExtendBackground(cx,scenario)});else drawSky(cx);
@@ -2509,6 +2509,11 @@ function cancelAimForMove(){
 function syncAimMovement(now){
   const side=uiSide();
   if(turn===side&&aimMovementActive(side,now)&&(aimPanel||aimDrag||sliderHeld||aimGuideUntil))cancelAimForMove();
+}
+function syncCombatControls(){
+  const available=canAct(),aiming=available&&!!(aimPanel||aimDrag||sliderHeld);
+  document.body.classList.toggle('aiming',aiming);
+  document.body.classList.toggle('combatMoveHidden',!available||aiming);
 }
 function resetAimUI(){aimPanel=false;aimDrag=null;sliderHeld=false;setPower(0)}
 // puxão -> ângulo do controle (rel) e potência. O tiro sai no sentido oposto ao puxão: ângulo real = atan2(para baixo, para o lado contrário ao que o herói olha).

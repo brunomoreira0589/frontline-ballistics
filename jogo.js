@@ -572,13 +572,13 @@ let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
 let terrainOriginalMask=null,terrainFinishCache=null;
 // A profundidade é apenas gráfica: nunca expande a máscara física.
 const CRATER_RIM=10,CRATER_TINT={caldeira:[178,118,89],cryon:[162,219,238],venex:[143,150,95],lithorn:[217,188,142],zephy:[176,188,224]};
-// EXC07.5: one cut-distance renderer, with a visual material per arena.
-const CRATER_BASALT_RIM=24;
+// Material da cratera por cenário: acabamento consolidado EXC07, sem alterar colisão.
+const CRATER_BASALT_RIM=31;
 const CRATER_MATERIALS={
-  cryon:{rim:24,lip:[206,245,255],shade:[15,51,107],face:[69,160,217],deep:[43,91,162],joint:[27,75,139],vein:[180,251,255],dust:['158,217,245','89,155,213'],chunk:'rgba(82,173,226,.22)',spark:'#b8f6ff',trail:'#3689ca'},
-  venex:{rim:23,lip:[153,161,82],shade:[43,28,48],face:[104,78,81],deep:[65,50,65],joint:[39,27,43],vein:[182,145,93],dust:['162,151,95','81,68,78'],chunk:'rgba(93,63,69,.28)',spark:'#b7bf72',trail:'#827a4b'},
-  lithorn:{rim:24,lip:[249,205,132],shade:[92,51,42],face:[194,133,80],deep:[156,90,60],joint:[94,56,45],vein:[247,188,112],dust:['218,167,105','153,99,66'],chunk:'rgba(169,97,53,.22)',spark:'#ffce80',trail:'#ba854d'},
-  zephy:{rim:24,lip:[197,217,246],shade:[36,42,93],face:[104,121,170],deep:[69,78,135],joint:[38,43,82],vein:[106,239,255],dust:['170,192,230','91,106,167'],chunk:'rgba(86,103,169,.25)',spark:'#98f6ff',trail:'#567cda'}
+  cryon:{rim:31,lip:[177,235,255],shade:[15,51,107],face:[69,160,217],deep:[43,91,162],joint:[27,75,139],vein:[218,255,255],glint:[247,255,255],refraction:[47,171,238],dust:['158,217,245','89,155,213'],chunk:'rgba(82,173,226,.22)',spark:'#e5ffff',trail:'#59b9ee'},
+  venex:{rim:30,lip:[153,161,82],shade:[43,28,48],face:[104,78,81],deep:[65,50,65],joint:[39,27,43],vein:[182,145,93],dust:['162,151,95','81,68,78'],chunk:'rgba(93,63,69,.28)',spark:'#d8d396',trail:'#a08b57'},
+  lithorn:{rim:31,lip:[249,205,132],shade:[92,51,42],face:[194,133,80],deep:[156,90,60],joint:[94,56,45],vein:[247,188,112],dust:['218,167,105','153,99,66'],chunk:'rgba(169,97,53,.22)',spark:'#ffe2a7',trail:'#d99b5b'},
+  zephy:{rim:31,lip:[197,217,246],shade:[36,42,93],face:[104,121,170],deep:[69,78,135],joint:[38,43,82],vein:[155,255,255],glint:[229,255,255],refraction:[48,166,211],dust:['170,192,230','91,106,167'],chunk:'rgba(86,103,169,.25)',spark:'#ceffff',trail:'#65b6ed'}
 };
 function fbCraterMaterialRim(kind){return kind==='caldeira'?CRATER_BASALT_RIM:(CRATER_MATERIALS[kind]?.rim||CRATER_RIM)}
 // Bind the numerical intrinsics once; the material pass is a hot, per-pixel loop.
@@ -599,24 +599,24 @@ function fbBasaltFace(data,p,x,y,d){
   // Three distinct planes: fractured lip, deep shadowed face, and warmer inner strata.
   const facet=(u/13<.42?.14:-.07)+(stone-.5)*.30+(fbCraterHash(x,y)-.5)*.055;
   let tone,blend,shade;
-  if(d<2){tone=[161,111,169];blend=.25+stone*.32;shade=.89+facet}
-  else if(d<6){tone=[53,29,64];blend=.57;shade=.74+facet}
-  else if(d<13){tone=[110,72,116];blend=.38+stone*.18;shade=.88+facet}
+  if(d<3){tone=[161,111,169];blend=.25+stone*.32;shade=.89+facet}
+  else if(d<8){tone=[53,29,64];blend=.73;shade=.66+facet}
+  else if(d<17){tone=[110,72,116];blend=.53+stone*.20;shade=.88+facet}
   else{tone=[82,49,95];blend=.32;shade=.96+facet}
-  const joint=(seam<.8&&d>=2)||(v<.8&&d>3&&stone>.25);
-  if(joint){tone=[33,17,42];blend=.61;shade=.72}
+  const joint=(seam<1.15&&d>=2)||(v<1.1&&d>3&&stone>.25);
+  if(joint){tone=[33,17,42];blend=.82;shade=.64}
   // Broken, narrow incandescent veins embedded within the surviving solid texture.
   // Separate bright core and softer orange shoulder; never fill removed alpha.
   const along=x+.38*y,seg=craterFloor(along/14),local=along-seg*14;
   const hot=fbCraterHash(seg,31),veinAt=9+warp+2.8*craterSin(along*.185)+(hot-.5)*2,delta=Math.abs(d-veinAt);
-  const veinRun=hot>.28&&local>1.5&&local<12.6;
-  const branch=seam<.65&&d>=10&&d<=15&&stone>.78&&hot>.55;
-  if((veinRun&&delta<1.7)||branch){
-    const core=delta<.65||branch;
-    tone=core?[249,144,41]:[172,48,25];blend=core?.84:.57;shade=1;
+  const veinRun=hot>.18&&local>1.5&&local<12.6;
+  const branch=seam<1.05&&d>=10&&d<=19&&stone>.72&&hot>.48;
+  if((veinRun&&delta<2.7)||branch){
+    const core=delta<1.05||branch;
+    tone=core?[255,191,65]:[223,69,26];blend=core?.97:.78;shade=1;
   }
   // Fade the material into the existing art instead of leaving a rectangular patch.
-  const falloff=d<17?1:craterMax(0,(CRATER_BASALT_RIM-d)/7);
+  const falloff=d<22?1:craterMax(0,(CRATER_BASALT_RIM-d)/9);
   for(let c=0;c<3;c++){
     const src=data[p+c],paint=craterMin(255,craterMax(0,src*shade*(1-blend)+tone[c]*blend));
     data[p+c]=craterRound(src+(paint-src)*falloff);
@@ -627,8 +627,8 @@ function fbMaterialFace(data,p,x,y,d,kind,m){
   const along=x+.32*y,cell=craterFloor(along/12),t=along/12-cell;
   const stone=fbCraterHash(cell,17),warp=(stone*(1-t)+fbCraterHash(cell+1,17)*t-.5)*4;
   const z=d+warp,grain=(fbCraterHash(x,y)-.5)*.10;
-  let tone=d<2?m.lip:d<6?m.shade:d<15?m.face:m.deep;
-  let blend=d<2?.48+stone*.20:d<6?.60+stone*.12:.45+stone*.15,shade=d<2?1.02:d<6?.70:.90;
+  let tone=d<3?m.lip:d<8?m.shade:d<19?m.face:m.deep;
+  let blend=d<3?.67+stone*.20:d<8?.60+stone*.12:.63+stone*.15,shade=d<3?1.02:d<8?.70:.90;
   const q=x+(kind==='cryon'?.77:kind==='zephy'?-.58:.24)*y+(kind==='cryon'?0:craterFloor(z/8)*4);
   const width=kind==='cryon'?10:kind==='lithorn'?22:15;
   const block=craterFloor(q/width),u=q-block*width,facet=fbCraterHash(block,craterFloor(z/8));
@@ -636,30 +636,38 @@ function fbMaterialFace(data,p,x,y,d,kind,m){
   if(d>=3){
     if(kind==='cryon'){
       // Narrow, angular facets and pale fracture planes in blue ice.
-      if((u<1.15||width-u<.55)&&stone>.18){tone=m.vein;blend=.68;shade=1}
-      else if(u<3.8&&fbCraterHash(block,11)>.40){tone=m.lip;blend=.50;shade=1.08}
-      else if(z%11<.9&&stone>.55){tone=m.joint;blend=.6}
+      const tip=8+fbCraterHash(block,11)*15,fracture=craterMin(u,width-u);
+      // Crystal planes vary in depth: bright edge, blue refracted shoulder,
+      // shadowed terminal facet. Preserve original texture and opaque collision silhouette.
+      if(fracture<1.35&&d<tip&&stone>.14){tone=m.glint;blend=.93;shade=1}
+      else if(fracture<2.8&&d<tip+3){tone=m.refraction;blend=.80;shade=.98}
+      else if(u<4.8&&d<tip&&fbCraterHash(block,11)>.35){tone=m.lip;blend=.72;shade=1.08}
+      else if(Math.abs(d-tip)<1.25||z%11<.9&&stone>.55){tone=m.joint;blend=.69}
+      else if(u>6.5&&d<tip+4){tone=m.face;blend=.55;shade=1.04}
     }else if(kind==='venex'){
       // Roots follow a crooked branching path across the exposed damp soil.
       const root=8+warp+2.7*craterSin(along*.19+cell*.35);
-      const branch=u<1.25&&d>8&&d<17&&facet>.50;
-      if((Math.abs(d-root)<1.25&&stone>.15)||branch){tone=m.vein;blend=.83;shade=.91}
+      const branch=u<1.55&&d>8&&d<20&&facet>.45;
+      const rootDelta=d-root;
+      if((Math.abs(rootDelta)<1.25&&stone>.15)||branch){tone=m.vein;blend=.96;shade=.96}
+      else if(rootDelta>=1.25&&rootDelta<3&&stone>.15){tone=m.shade;blend=.83;shade=.79}
       else if(u<1||z%8<.9){tone=m.joint;blend=.66}
       else if(d<5&&stone>.55){tone=m.lip;blend=.7}
     }else if(kind==='lithorn'){
       // Ochre sediment bands separated by dark mineral joints.
       const layer=(d+warp*1.6+2.3*craterSin(x*.12)+1.4*craterSin(y*.2))%8;
-      if((layer<1.25&&stone>.18)||u<.9){tone=m.joint;blend=.68;shade=.82}
-      else if(layer<2.8&&stone>.22){tone=m.vein;blend=.61;shade=1.06}
+      if((layer<1.75&&stone>.18)||u<1.3){tone=m.joint;blend=.82;shade=.76}
+      else if(layer<3.5&&stone>.22){tone=m.vein;blend=.79;shade=1.06}
     }else{
       // Slate facets interrupted by short cyan crystal veins, not volcanic glow.
       const v=9+warp+2.1*craterSin(along*.23),delta=Math.abs(d-v);
-      if((stone>.38&&t>.13&&t<.88&&delta<1.35)||(u<.9&&d>9&&d<16&&facet>.70)){
-        tone=m.vein;blend=.9;shade=1
+      if((stone>.38&&t>.13&&t<.88&&delta<2.15)||(u<.9&&d>9&&d<16&&facet>.70)){
+        tone=delta<.85?m.glint:m.vein;blend=.98;shade=1
+      }else if(stone>.38&&t>.10&&t<.91&&delta<3.5){tone=m.refraction;blend=.70;shade=.86
       }else if(u<1.2||z%8<.9){tone=m.joint;blend=.73;shade=.76}
     }
   }
-  const falloff=d<m.rim-7?1:craterMax(0,(m.rim-d)/7);
+  const falloff=d<m.rim-9?1:craterMax(0,(m.rim-d)/9);
   for(let c=0;c<3;c++){
     const src=data[p+c],paint=craterMin(255,craterMax(0,src*shade*(1-blend)+tone[c]*blend));
     data[p+c]=craterRound(src+(paint-src)*falloff);
@@ -792,7 +800,7 @@ function spawnChunks(src,solid,c,ox,oy,mult,material=null){
     for(let t=0;t<n*5&&made<n;t++){
       const a=Rn()*Math.PI*2,d=Math.sqrt(Rn()),lx=c.x+Math.cos(a)*d*rx,ly=c.y+Math.sin(a)*d*(B?(Math.sin(a)<0?B.up:B.d):R);
       if(!solid(Math.floor(lx),Math.floor(ly)))continue;
-      const sz0=Math.max(2,Math.min(materialFx?12:18,R*(materialFx?(.045+Rn()*.25):(.13+Rn()*.32)))),k=5+((Rn()*3)|0),off=Rn()*6.28,pts=[];
+      const sz0=Math.max(2,Math.min(materialFx?15:18,R*(materialFx?(.058+Rn()*.30):(.13+Rn()*.32)))),k=5+((Rn()*3)|0),off=Rn()*6.28,pts=[];
       for(let i=0;i<k;i++){const ang=off+i/k*6.283+(Rn()-.5)*.5,rr=sz0*(.62+Rn()*.38);pts.push([Math.cos(ang)*rr,Math.sin(ang)*rr])}
       const sz=Math.ceil(sz0*2+4),fc=document.createElement('canvas');fc.width=fc.height=sz;const g=fc.getContext('2d');
       g.translate(sz/2,sz/2);g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
@@ -801,7 +809,7 @@ function spawnChunks(src,solid,c,ox,oy,mult,material=null){
       if(materialFx){
         // Retain the actual floor texture, then reveal a material-specific fractured face on the fragment.
         g.fillStyle=profile?profile.chunk:'rgba(53,26,61,.28)';g.fill();
-        if(Rn()>.40){g.strokeStyle=profile?profile.spark:'rgba(242,115,38,.88)';g.lineWidth=Math.max(.7,sz0*.10);g.beginPath();
+        if(Rn()>.25){g.strokeStyle=profile?profile.spark:'rgba(255,174,54,.98)';g.lineWidth=Math.max(1,sz0*.13);g.beginPath();
           g.moveTo(-sz0*.8,sz0*.15);g.lineTo(-sz0*.2,-sz0*.12);g.lineTo(sz0*.1,sz0*.12);g.lineTo(sz0*.75,-sz0*.36);g.stroke()}
       }
       const dx=lx-c.x,dy=ly-c.y,dist=Math.max(1,Math.hypot(dx,dy)),sp=materialFx?1.9+Rn()*3.7:1.6+Rn()*4.3;
@@ -830,7 +838,7 @@ function fbMaterialBurst(src,removed,c,material){
   for(let i=0;i<en;i++){
     const angle=-Math.PI/2+(R()-.5)*2.4,speed=1.1+R()*3.6;
     terrainEmbers.push({material,x:c.x+(R()-.5)*r*.75,y:c.y+(R()-.5)*7,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
-      size:1.3+R()*1.7,start:now,life:330+R()*520,spin:R()*6.28});
+      size:1.69+R()*2.21,start:now,life:330+R()*520,spin:R()*6.28});
   }
   if(dustFx.length>60)dustFx.splice(0,dustFx.length-60);
   if(terrainEmbers.length>EMBER_MAX)terrainEmbers.splice(0,terrainEmbers.length-EMBER_MAX);
@@ -872,7 +880,7 @@ function drawDebrisFx(){
     dustFx=dustFx.filter(d=>now-d.start<d.life);
     for(const d of dustFx){const e=(now-d.start)/16.667,u=Math.max(0,(now-d.start)/d.life),x=d.x+d.vx*e,y=d.y+d.vy*e,r=d.r0+(d.r1-d.r0)*Math.sqrt(u),a=Math.min(1,u*9)*(1-u)*.68;
       if(d.material){const profile=CRATER_MATERIALS[d.material],rgb=profile?profile.dust[d.hot?0:1]:d.hot?'161,81,60':'74,59,83';
-        g.save();g.globalAlpha=a*.86;g.drawImage(gradSprite((profile?'terrain-dust-':'volcanic-ash-')+rgb,[[0,'rgba('+rgb+',.95)'],[.42,'rgba('+rgb+',.58)'],[1,'rgba('+rgb+',0)']]),x-r,y-r,r*2,r*2);g.restore();continue}
+        g.save();g.globalAlpha=Math.min(1,a*1.118);g.drawImage(gradSprite((profile?'terrain-dust-':'volcanic-ash-')+rgb,[[0,'rgba('+rgb+',.95)'],[.42,'rgba('+rgb+',.58)'],[1,'rgba('+rgb+',0)']]),x-r,y-r,r*2,r*2);g.restore();continue}
       const gr=g.createRadialGradient(x,y,0,x,y,r);
       const rgb=(d.color||[150,115,75]).join(',');gr.addColorStop(0,'rgba('+rgb+','+a.toFixed(3)+')');gr.addColorStop(.44,'rgba('+rgb+','+(a*.6).toFixed(3)+')');gr.addColorStop(1,'rgba('+rgb+',0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.2832);g.fill()}
   }
@@ -884,7 +892,7 @@ function drawDebrisFx(){
       const alpha=(1-u)*Math.min(1,age/35);if(alpha<=0)continue;
       const profile=CRATER_MATERIALS[e.material];
       g.globalAlpha=alpha;g.strokeStyle=profile?profile.trail:'#b94a24';g.lineWidth=e.size*1.6;g.beginPath();g.moveTo(x-e.vx*1.8,y-(e.vy+.07*t)*1.8);g.lineTo(x,y);g.stroke();
-      g.fillStyle=profile?profile.spark:u<.30?'#ffd27a':'#f58135';
+      g.fillStyle=profile?profile.spark:u<.30?'#fff0a0':'#ff9d39';
       if(e.material==='cryon'||e.material==='zephy'){
         g.save();g.translate(x,y);g.rotate(e.spin+t*.12);g.beginPath();g.moveTo(0,-e.size*1.6);g.lineTo(e.size*.65,0);g.lineTo(0,e.size);g.lineTo(-e.size*.55,0);g.closePath();g.fill();g.restore();
       }else if(e.material==='venex'){

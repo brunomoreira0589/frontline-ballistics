@@ -9,11 +9,12 @@ const MountPanel=(()=>{
   Cryon:'Empurra até 22 px e reduz o limite de movimento para 6 passos.'
  };
  const names=['Vida (HP)','Ataque','Defesa','Movimento'];
- let root,tab='montarias',hero=heroes[0],serial=0,opener=null,blocked=[],confirmed=new Map(), pending=new Map();
+ let root,tab='montarias',hero=heroes[0],serial=0,opener=null,blocked=[],confirmed=new Map(), pending=false, xpOwner=null;
  const q=id=>root.querySelector('#'+id);
  const current=()=>LB.cryon?'Cryon':lbMount();
  const opened=()=>!!root?.classList.contains('show');
- const mpOf=h=>confirmed.get(h)??clampMp(lbHeroStats(h).mp);
+ const ownsXp=()=>!!xpOwner&&xpOwner===ACC.user?.id&&ACC.server;
+ const mpOf=h=>(ownsXp()?confirmed.get(h):undefined)??clampMp(lbHeroStats(h).mp);
  const stats=x=>{const v=FBRegras.BAL.stats(x);return [v.max_hp,v.atk,v.def,v.mov]};
  const num=n=>n.toLocaleString('pt-BR');
  function build(){
@@ -81,7 +82,7 @@ const MountPanel=(()=>{
    q('mpLevel').textContent='Nível '+(rank.i+1)+' · '+rank.name;
    q('mpProgress').max=rank.max?1:rank.need;q('mpProgress').value=rank.max?1:rank.into;
    q('mpXp').textContent=rank.max?'Maestria máxima':num(rank.into)+' / '+num(rank.need)+' XP';
-   q('mpSource').textContent=confirmed.has(hero)?'XP confirmado pelo Supabase · '+num(xp)+' XP total':pending.has(hero)?'Consultando XP oficial…':'XP do perfil carregado (não confirmado) · '+num(xp)+' XP total';
+   q('mpSource').textContent=ownsXp()&&confirmed.has(hero)?'XP confirmado pelo Supabase · '+num(xp)+' XP total':ownsXp()&&pending?'Consultando XP oficial…':'XP do perfil carregado (não confirmado) · '+num(xp)+' XP total';
    if(rank.max)q('mpNext').textContent='Todos os bônus conquistados.';
    else {const nextXp=xp+rank.need-rank.into,next=stats(nextXp),gain=next.map((v,i)=>v-total[i]);q('mpNext').textContent='Próximo nível: '+gain.map((g,i)=>g?'+'+g+' '+names[i]:'').filter(Boolean).join(' · ');}
   }
@@ -89,27 +90,34 @@ const MountPanel=(()=>{
  function preview(){
   const im=q('mpHero'),pilot=myPilot();im.parentElement.dataset.mount=hero;fbUiRemove(im);im.src=stageOf(hero,null,pilot);im.alt=heroDisp(hero)+' com piloto';fbUiBind(im,hero,pilot,true,'montarias');
  }
- function fetchXp(h){
-  if(tab!=='maestria'||confirmed.has(h)||pending.has(h)||!ACC.server||!ACC.user||!ACC.sb)return;
-  const ticket=serial,user=ACC.user.id;pending.set(h,ticket);render();
+ function fetchXp(){
+  if(tab!=='maestria'||!ACC.server||!ACC.user?.id||!ACC.sb)return;
+  const user=ACC.user.id;
+  if(xpOwner!==user){serial++;confirmed.clear();pending=false;xpOwner=user;}
+  if(pending||confirmed.size)return;
+  const ticket=serial;pending=true;render();
   (async()=>{
-   try{const {data,error}=await ACC.sb.from('fb_heroes').select('mp').eq('user_id',user).eq('hero',h).maybeSingle();if(error)throw error;
-    if(ticket===serial&&opened()&&ACC.user?.id===user)confirmed.set(h,clampMp(data?.mp));
+   try{
+    const {data,error}=await ACC.sb.rpc('fb_profile_json');
+    if(error||!data?.heroes||typeof data.heroes!=='object'||Array.isArray(data.heroes))throw error||new Error('Perfil inválido');
+    if(ticket===serial&&opened()&&ownsXp()){
+     for(const h of heroes)confirmed.set(h,clampMp(data.heroes[h]?.mp));
+    }
    }catch(_){/* manter o XP do perfil, explicitamente não confirmado */}
-   finally{if(ticket===serial&&opened()){pending.delete(h);render();}}
+   finally{if(ticket===serial&&opened()){pending=false;render();}}
   })();
  }
- function setTab(t){if(!['montarias','maestria'].includes(t))return;tab=t;render();fetchXp(hero);}
- function select(h){if(!heroes.includes(h))return;const changed=h!==hero;hero=h;render();if(changed)preview();fetchXp(h);}
+ function setTab(t){if(!['montarias','maestria'].includes(t))return;tab=t;render();fetchXp();}
+ function select(h){if(!heroes.includes(h))return;const changed=h!==hero;hero=h;render();if(changed)preview();fetchXp();}
  function open(t='montarias'){
   if(!root)build();if(opened()){setTab(t);return;}
-  serial++;confirmed.clear();pending.clear();tab=t;hero=current()||heroes[0];opener=document.activeElement;
+  serial++;confirmed.clear();pending=false;xpOwner=null;tab=t;hero=current()||heroes[0];opener=document.activeElement;
   blocked=[...root.parentElement.children].filter(el=>el!==root&&!el.inert);blocked.forEach(el=>el.inert=true);
-  render();lbOpen('lbMount');preview();fetchXp(hero);q(tab==='montarias'?'mpTabMount':'mpTabMaster').focus();
+  render();lbOpen('lbMount');preview();fetchXp();q(tab==='montarias'?'mpTabMount':'mpTabMaster').focus();
  }
  function closed(){
   if(!root)return;
-  serial++;pending.clear();confirmed.clear();fbUiRemove(q('mpHero'));blocked.forEach(el=>el.inert=false);blocked=[];
+  serial++;pending=false;confirmed.clear();xpOwner=null;fbUiRemove(q('mpHero'));blocked.forEach(el=>el.inert=false);blocked=[];
   if(opener?.isConnected)opener.focus();opener=null;
  }
  return {open,closed};

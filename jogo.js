@@ -568,6 +568,42 @@ function windUI(){   // V77: atualiza o indicador de vento (direção, força, c
 function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;specialBtn.disabled=activeSpecial<3;if(typeof mSpecial!=='undefined')mSpecial.disabled=activeSpecial<3;applyAttackUI();applyFaceUI();{const pa='imagens/avatar_piloto_'+pilotOf('player')+'.png',ea='imagens/avatar_piloto_'+pilotOf('enemy')+'.png';if(!hudPAv.src.endsWith(pa))hudPAv.src=pa;if(!hudEAv.src.endsWith(ea))hudEAv.src=ea}hudPName.textContent=online?(mySide==='player'?'VOCÊ':'OPONENTE'):'VOCÊ';hudEName.textContent=online?(mySide==='enemy'?'VOCÊ':'OPONENTE'):'IA';fbElHud();hudPhp.textContent=php+'%'+(poisonLeft.player>0?' \u2620'+poisonLeft.player:'');hudEhp.textContent=ehp+'%'+(poisonLeft.enemy>0?' \u2620'+poisonLeft.enemy:'');if(fbBalanceActive()){if(fbFreeze.player)hudPhp.textContent+=' ❄';if(fbFreeze.enemy)hudEhp.textContent+=' ❄';}hudPFill.style.width=php+'%';hudEFill.style.width=ehp+'%';try{hudEnergy()}catch(_){}try{hudRankSet()}catch(_){}windUI();if(typeof renderItemUI==='function')renderItemUI()}
 // V61: removidas tank(), skinTank() e drawOpponent() (desenho antigo dos heróis no canvas principal; sem nenhuma chamada desde a V54.1).
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
+// EXC07: acabamento derivado exclusivamente da diferença entre máscaras.
+let terrainOriginalMask=null,terrainFinishCache=null;
+function fbCraterFinishPixels(data,original,current,w,h){
+  if(!original||original.length!==current.length||current.length!==w*h)return false;
+  const edge=new Uint8Array(w*h);let changed=false;
+  // Só bordas de pixels realmente removidos; não sombrear precipícios originais.
+  const removed=i=>original[i]&&!current[i];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=y*w+x;if(!current[i])continue;
+    if((x>0&&removed(i-1))||(x+1<w&&removed(i+1))||(y>0&&removed(i-w))||(y+1<h&&removed(i+w)))edge[i]=4;
+  }
+  for(let k=4;k>1;k--)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=y*w+x;if(edge[i]!==k)continue;
+    if(x>0&&current[i-1]&&!edge[i-1])edge[i-1]=k-1;
+    if(x+1<w&&current[i+1]&&!edge[i+1])edge[i+1]=k-1;
+    if(y>0&&current[i-w]&&!edge[i-w])edge[i-w]=k-1;
+    if(y+1<h&&current[i+w]&&!edge[i+w])edge[i+w]=k-1;
+  }
+  for(let i=0;i<edge.length;i++)if(edge[i]&&data[i*4+3]){
+    const p=i*4,k=edge[i],shade=1-k*.075;
+    data[p]=Math.round(data[p]*shade);data[p+1]=Math.round(data[p+1]*shade);data[p+2]=Math.round(data[p+2]*shade);changed=true;
+  }
+  return changed;
+}
+function fbFinishedTerrain(){
+  if(!fbCen05Stage()||!terrainLayerHasImage||!craters.length||!terrainOriginalMask)return terrainLayer;
+  if(terrainFinishCache?.layer===terrainLayer&&terrainFinishCache.count===terrainCutCount)return terrainFinishCache.canvas;
+  let canvas=terrainLayer;
+  try{
+    const im=terrainLayer.getContext('2d').getImageData(0,0,GM_W,GM_H);
+    if(fbCraterFinishPixels(im.data,terrainOriginalMask,GM,GM_W,GM_H)){
+      canvas=document.createElement('canvas');canvas.width=GM_W;canvas.height=GM_H;canvas.getContext('2d').putImageData(im,0,0);
+    }
+  }catch(_){canvas=terrainLayer}
+  terrainFinishCache={layer:terrainLayer,count:terrainCutCount,canvas};return canvas;
+}
 // V135/V137: CRATERA OVAL. Largura e profundidade fixas POR TIRO (tabela BOWL_SPEC, chave = raio nominal da cratera); o raio de DANO nao muda.
 // V137: o contorno agora e uma ELIPSE (antes: fundo reto + laterais inclinadas = parecia trapezio/triangulo). Meia-elipse para baixo (profundidade d) e para cima (up).
 //   Padrao Ignarok (r 24,84): 80 x 15 | Padrao Lithorn (r 31,05): 80 x 15 | Especial Ignarok (r 45): 140 x 15 | Especial Lithorn (r 55): 170 x 25 | Raio do Zephy (r 10): 30 x 11
@@ -609,6 +645,7 @@ function buildTerrainLayer(){
   for(let y=0;y<CHAO.h;y++){const gy=CHAO.y+y;if(gy<0||gy>=GM_H)continue;for(let x=0;x<CHAO.w;x++){const gx=CHAO.x+x;if(gx<0||gx>=GM_W)continue;const i=y*CHAO.w+x;GM[gy*GM_W+gx]=(bin.charCodeAt(i>>3)>>(7-(i&7)))&1}}
   // V56: a máscara da Selva agora é a própria linha de pisada (sem arbustos); o filtro da V55 foi removido.
   for(let x=0;x<GM_W;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];
+  terrainOriginalMask=GM.slice();terrainFinishCache=null;
   try{islandInit()}catch(e){logErr('ilhas',e)}
   if(scenario)FrontlineCenarios.resetForeground(scenario);
   for(const c of craters){if(c.authMask){if(AUTH.v2)window.fbV2Floor(tc);else authReapply(tc);continue}if(c.col||c.chip)islandApplyClear(c,tc);else{if(!scenario)carveCrater(tc,c);carveMask(c,tc)}}
@@ -622,14 +659,14 @@ const DEBRIS_GRAV=.22,DEBRIS_MAX=260;
 function spawnChunks(src,solid,c,ox,oy,mult){
   // src = textura ANTES do corte | solid(lx,ly) = o ponto é sólido? | c = {x,y,r} da cratera (coordenadas do src) | ox,oy = posição do src no cenário
   try{
-    const R=c.r,pad=Math.ceil(R+4),bx=Math.max(0,Math.floor(c.x-pad)),by=Math.max(0,Math.floor(c.y-pad)),bw=Math.min(src.width-bx,pad*2),bh=Math.min(src.height-by,pad*2);
+    const R=c.r,B=c.bowl?bowlDims(c):null,rx=B?B.hw:R,ry=B?Math.max(B.up,B.d):R,pad=Math.ceil(Math.max(rx,ry)+R*.6+4),bx=Math.max(0,Math.floor(c.x-pad)),by=Math.max(0,Math.floor(c.y-pad)),bw=Math.min(src.width-bx,pad*2),bh=Math.min(src.height-by,pad*2);
     if(bw<4||bh<4)return;
     const snap=document.createElement('canvas');snap.width=bw;snap.height=bh;snap.getContext('2d').drawImage(src,bx,by,bw,bh,0,0,bw,bh);
-    const Rn=Math.random,now=performance.now(),n=Math.round((9+R*.5)*(mult||1));let made=0;
+    const Rn=Math.random,now=performance.now(),n=Math.min(28,Math.round((9+R*.5)*(mult||1)));let made=0;
     for(let t=0;t<n*5&&made<n;t++){
-      const a=Rn()*Math.PI*2,d=Math.sqrt(Rn())*R,lx=c.x+Math.cos(a)*d,ly=c.y+Math.sin(a)*d;
+      const a=Rn()*Math.PI*2,d=Math.sqrt(Rn()),lx=c.x+Math.cos(a)*d*rx,ly=c.y+Math.sin(a)*d*(B?(Math.sin(a)<0?B.up:B.d):R);
       if(!solid(Math.floor(lx),Math.floor(ly)))continue;
-      const sz0=R*(.22+Rn()*.34),k=5+((Rn()*3)|0),off=Rn()*6.28,pts=[];
+      const sz0=Math.max(2,R*(.12+Rn()*.24)),k=5+((Rn()*3)|0),off=Rn()*6.28,pts=[];
       for(let i=0;i<k;i++){const ang=off+i/k*6.283+(Rn()-.5)*.5,rr=sz0*(.62+Rn()*.38);pts.push([Math.cos(ang)*rr,Math.sin(ang)*rr])}
       const sz=Math.ceil(sz0*2+4),fc=document.createElement('canvas');fc.width=fc.height=sz;const g=fc.getContext('2d');
       g.translate(sz/2,sz/2);g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
@@ -641,21 +678,23 @@ function spawnChunks(src,solid,c,ox,oy,mult){
     if(debrisFx.length>DEBRIS_MAX)debrisFx.splice(0,debrisFx.length-DEBRIS_MAX);
   }catch(_){}
 }
-function spawnDust(x,y,r){
+function spawnDust(x,y,r,color=[150,115,75]){
   const Rn=Math.random,now=performance.now();
-  for(let i=0;i<7;i++)dustFx.push({x:x+(Rn()-.5)*r*1.2,y:y+(Rn()-.5)*r*.6,vx:(Rn()-.5)*.7,vy:-(.25+Rn()*.8),r0:r*.25,r1:r*(.8+Rn()*.5),start:now,life:600+Rn()*450});
+  for(let i=0;i<7;i++)dustFx.push({x:x+(Rn()-.5)*r*1.2,y:y+(Rn()-.5)*r*.6,vx:(Rn()-.5)*.7,vy:-(.25+Rn()*.8),r0:r*.16,r1:r*(.65+Rn()*.45),color,start:now,life:480+Rn()*420});
   if(dustFx.length>60)dustFx.splice(0,dustFx.length-60);
 }
 function spawnTerrainDebris(c){   // chamado ANTES de a cratera ser cortada do chão
   if(terrainLayer&&GM)spawnChunks(terrainLayer,(lx,ly)=>lx>=0&&ly>=0&&lx<GM_W&&ly<GM_H&&GM[ly*GM_W+lx],c,0,0,1);
-  spawnDust(c.x,c.y,c.r);
+  let color=[150,115,75];
+  try{if(terrainLayer&&GM){const x=Math.max(0,Math.min(GM_W-1,Math.round(c.x))),y=Math.max(0,Math.min(GM_H-1,Math.round(c.y)));const h=Math.min(12,GM_H-y),d=terrainLayer.getContext('2d').getImageData(x,y,1,h).data;for(let i=0;i<d.length;i+=4)if(d[i+3]>180){color=[d[i],d[i+1],d[i+2]].map(v=>Math.round(v*.7+55));break}}}catch(_){}
+  spawnDust(c.x,c.y,c.r,color);
 }
 function drawDebrisFx(){
   if(!fxCx)return;const g=fxCx,now=performance.now(),f=Math.min(3,Math.max(.2,debrisLast?(now-debrisLast)/16.667:1));debrisLast=now;
   if(dustFx.length){
     dustFx=dustFx.filter(d=>now-d.start<d.life);
     for(const d of dustFx){const e=(now-d.start)/16.667,u=(now-d.start)/d.life,x=d.x+d.vx*e,y=d.y+d.vy*e,r=d.r0+(d.r1-d.r0)*Math.sqrt(u),a=(1-u)*.5,gr=g.createRadialGradient(x,y,0,x,y,r);
-      gr.addColorStop(0,'rgba(150,115,75,'+a.toFixed(3)+')');gr.addColorStop(1,'rgba(150,115,75,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.2832);g.fill()}
+      const rgb=(d.color||[150,115,75]).join(',');gr.addColorStop(0,'rgba('+rgb+','+a.toFixed(3)+')');gr.addColorStop(1,'rgba('+rgb+',0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.2832);g.fill()}
   }
   if(!debrisFx.length)return;
   const alive=[];
@@ -683,7 +722,7 @@ function addCrater(x,y,power=1,rOverride=0){
 function drawTerrainLayer(){
   const ready=groundImg.complete&&groundImg.naturalWidth>0;
   if(!terrainLayer||terrainCutCount!==craters.length||(ready&&!terrainLayerHasImage))buildTerrainLayer();
-  const l=Math.max(0,CAM.x),r=Math.min(WORLD_W,CAM.x+CAM.w);if(r>l)cx.drawImage(terrainLayer,l,0,r-l,GM_H,l,0,r-l,GM_H);   // V146: so o trecho visivel do mundo
+  const l=Math.max(0,CAM.x),r=Math.min(WORLD_W,CAM.x+CAM.w);if(r>l)cx.drawImage(fbFinishedTerrain(),l,0,r-l,GM_H,l,0,r-l,GM_H);   // V146: so o trecho visivel do mundo
 }
 // ===== V16: ilhas flutuantes (terreno destrutível no AR, estilo Gunbound) =====
 // Cada ilha é um terreno independente: imagem + máscara de colisão + buracos próprios. Tiros batem nela (atrapalham a mira) e abrem buracos até ela sumir.

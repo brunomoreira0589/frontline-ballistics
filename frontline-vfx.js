@@ -3,7 +3,7 @@
   'use strict';
   const TAU=Math.PI*2,cap=240, particles=Array.from({length:cap},()=>({end:0})),
     events=Array.from({length:24},()=>({end:0})),registry=Object.create(null);
-  let trailClock=new WeakMap();
+  let trailClock=new WeakMap(),flightPaths=new WeakMap();
   let cursor=0,eventCursor=0,sprites=null,quality=1,seed=0x3cd480a7;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=u=>1-Math.pow(1-clamp(u,0,1),3);
   function random(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296}
@@ -83,8 +83,46 @@
       dot(now,x+(random()-.5)*5,y+(random()-.5)*5,Math.cos(a)*v,Math.sin(a)*v,size*(.6+random()*.7),duration*(.65+random()*.35),i%4===0?'mist':'drop',mode==='jet'?45:95);
     }
   }
+  // Presentation only: keep every accent anchored to the original world-space event.
+  const elementalLight={Cryon:'#69e6ff',Ignarok:'#ff993d',Zephy:'#b4caff',Lithorn:'#e5bb78',Venex:'#9aee64'};
+  const lightSprites=Object.create(null);
+  function lightSprite(name){
+    if(!lightSprites[name])lightSprites[name]=texture(96,(g,r)=>{
+      const gradient=g.createRadialGradient(r,r,0,r,r,r);
+      gradient.addColorStop(0,'#fff');gradient.addColorStop(.23,elementalLight[name]);
+      gradient.addColorStop(1,'transparent');g.fillStyle=gradient;g.fillRect(0,0,96,96);
+    });return lightSprites[name];
+  }
   function pulse(now,type,x,y,dur,scale=1,dir=1,distance=0,profile='Cryon'){
-    const e=events[eventCursor++%events.length];Object.assign(e,{start:now,end:now+dur,type,x,y,scale,dir,distance,profile,seed:random()*TAU});
+    const accent=(type==='target'||type==='splash')&&scale>=.78;
+    const e=events[eventCursor++%events.length];Object.assign(e,{start:now,end:now+dur,type,x,y,scale:scale*(accent?1.30:type==='launch'?1.16:1),dir,distance,profile,accent,seed:random()*TAU});
+  }
+  function renderAccent(g,e,now){
+    if(!e.accent||!elementalLight[e.profile])return;
+    const age=now-e.start,u=clamp(age/220,0,1);if(u>=1)return;
+    scope(g,()=>{const r=(10+ease(u)*22)*Math.min(1.65,e.scale);
+      g.globalAlpha=.48*(1-u)*(1-u);g.drawImage(lightSprite(e.profile),e.x-r,e.y-r,r*2,r*2);
+      const q=(8+ease(u)*24)*Math.min(1.65,e.scale);
+      if(e.profile==='Cryon'||e.profile==='Lithorn')ring(g,e.x,e.y,q,e.type==='splash'?q*.40:q*.78,1.6*(1-u)+.5,.32*(1-u),elementalLight[e.profile]);
+    });
+  }
+  function flightRibbon(g,p,now){
+    const name=p.actualHero||p.hero,color=elementalLight[name];
+    const x=Number.isFinite(p.rx)?p.rx:p.x,y=Number.isFinite(p.ry)?p.ry:p.y;
+    if(!color||![now,x,y].every(Number.isFinite))return;
+    let pts=flightPaths.get(p);if(!pts){pts=[];flightPaths.set(p,pts)}
+    const last=pts[pts.length-1];
+    if(last&&(now<last.t||Math.hypot(x-last.x,y-last.y)>120))pts.length=0;
+    while(pts.length&&now-pts[0].t>190)pts.shift();
+    const tail=pts[pts.length-1];if(!tail||now-tail.t>=20||Math.hypot(x-tail.x,y-tail.y)>13)pts.push({x,y,t:now});
+    if(pts.length>10)pts.shift();
+    if(pts.length<2)return;
+    scope(g,()=>{g.lineCap='round';g.strokeStyle=color;
+      for(let i=1;i<=pts.length;i++){const a=pts[i-1],b=i<pts.length?pts[i]:{x,y,t:now};const f=clamp(1-(now-a.t)/190,0,1);
+        if(f<=0)continue;g.globalAlpha=f*.48;g.lineWidth=(p.attack==='special'?7:4.5)*f+1;
+        g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
+      }
+    });
   }
   function ring(g,x,y,rx,ry,width,alpha,color=palette.foam){
     if(rx<=0||ry<=0||alpha<=0)return;g.globalAlpha=clamp(alpha,0,1);g.strokeStyle=color;g.lineWidth=width;
@@ -432,7 +470,7 @@
   function dispatch(method,p,...args){const h=profile(p),fn=h&&h[method];if(!fn)return false;fn(p,...args);return true}
   function draw(g,now){
     if(!g||!Number.isFinite(now))return;
-    scope(g,()=>{for(const e of events)if(now>=e.start&&now<e.end)registry[e.profile]?.renderEvent?.(g,e,now);
+    scope(g,()=>{for(const e of events)if(now>=e.start&&now<e.end){renderAccent(g,e,now);registry[e.profile]?.renderEvent?.(g,e,now)}
       const s=init();for(const p of particles)if(now>=p.start&&now<p.end){
         const u=(now-p.start)/(p.end-p.start),sec=(now-p.start)/1000,x=p.x+p.vx*sec,y=p.y+p.vy*sec+.5*p.gravity*sec*sec;
         if(p.kind==='venomWisp'||p.kind==='venomDrop'||p.kind==='venomSpark'){
@@ -456,11 +494,11 @@
     icon(name,kind){const a=name==='Cryon'?icons[kind]:name==='Ignarok'&&fireArt.ready?fireIcons[kind]:name==='Zephy'&&lightningArt.ready?lightningIcons[kind]:name==='Lithorn'&&earthArt.ready?earthIcons[kind]:name==='Venex'&&venomArt.ready?venomIcons[kind]:null;return a?.ready?a.url:null},
     artReady:(name='Cryon')=>name==='Cryon'?illustration.ready:name==='Ignarok'?fireArt.ready:name==='Zephy'?lightningArt.ready:name==='Lithorn'?earthArt.ready:name==='Venex'?venomArt.ready:false,
     setQuality(v){quality=clamp(Number(v)||1,.45,1)},
-    launch:(p,now)=>dispatch('launch',p,now),trail:(p,now)=>dispatch('trail',p,now),projectile(g,p,now){const h=profile(p);if(!h?.projectile)return false;h.projectile(g,p,now);return true},
+    launch:(p,now)=>dispatch('launch',p,now),trail:(p,now)=>dispatch('trail',p,now),projectile(g,p,now){const h=profile(p);if(!h?.projectile)return false;flightRibbon(g,p,now);h.projectile(g,p,now);return true},
     impact:(p,im,type,now)=>dispatch('impact',p,im,type,now),
     hit(name,x,y,now){const h=activeProfile(name);if(!h?.hit)return false;h.hit(x,y,now);return true},
     push(name,from,to,y,now){const h=activeProfile(name);if(!h?.push)return false;h.push(from,to,y,now);return true},
-    charge(name,g,x,y,dir,power,sp,now){const h=activeProfile(name);if(!h?.charge)return false;h.charge(g,x,y,dir,power,sp,now);return true},
+    charge(name,g,x,y,dir,power,sp,now){const h=activeProfile(name);if(!h?.charge)return false;if(power>0&&elementalLight[name])scope(g,()=>{const u=clamp(power/100,0,1),r=8+u*(sp?20:14);g.globalAlpha=.16+.23*u;g.drawImage(lightSprite(name),x-r,y-r,r*2,r*2)});h.charge(g,x,y,dir,power,sp,now);return true},
     slow(name,g,x,y,now){const h=activeProfile(name);if(!h?.slow)return false;h.slow(g,x,y,now);return true},
     rayImpact(name,...args){const h=activeProfile(name);if(!h?.rayImpact)return false;h.rayImpact(...args);return true},
     rayTarget(name,...args){const h=activeProfile(name);if(!h?.rayTarget)return false;h.rayTarget(...args);return true},
@@ -468,7 +506,7 @@
     stormCloud(name,...args){const h=activeProfile(name);if(!h?.stormCloud)return false;h.stormCloud(...args);return true},
     stormBolt(name,...args){const h=activeProfile(name);if(!h?.stormBolt)return false;h.stormBolt(...args);return true},
     poisonStatus(name,...args){const h=activeProfile(name);if(!h?.poisonStatus)return false;h.poisonStatus(...args);return true},
-    draw,reset(){for(const p of particles)p.end=0;for(const e of events)e.end=0;cursor=eventCursor=0;trailClock=new WeakMap();seed=0x3cd480a7},
+    draw,reset(){for(const p of particles)p.end=0;for(const e of events)e.end=0;cursor=eventCursor=0;trailClock=new WeakMap();flightPaths=new WeakMap();seed=0x3cd480a7},
     stats(now){return {particles:particles.filter(p=>p.end>now).length,events:events.filter(p=>p.end>now).length,cap,eventCap:events.length}}
   };
   root.FrontlineVFX=Object.freeze(api);

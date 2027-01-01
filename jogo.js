@@ -570,39 +570,52 @@ function update(){const activeSpecial=uiSide()==='enemy'?enemySpecial:special;sp
 let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
 // EXC07: acabamento derivado exclusivamente da diferença entre máscaras.
 let terrainOriginalMask=null,terrainFinishCache=null;
-function fbCraterFinishPixels(data,original,current,w,h){
-  if(!original||original.length!==current.length||current.length!==w*h)return false;
-  const edge=new Uint8Array(w*h);let changed=false;
-  // Só bordas de pixels realmente removidos; não sombrear precipícios originais.
-  const removed=i=>original[i]&&!current[i];
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const i=y*w+x;if(!current[i])continue;
-    if((x>0&&removed(i-1))||(x+1<w&&removed(i+1))||(y>0&&removed(i-w))||(y+1<h&&removed(i+w)))edge[i]=4;
+// A profundidade é apenas gráfica: nunca expande a máscara física.
+const CRATER_RIM=10,CRATER_TINT={caldeira:[178,118,89],cryon:[162,219,238],venex:[143,150,95],lithorn:[217,188,142],zephy:[176,188,224]};
+function fbCraterEdges(original,current,w,h){
+  if(!original||!current||original.length!==current.length||current.length!==w*h)return null;
+  const edge=new Uint8Array(w*h),rim=CRATER_RIM,queue=[];
+  function removed(i){return original[i]&&!current[i]}
+  for(let i=0;i<current.length;i++)if(current[i]){
+    const x=i%w;
+    if((x>0&&removed(i-1))||(x<w-1&&removed(i+1))||(i>=w&&removed(i-w))||(i+w<current.length&&removed(i+w))){edge[i]=rim;queue.push(i)}
   }
-  for(let k=4;k>1;k--)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const i=y*w+x;if(edge[i]!==k)continue;
-    if(x>0&&current[i-1]&&!edge[i-1])edge[i-1]=k-1;
-    if(x+1<w&&current[i+1]&&!edge[i+1])edge[i+1]=k-1;
-    if(y>0&&current[i-w]&&!edge[i-w])edge[i-w]=k-1;
-    if(y+1<h&&current[i+w]&&!edge[i+w])edge[i+w]=k-1;
+  function add(i,k){if(current[i]&&!edge[i]){edge[i]=k;queue.push(i)}}
+  for(let head=0;head<queue.length;head++){const i=queue[head],k=edge[i]-1,x=i%w;if(!k)continue;
+    if(x>0)add(i-1,k);if(x<w-1)add(i+1,k);if(i>=w)add(i-w,k);if(i+w<current.length)add(i+w,k);
   }
-  for(let i=0;i<edge.length;i++)if(edge[i]&&data[i*4+3]){
-    const p=i*4,k=edge[i],shade=1-k*.075;
-    data[p]=Math.round(data[p]*shade);data[p+1]=Math.round(data[p+1]*shade);data[p+2]=Math.round(data[p+2]*shade);changed=true;
-  }
-  return changed;
+  return {edge,queue};
+}
+function fbCraterFinishPixels(data,original,current,w,h,kind,edges){
+  const e=edges||fbCraterEdges(original,current,w,h);if(!e)return false;
+  const tint=CRATER_TINT[kind]||[177,150,113];let changed=false;
+  for(const i of e.queue){const p=i*4;if(!data[p+3])continue;
+    const x=i%w,y=Math.floor(i/w),k=e.edge[i],d=CRATER_RIM-k;
+    // Irregular facets follow the local rock texture; preserve the entire alpha channel.
+    const grain=((Math.imul(x>>1,374761393)^Math.imul(y>>1,668265263))>>>0)%13/12;
+    const facet=((Math.imul(x>>3,83492791)^Math.imul(y>>2,19349663))>>>0)%7/6;
+    const shade=d===0?.72:d===1?.43:d===2?.52:d===3?.61:Math.min(1,.64+(d-3)*.060);
+    const light=d===0?.44:d===1?.05:d===2?.09:.05*(k/CRATER_RIM);
+    for(let ch=0;ch<3;ch++)data[p+ch]=Math.round(Math.min(255,data[p+ch]*(shade+(grain-.5)*.09+(facet-.5)*.12*(k/CRATER_RIM))*(1-light)+tint[ch]*light));
+    changed=true;
+  }return changed;
 }
 function fbFinishedTerrain(){
-  if(!fbCen05Stage()||!terrainLayerHasImage||!craters.length||!terrainOriginalMask)return terrainLayer;
+  const scenario=fbCen05Stage();
+  if(!scenario||!terrainLayerHasImage||!craters.length||!terrainOriginalMask)return terrainLayer;
   if(terrainFinishCache?.layer===terrainLayer&&terrainFinishCache.count===terrainCutCount)return terrainFinishCache.canvas;
-  let canvas=terrainLayer;
+  let canvas=terrainLayer,foreground=null;
   try{
-    const im=terrainLayer.getContext('2d').getImageData(0,0,GM_W,GM_H);
-    if(fbCraterFinishPixels(im.data,terrainOriginalMask,GM,GM_W,GM_H)){
-      canvas=document.createElement('canvas');canvas.width=GM_W;canvas.height=GM_H;canvas.getContext('2d').putImageData(im,0,0);
+    const edges=fbCraterEdges(terrainOriginalMask,GM,GM_W,GM_H);
+    function finish(src){
+      if(!src||!edges?.queue.length)return src;
+      const im=src.getContext('2d').getImageData(0,0,GM_W,GM_H);
+      if(!fbCraterFinishPixels(im.data,terrainOriginalMask,GM,GM_W,GM_H,scenario.m.kind,edges))return src;
+      const c=document.createElement('canvas');c.width=GM_W;c.height=GM_H;c.getContext('2d').putImageData(im,0,0);return c;
     }
-  }catch(_){canvas=terrainLayer}
-  terrainFinishCache={layer:terrainLayer,count:terrainCutCount,canvas};return canvas;
+    canvas=finish(terrainLayer);foreground=finish(scenario.foreground);
+  }catch(_){canvas=terrainLayer;foreground=null}
+  terrainFinishCache={layer:terrainLayer,count:terrainCutCount,canvas,foreground};return canvas;
 }
 // V135/V137: CRATERA OVAL. Largura e profundidade fixas POR TIRO (tabela BOWL_SPEC, chave = raio nominal da cratera); o raio de DANO nao muda.
 // V137: o contorno agora e uma ELIPSE (antes: fundo reto + laterais inclinadas = parecia trapezio/triangulo). Meia-elipse para baixo (profundidade d) e para cima (up).
@@ -666,35 +679,36 @@ function spawnChunks(src,solid,c,ox,oy,mult){
     for(let t=0;t<n*5&&made<n;t++){
       const a=Rn()*Math.PI*2,d=Math.sqrt(Rn()),lx=c.x+Math.cos(a)*d*rx,ly=c.y+Math.sin(a)*d*(B?(Math.sin(a)<0?B.up:B.d):R);
       if(!solid(Math.floor(lx),Math.floor(ly)))continue;
-      const sz0=Math.max(2,R*(.12+Rn()*.24)),k=5+((Rn()*3)|0),off=Rn()*6.28,pts=[];
+      const sz0=Math.max(2,Math.min(18,R*(.13+Rn()*.32))),k=5+((Rn()*3)|0),off=Rn()*6.28,pts=[];
       for(let i=0;i<k;i++){const ang=off+i/k*6.283+(Rn()-.5)*.5,rr=sz0*(.62+Rn()*.38);pts.push([Math.cos(ang)*rr,Math.sin(ang)*rr])}
       const sz=Math.ceil(sz0*2+4),fc=document.createElement('canvas');fc.width=fc.height=sz;const g=fc.getContext('2d');
       g.translate(sz/2,sz/2);g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
       g.save();g.clip();g.drawImage(snap,-(lx-bx),-(ly-by));g.restore();
       g.globalCompositeOperation='source-atop';g.lineWidth=1.3;g.lineJoin='round';g.strokeStyle='rgba(38,22,10,.7)';g.stroke();   // contorno só sobre pixels sólidos (sem borda no ar)
-      const dx=lx-c.x,dy=ly-c.y,dist=Math.max(1,Math.hypot(dx,dy)),sp=1.4+Rn()*3.4;
-      debrisFx.push({img:fc,sz,s:sz0,x:lx+ox,y:ly+oy,vx:dx/dist*sp+(Rn()-.5),vy:dy/dist*sp*.7-(2.4+Rn()*3.2),rot:Rn()*6.28,vr:(Rn()-.5)*.34,start:now,life:1500+Rn()*900,bounces:0,rest:false});made++;
+      const dx=lx-c.x,dy=ly-c.y,dist=Math.max(1,Math.hypot(dx,dy)),sp=1.6+Rn()*4.3;
+      debrisFx.push({img:fc,sz,s:sz0,x:lx+ox,y:ly+oy,vx:dx/dist*sp+(Rn()-.5),vy:dy/dist*sp*.7-(2.8+Rn()*3.6),rot:Rn()*6.28,vr:(Rn()-.5)*.34,start:now,life:1500+Rn()*900,bounces:0,rest:false});made++;
     }
     if(debrisFx.length>DEBRIS_MAX)debrisFx.splice(0,debrisFx.length-DEBRIS_MAX);
   }catch(_){}
 }
 function spawnDust(x,y,r,color=[150,115,75]){
   const Rn=Math.random,now=performance.now();
-  for(let i=0;i<7;i++)dustFx.push({x:x+(Rn()-.5)*r*1.2,y:y+(Rn()-.5)*r*.6,vx:(Rn()-.5)*.7,vy:-(.25+Rn()*.8),r0:r*.16,r1:r*(.65+Rn()*.45),color,start:now,life:480+Rn()*420});
+  for(let i=0;i<(r>=30?10:7);i++)dustFx.push({x:x+(Rn()-.5)*r*1.2,y:y+(Rn()-.5)*r*.6,vx:(Rn()-.5)*1.25,vy:-(.35+Rn()*.85),r0:r*.22,r1:r*(.68+Rn()*.45),color,start:now,life:520+Rn()*380});
   if(dustFx.length>60)dustFx.splice(0,dustFx.length-60);
 }
 function spawnTerrainDebris(c){   // chamado ANTES de a cratera ser cortada do chão
   if(terrainLayer&&GM)spawnChunks(terrainLayer,(lx,ly)=>lx>=0&&ly>=0&&lx<GM_W&&ly<GM_H&&GM[ly*GM_W+lx],c,0,0,1);
   let color=[150,115,75];
   try{if(terrainLayer&&GM){const x=Math.max(0,Math.min(GM_W-1,Math.round(c.x))),y=Math.max(0,Math.min(GM_H-1,Math.round(c.y)));const h=Math.min(12,GM_H-y),d=terrainLayer.getContext('2d').getImageData(x,y,1,h).data;for(let i=0;i<d.length;i+=4)if(d[i+3]>180){color=[d[i],d[i+1],d[i+2]].map(v=>Math.round(v*.7+55));break}}}catch(_){}
+  const tint=CRATER_TINT[fbCen05Stage()?.m.kind];if(tint)color=color.map((v,i)=>Math.round(v*.66+tint[i]*.34));
   spawnDust(c.x,c.y,c.r,color);
 }
 function drawDebrisFx(){
   if(!fxCx)return;const g=fxCx,now=performance.now(),f=Math.min(3,Math.max(.2,debrisLast?(now-debrisLast)/16.667:1));debrisLast=now;
   if(dustFx.length){
     dustFx=dustFx.filter(d=>now-d.start<d.life);
-    for(const d of dustFx){const e=(now-d.start)/16.667,u=(now-d.start)/d.life,x=d.x+d.vx*e,y=d.y+d.vy*e,r=d.r0+(d.r1-d.r0)*Math.sqrt(u),a=(1-u)*.5,gr=g.createRadialGradient(x,y,0,x,y,r);
-      const rgb=(d.color||[150,115,75]).join(',');gr.addColorStop(0,'rgba('+rgb+','+a.toFixed(3)+')');gr.addColorStop(1,'rgba('+rgb+',0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.2832);g.fill()}
+    for(const d of dustFx){const e=(now-d.start)/16.667,u=(now-d.start)/d.life,x=d.x+d.vx*e,y=d.y+d.vy*e,r=d.r0+(d.r1-d.r0)*Math.sqrt(u),a=Math.min(1,u*9)*(1-u)*.68,gr=g.createRadialGradient(x,y,0,x,y,r);
+      const rgb=(d.color||[150,115,75]).join(',');gr.addColorStop(0,'rgba('+rgb+','+a.toFixed(3)+')');gr.addColorStop(.44,'rgba('+rgb+','+(a*.6).toFixed(3)+')');gr.addColorStop(1,'rgba('+rgb+',0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.2832);g.fill()}
   }
   if(!debrisFx.length)return;
   const alive=[];
@@ -893,8 +907,8 @@ function ensureFxCanvas(){
 }
 function addSpecialImpactFx(x,y,hero,side,dir,blocked,skipBoom){
   if(hero==='Venex')return;   // V66: o impacto do especial da Véspera não tem tremor; só a névoa (drawFogLayer) aparece
-  if(hero==='Lithorn'){if(!skipBoom)addQuakeFx(x,0,true);if(!blocked)hitReact={side,start:performance.now(),fire:true,dir};return}   // V26: terremoto do Lithorn
-  if(hero==='Ignarok'){if(!skipBoom)addBigExplosion(x,y,dir);if(!blocked)hitReact={side,start:performance.now(),fire:true,dir};return}   // V24: o especial do Ignarok agora é a GRANDE EXPLOSÃO
+  if(hero==='Lithorn'){if(!skipBoom)addQuakeFx(x,0,true);if(!blocked)hitReact={side,start:performance.now(),hero,fire:true,dir};return}   // V26: terremoto do Lithorn
+  if(hero==='Ignarok'){if(!skipBoom)addBigExplosion(x,y,dir);if(!blocked)hitReact={side,start:performance.now(),hero,fire:true,dir};return}   // V24: o especial do Ignarok agora é a GRANDE EXPLOSÃO
 }
 // ===== V26: DOLMEN — constantes do especial TERREMOTO e do ataque comum =====
 const DOLMEN_SPECIAL_AREA=50;   // V121: raio de dano aprovado do especial do Lithorn (antes 115)   // V37: antes 100 (área de DANO do terremoto, +15%)                       // área (px do jogo) em que o terremoto causa dano cheio, a partir do ponto de impacto
@@ -1241,29 +1255,24 @@ function applyShake(){
     host.style.transform='translate('+(Math.sin(elapsed*.055)*m).toFixed(1)+'px,'+(Math.sin(elapsed*.073)*m*.65).toFixed(1)+'px)';host._shk=true;
   }else if(host._shk){host.style.transform='';host._shk=false}
 }
-function addHitReact(side,dir,hero){hitReact={side,start:performance.now(),fire:(hero==='Ignarok'||hero==='Lithorn'),dir,small:true}}   // V24: reação do personagem atingido por ataque comum
+function addHitReact(side,dir,hero){hitReact={side,start:performance.now(),hero,fire:(hero==='Ignarok'||hero==='Lithorn'),dir,small:true}}
 function applyReact(el,side){
   const now=performance.now(),r=hitReact,dur=(r&&r.small)?540:700;
   if(!r||r.side!==side||now-r.start>dur){if(el._rx){el.style.filter='';el._rx=false}return}
   if(el.style.visibility==='hidden')return;
-  const u=(now-r.start)/dur,k=1-u,S=CHAR_SCALE;
-  if(r.small){   // ataque comum: pisca em branco, balança e é empurrado um pouco
-    const blink=u<.6&&Math.floor((now-r.start)/65)%2===0;
-    const jx=Math.sin(u*46)*4*k*S+r.dir*Math.sin(Math.min(1,u*2.4)*Math.PI)*8*S,jy=Math.cos(u*40)*2*k*S;
-    el.style.transform='translate('+jx.toFixed(1)+'px,'+jy.toFixed(1)+'px) '+el.style.transform;
-    el.style.filter=(blink?'brightness(2.7) saturate(.3)':(r.fire?'brightness('+(1+.55*k).toFixed(2)+') drop-shadow(0 0 '+(11*k).toFixed(0)+'px rgba(255,110,40,'+k.toFixed(2)+'))':'brightness('+(1+.45*k).toFixed(2)+') drop-shadow(0 0 '+(11*k).toFixed(0)+'px rgba(120,230,255,'+k.toFixed(2)+'))'))+' drop-shadow(0 6px 5px rgba(0,0,0,.4))';
-    el._rx=true;return;
-  }
-  const jx=Math.sin(u*50)*6*k*S+r.dir*Math.sin(Math.min(1,u*2.2)*Math.PI)*10*S,jy=Math.cos(u*43)*3*k*S;
+  const age=Math.max(0,now-r.start),u=age/dur,S=CHAR_SCALE;
+  const kick=Math.sin(Math.PI*Math.min(1,age/240))*(1-u);
+  const jx=(r.dir||1)*kick*(r.small?7:11)*S,jy=-kick*(r.small?1.5:2.5)*S;
+  const glow=Math.max(0,1-age/350),flash=Math.max(0,1-age/125);
+  const rgb=({Ignarok:'255,140,55',Lithorn:'220,180,110',Zephy:'255,240,110',Venex:'148,236,75',Cryon:'120,230,255'})[r.hero]||(r.fire?'255,140,55':'120,230,255');
   el.style.transform='translate('+jx.toFixed(1)+'px,'+jy.toFixed(1)+'px) '+el.style.transform;
-  el.style.filter=(r.fire?'brightness('+(1+1.6*k).toFixed(2)+') drop-shadow(0 0 '+(16*k).toFixed(0)+'px rgba(255,140,30,'+k.toFixed(2)+'))'
-                         :'brightness('+(1+.9*k).toFixed(2)+') hue-rotate('+(190*(u<.75?1:Math.max(0,1-(u-.75)/.25))).toFixed(0)+'deg) saturate('+(1+.8*k).toFixed(2)+') drop-shadow(0 0 '+(16*k).toFixed(0)+'px rgba(120,230,255,'+k.toFixed(2)+'))')+' drop-shadow(0 6px 5px rgba(0,0,0,.4))';
+  el.style.filter='brightness('+(1+(r.small?.65:.9)*flash+.12*glow).toFixed(2)+') drop-shadow(0 0 '+(12*glow).toFixed(0)+'px rgba('+rgb+','+(glow*.8).toFixed(2)+')) drop-shadow(0 6px 5px rgba(0,0,0,.4))';
   el._rx=true;
 }
 // COM04A: measure all lines including outline before placing feedback in the viewport.
 function hitFeedbackPosition(g,f,size,txt,x,y,now){
   const hs=f.tier&&HIT_STYLE[f.tier],lines=[{txt,size,weight:900,dy:0,sw:Math.max(6,size*.22)}];
-  if(hs){const ls=Math.round(hs.size*aimK*(f.tier==='perfect'?(1+.1*Math.sin(now/80)):1));lines.push({txt:FBRegras.FEEDBACK.labels[f.tier],size:ls,weight:900,dy:-size*.78,sw:Math.max(4,ls*.26)})}
+  if(hs){const ls=Math.round(hs.size*.86*aimK*(f.tier==='perfect'?(1+.1*Math.sin(now/80)):1));lines.push({txt:FBRegras.FEEDBACK.labels[f.tier],size:ls,weight:900,dy:-size*.78,sw:Math.max(4,ls*.26)})}
   if(f.mult>=1.05){const top=f.mult>=1.15,ls=Math.round((top?16:14)*aimK);lines.push({txt:(top?'MAX HEIGHT \u00d7':'HEIGHT \u00d7')+f.mult.toFixed(2),size:ls,weight:800,dy:size*.74,sw:Math.max(3,ls*.25)})}
   let half=0,top=0,bottom=0;
   g.save();try{g.textAlign='center';g.textBaseline='middle';for(const l of lines){
@@ -1277,7 +1286,7 @@ function hitFeedbackPosition(g,f,size,txt,x,y,now){
   return {x:left<=right?camLimit(x,left,right):camLimit(x,CAM.x+half,CAM.x+w-half),
     y:upper<=lower?camLimit(y,upper,lower):camLimit(y,CAM.y-top,CAM.y+h-bottom)};
 }
-const DMG_COUNT_MS=550;   // V135: duracao da contagem 0 -> dano
+const DMG_COUNT_MS=320;   // V135: duracao da contagem 0 -> dano
 function drawHitFx(){
   if(!fxCx)return;
   const G=fxCx,now=performance.now();updateAimK();
@@ -1288,17 +1297,17 @@ function drawHitFx(){
     let cuN=-1;if(f.cu===undefined){f.cu=(f.label&&/^-\d+$/.test(f.label))?parseInt(f.label.slice(1),10):((!f.label&&!f.kind&&f.dmg>0)?f.dmg:-1)}cuN=f.cu;
     const el=now-f.start;let cuTxt=null,pop;
     if(cuN>0){const q=Math.min(1,el/DMG_COUNT_MS),e=1-Math.pow(1-q,3);cuTxt='-'+Math.max(1,Math.round(cuN*e));
-      pop=el<DMG_COUNT_MS?.85+.2*q:1+.42*Math.max(0,1-(el-DMG_COUNT_MS)/260)*(1+.25*Math.sin((el-DMG_COUNT_MS)/28))}
+      pop=el<DMG_COUNT_MS?.85+.2*q:1+.17*Math.max(0,1-(el-DMG_COUNT_MS)/180)}
     else pop=t<.12?.45+(t/.12)*.95:(t<.26?1.4-((t-.12)/.14)*.4:1);
-    const rise=1-Math.pow(1-Math.min(1,t/.8),3),a=t<.65?1:Math.max(0,1-(t-.65)/.35);
-    const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:(f.kind==='miss'?30:44)):40))*aimK*pop,txt=cuTxt||f.label||('-'+f.dmg),{x,y}=hitFeedbackPosition(G,f,size,txt,f.x,f.y-rise*34*aimK,now);
+    const rise=1-Math.pow(1-Math.min(1,t/.8),3),a=Math.min(1,Math.max(0,el/65))*(t<.65?1:Math.max(0,1-(t-.65)/.35));
+    const size=(f.heavy?50:(f.kind?(f.kind==='block'?30:(f.kind==='miss'?30:44)):40))*.86*aimK*pop,txt=cuTxt||f.label||('-'+f.dmg),{x,y}=hitFeedbackPosition(G,f,size,txt,f.x,f.y-rise*34*aimK,now);
     G.save();G.globalAlpha=a;G.translate(x,y);G.font='900 '+size+'px Arial';G.textAlign='center';G.textBaseline='middle';G.lineJoin='round';
     G.lineWidth=Math.max(6,size*.22);G.strokeStyle=f.kind==='miss'?'#10151c':'#2a0a06';G.strokeText(txt,0,0);
     const gr=G.createLinearGradient(0,-size/2,0,size/2);if(f.kind==='heal'){gr.addColorStop(0,'#eaffd0');gr.addColorStop(.5,'#7ff08a');gr.addColorStop(1,'#18b04a')}else if(f.kind==='poison'){gr.addColorStop(0,'#eaffb8');gr.addColorStop(.5,'#8cf04a');gr.addColorStop(1,'#1e9a2c')}else if(f.kind==='block'){gr.addColorStop(0,'#e6fbff');gr.addColorStop(.5,'#7fe3ff');gr.addColorStop(1,'#2a8fd6')}else if(f.kind==='miss'){gr.addColorStop(0,'#f1f4f8');gr.addColorStop(.5,'#b9c2cd');gr.addColorStop(1,'#7b8794')}else{gr.addColorStop(0,'#fff3a0');gr.addColorStop(.5,'#ffc83a');gr.addColorStop(1,'#ff6a1a')}
     G.fillStyle=gr;G.fillText(txt,0,0);
     // V124: qualidade do acerto EM CIMA do dano (o dano continua o destaque principal) | altura EMBAIXO, menor (informação secundária)
     const hs=f.tier&&HIT_STYLE[f.tier];
-    if(hs){const lt=FBRegras.FEEDBACK.labels[f.tier],ls=Math.round(hs.size*aimK*(f.tier==='perfect'?(1+.1*Math.sin(now/80)):1));G.font='900 '+ls+'px Arial';G.lineWidth=Math.max(4,ls*.26);G.strokeStyle=hs.stroke;G.strokeText(lt,0,-size*.78);
+    if(hs){const lt=FBRegras.FEEDBACK.labels[f.tier],ls=Math.round(hs.size*.86*aimK*(f.tier==='perfect'?(1+.1*Math.sin(now/80)):1));G.font='900 '+ls+'px Arial';G.lineWidth=Math.max(4,ls*.26);G.strokeStyle=hs.stroke;G.strokeText(lt,0,-size*.78);
       const g2=G.createLinearGradient(0,-size*.78-ls/2,0,-size*.78+ls/2);g2.addColorStop(0,hs.fill[0]);g2.addColorStop(.5,hs.fill[1]);g2.addColorStop(1,hs.fill[2]);G.fillStyle=g2;G.fillText(lt,0,-size*.78)}
     if(f.mult>=1.05){const top=f.mult>=1.15,lt=(top?'MAX HEIGHT \u00d7':'HEIGHT \u00d7')+f.mult.toFixed(2),ls=Math.round((top?16:14)*aimK);G.font='800 '+ls+'px Arial';G.lineWidth=Math.max(3,ls*.25);G.strokeStyle='#07101f';G.strokeText(lt,0,size*.74);G.fillStyle=top?'#ffe08a':'#a5f3fc';G.fillText(lt,0,size*.74)}
       G.restore();return true});
@@ -2409,7 +2418,7 @@ function draw0(){
     const scenario=fbCen05Stage();
     if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);fbCameraExtendBackground(cx,scenario)});else{drawSky(cx);fbCameraExtendBackground(cx,null)}
     fbCameraExtendBottom(cx);drawPlatforms(true);drawTerrainLayer();
-    if(scenario)canvasFx(cx,'cen05-frente',()=>FrontlineCenarios.drawFront(cx,scenario,CAM,tn,PERF.k,GM));
+    if(scenario)canvasFx(cx,'cen05-frente',()=>FrontlineCenarios.drawFront(cx,scenario,CAM,tn,PERF.k,GM,terrainFinishCache?.layer===terrainLayer?terrainFinishCache.foreground:null));
     drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();
     if(shot){try{nfxTrailEmit(shot)}catch(_){}drawProjectile(shot)}
     drawBombs();
@@ -5911,7 +5920,7 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
   const type=pn.type,fake={x:im.x,y:im.y,t:1};
    camNoteImpact(im.x,im.y,type,special);
   try{sfxImpact(s,type==='outside'?null:fake,type);nfxOnImpact(s,type==='outside'?null:fake,type==='character'?'character':type)}catch(e){logErr('p09f-imp',e)}
-  if(type==='terrain'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y-4,start:now,heavy:special,k});if(!(special&&pn.hero==='Venex'&&fbVfxHas('Venex')))try{spawnTerrainDebris({x:im.x,y:im.y,r:(special?55:36)*CHAR_SCALE})}catch(_){}if(special&&pn.hero==='Ignarok')try{addBigExplosion(im.x,im.y-8,pn.dir)}catch(_){}if(special&&pn.hero==='Lithorn')try{addQuakeFx(im.x,0,true)}catch(_){}}
+  if(type==='terrain'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y-4,start:now,heavy:special,k});if(!(special&&(pn.hero==='Venex'||pn.hero==='Zephy')))try{spawnTerrainDebris({x:im.x,y:im.y,r:(special?55:36)*CHAR_SCALE})}catch(_){}if(special&&pn.hero==='Ignarok')try{addBigExplosion(im.x,im.y-8,pn.dir)}catch(_){}if(special&&pn.hero==='Lithorn')try{addQuakeFx(im.x,0,true)}catch(_){}}
   else if(type==='character'){if(!((pn.hero==='Ignarok'||pn.hero==='Zephy'||pn.hero==='Lithorn'||pn.hero==='Venex')&&fbVfxHas(pn.hero)))hitFx.push({x:im.x,y:im.y,start:now,heavy:special,k})}
   if(special&&pn.hero==='Zephy'&&type!=='outside'){for(let i=0;i<4;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i%2?17.5:-17.5),by=ground(bx);if(!(by<FALL_Y-4&&fbVfxCall('rayImpact','Zephy',bx,by,performance.now(),false)))hitFx.push({x:bx,y:by-6,start:performance.now(),heavy:false,k:1});try{spawnDust(bx,ground(bx),10)}catch(_){}if(i===0)try{sndPlay('z_eimp',{pan:sfxPan(bx)})}catch(_){}},i*300)}
   if(pn.bomb){setTimeout(()=>{if(!AUTH.on)return;try{sndPlay('bomba_lanca',{})}catch(_){}},400);for(let i=0;i<2;i++)setTimeout(()=>{if(!AUTH.on)return;const bx=im.x+(i?24:-24);hitFx.push({x:bx,y:ground(bx)-6,start:performance.now(),heavy:false,k:1});try{sndPlay('bomba_impacto',{pan:sfxPan(bx)})}catch(_){}try{spawnDust(bx,ground(bx),10)}catch(_){}},1200+i*220)}
@@ -6902,7 +6911,7 @@ function eventImpact(a,event,p,source,storm,index){
   else if(source==='Cryon'&&!fbVfxHas(source)){try{addHitBurst(x,y,'Zephy')}catch(_){}}
   else if(sp&&source==='Venex'&&!fbVfxHas('Venex')){try{addHitBurst(x,y,'Venex')}catch(_){}}
   if(!fbVfxHas(source))hitFx.push({x,y,start:now,heavy:sp,k:source==='Ignarok'?KAELEN_FX:1});
-  if((type==='terrain'||type==='platform')&&!(sp&&source==='Venex'&&fbVfxHas('Venex')))try{spawnTerrainDebris({x,y,r:sp?45:25})}catch(_){}
+  if((type==='terrain'||type==='platform')&&!(sp&&(source==='Venex'||source==='Zephy')))try{spawnTerrainDebris({x,y,r:sp?45:25})}catch(_){}
  }
  let hit=false;const fatal=fatalTarget(event);if(fatal)triggerDefeatFx();if(L.terminalFall&&event.targets?.some(t=>t.slot===L.terminalFall&&t.hp<=0)&&!fellSide){fellSide=side(L.terminalFall);fallStart[fellSide]=now;hpBarUntil[fellSide]=0}
  for(const t of event.targets||[]){
@@ -6927,7 +6936,7 @@ async function animate(a,prev){
  if(main)eventImpact(a,main,p,source,null,0);
  else if(!rays.length&&im.kind!=='outside')eventImpact(a,{...im,kind:'main',impact_kind:im.kind,targets:[]},p,source,null,0);
  if(rays.length){
-  try{sfxImpact(p,{x:im.x,y:im.y},im.kind)}catch(_){}
+  if(!main||main.void||main.impact_kind==='outside'||im.kind==='outside'||!Number.isFinite(main.x)||!Number.isFinite(main.y))try{sfxImpact(p,{x:im.x,y:im.y},im.kind)}catch(_){}
   const st=replayStorm(rays,a.actor),start=performance.now();showToast('TEMPESTADE ELÉTRICA!',1800);
   for(let i=0;i<rays.length;i++){const e=rays[i],k=fatalMark(e),wait=Math.max(0,(+e.delay_ms||0)-(performance.now()-start));
     if(!document.hidden){if(k){await delay(Math.max(0,wait-350));L.fatalCarrier={x:e.x,y:e.y-45,kill:k};await delay(350);L.fatalCarrier=null}else await delay(wait)}

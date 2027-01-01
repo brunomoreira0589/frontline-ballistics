@@ -669,11 +669,11 @@ function drawBack(g,a,cam,now,perf){
   stamp(g,effectCanvas(a,'back',now,q),tr);
  }
 }
-function drawFront(g,a,cam,now,perf,gm){
+function drawFront(g,a,cam,now,perf,gm,finishedForeground){
  const m=a.m,q=quality(perf);
- if(m.kind==='caldeira'){g.drawImage(a.foreground,0,0);stamp(g,effectCanvas(a,'front',now,q),caleTr(cam,1.08))}
- else if(m.kind==='cryon'){stamp(g,effectCanvas(a,'crystal',now,q,gm),m.art);g.drawImage(a.foreground,0,0);stamp(g,effectCanvas(a,'front',now,q),m.art)}
- else {stamp(g,effectCanvas(a,'front',now,q,gm),m.art);g.drawImage(a.foreground,0,0)}
+ if(m.kind==='caldeira'){g.drawImage(finishedForeground||a.foreground,0,0);stamp(g,effectCanvas(a,'front',now,q),caleTr(cam,1.08))}
+ else if(m.kind==='cryon'){stamp(g,effectCanvas(a,'crystal',now,q,gm),m.art);g.drawImage(finishedForeground||a.foreground,0,0);stamp(g,effectCanvas(a,'front',now,q),m.art)}
+ else {stamp(g,effectCanvas(a,'front',now,q,gm),m.art);g.drawImage(finishedForeground||a.foreground,0,0)}
 }
 const soles=Object.freeze({
  Ignarok:[[-16,-1.7],[-12,-1.3],[-8,0],[-4,0],[0,-.7],[4,-1.3],[16,-1.7],[20,-1.3],[24,-.3],[28,-1],[32,-1.7]],

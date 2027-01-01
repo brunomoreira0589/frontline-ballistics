@@ -843,11 +843,11 @@ const HIT_STYLE={perfect:{size:27,fill:['#fffbe0','#ffd54a','#ff9a1a'],stroke:'#
 let poisonClouds=[],hitReact=null,shakeUntil=0,shakeDur=1,shakeAmp=0,fxCv=null,fxCx=null,aimCv=null,aimCx=null;   // V43: aimCv = camada só das alças da mira (acima dos botões)
 function ensureFxCanvas(){
   if(fxCv)return;
-  fxCv=document.createElement('canvas');fxCv.className='battleLayer';fxCv.width=900;fxCv.height=470;
+  fxCv=document.createElement('canvas');fxCv.className='battleLayer';fxCv.width=cv.width;fxCv.height=cv.height;
   if(fxCv.style)fxCv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;z-index:8;pointer-events:none';
   const host=cv.parentElement;if(host&&host.appendChild)host.appendChild(fxCv);
   fxCx=fxCv.getContext('2d');
-  aimCv=document.createElement('canvas');aimCv.className='battleLayer';aimCv.width=900;aimCv.height=470;
+  aimCv=document.createElement('canvas');aimCv.className='battleLayer';aimCv.width=cv.width;aimCv.height=cv.height;
   if(aimCv.style)aimCv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;z-index:15;pointer-events:none';
   if(host&&host.appendChild)host.appendChild(aimCv);
   aimCx=aimCv.getContext('2d');
@@ -1965,7 +1965,7 @@ function fbCryonPaint(hv,el,info){
 // MP08: carregar todos os atlases antes das transições de tela; card atual cobre qualquer falha.
 fbZephyWarm();fbVenexWarm();fbIgnarokWarm();fbLithornWarm();fbCryonWarm(true);
 function syncDomCharacters(){
- const offsetLeft=cv.offsetLeft,offsetTop=cv.offsetTop,rect=cv.getBoundingClientRect(),sx=rect.width/900*CAM.z,sy=rect.height/470*CAM.z,S=CHAR_SCALE,now=performance.now();
+ const offsetLeft=cv.offsetLeft,offsetTop=cv.offsetTop,rect=cv.getBoundingClientRect(),sx=rect.width/cv.width*CAM.z,sy=rect.height/cv.height*CAM.z,S=CHAR_SCALE,now=performance.now();
  const setSrc=(el,file)=>{if(!el.src.endsWith(file))el.src=file};
  const set=(el,x,y,name,face,moving=false,mdir=0,tkey='p')=>{
     const sp=sprOf(name,tkey==='p'?'player':'enemy'),slope=slopeFor(tkey,x,sp.w*S);
@@ -2061,7 +2061,28 @@ const CAM_HUD_INTERVAL=220,CAM_TRACK_MS=105,CAM_RETURN_MS=220;
 const CAM_HUD_FALLBACK=Object.freeze({l:.035,r:.92,t:.13,b:.80});
 const camLimit=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v));
 let CAM={x:0,y:0,z:1,w:VIEW_W,h:CAM_H,on:false,last:0,startUntil:0,impact:null,tactical:null,action:null,phase:'overview',safe:CAM_HUD_FALLBACK,hudAt:-Infinity,hudViewport:''};
-function camBounds(w,newStage){const pad=newStage?CAM_EDGE_PAD:0;return [-pad,WORLD_W+pad-w]}
+// Responsive presentation only: preserve the vertical projection and reveal
+// more of the world on wide mobile screens. The world and physics never resize.
+let camViewportDirty=true;
+window.addEventListener('resize',()=>{camViewportDirty=true});
+function camSyncViewport(){
+  if(!camViewportDirty)return;
+  const host=cv.parentElement;
+  if(!host||!host.clientWidth||!host.clientHeight)return;
+  const responsive=getComputedStyle(host).getPropertyValue('--battle-responsive').trim()==='1';
+  const next=responsive?Math.max(1,Math.round(CAM_H*host.clientWidth/host.clientHeight)):VIEW_W;
+  camViewportDirty=false;
+  if(next===cv.width)return;
+  // A rotation changes touch coordinates; cancel an in-progress gesture safely.
+  if(aimDrag)cancelAimForMove();
+  const delta=(next-cv.width)/2;
+  CAM.x-=delta/CAM.z;CAM.w=next/CAM.z;
+  if(CAM.tactical)CAM.tactical.x-=delta/CAM.tactical.z;
+  if(CAM.action)CAM.action.x-=delta/CAM.action.z;
+  for(const layer of [cv,fxCv,aimCv])if(layer)layer.width=next;
+  CAM.hudAt=-Infinity;
+}
+function camBounds(w,newStage){const pad=newStage?CAM_EDGE_PAD:0,hi=WORLD_W+pad-w;return hi< -pad?[(WORLD_W-w)/2,(WORLD_W-w)/2]:[-pad,hi]}
 function camClamp(x,w,newStage){const [lo,hi]=camBounds(w,newStage);return camLimit(x,lo,hi)}
 // Measure the existing fixed HUD, not individual animated buttons, on a bounded cadence.
 // Keep reserving the movement area during aim (visibility:hidden does not alter layout).
@@ -2107,17 +2128,17 @@ function camRiderFrame(a,b=a){
     top:Math.min(a.y,b.y)-120,bottom:Math.max(a.y,b.y)+50};
 }
 function camFrameZoom(f,safe){
-  return Math.min(VIEW_W*(safe.r-safe.l)/Math.max(1,f.right-f.left),
+  return Math.min(cv.width*(safe.r-safe.l)/Math.max(1,f.right-f.left),
     CAM_H*(safe.b-safe.t)/Math.max(1,f.bottom-f.top));
 }
 function camTactical(a,b,stage,minZ,safe,frame){
   const left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y)-125;
-  const fit=camLimit(Math.min(.88,VIEW_W*(CAM_SAFE_R-CAM_SAFE_L-.04)/Math.max(1,right-left),
+  const fit=camLimit(Math.min(.88,Math.min(VIEW_W,cv.width)*(CAM_SAFE_R-CAM_SAFE_L-.04)/Math.max(1,right-left),
     CAM_H/Math.max(1,Math.abs(a.y-b.y)+240),camFrameZoom(frame,safe)),minZ,1);
-  const p=CAM.tactical||(CAM.tactical={z:fit,x:(left+right)/2-(CAM_SAFE_L+CAM_SAFE_R)*VIEW_W/(2*fit),y:CAM.y});
-  const widen=right-left>VIEW_W/p.z*(CAM_SAFE_R-CAM_SAFE_L)||Math.abs(a.y-b.y)+240>CAM_H/p.z||camFrameZoom(frame,safe)<p.z;
-  const z=stage?(widen?Math.min(p.z,fit):p.z):1,w=VIEW_W/z,h=CAM_H/z;
-  if(z!==p.z)p.x-=(w-VIEW_W/p.z)/2;
+  const p=CAM.tactical||(CAM.tactical={z:fit,x:(left+right)/2-(CAM_SAFE_L+CAM_SAFE_R)*cv.width/(2*fit),y:CAM.y});
+  const widen=right-left>cv.width/p.z*(CAM_SAFE_R-CAM_SAFE_L)||Math.abs(a.y-b.y)+240>CAM_H/p.z||camFrameZoom(frame,safe)<p.z;
+  const z=stage?(widen?Math.min(p.z,fit):p.z):1,w=cv.width/z,h=CAM_H/z;
+  if(z!==p.z)p.x-=(w-cv.width/p.z)/2;
   p.z=z;
   p.x=camFitX(frame.left,frame.right,w,camFitX(left,right,w,p.x,stage),stage,safe.l,safe.r);
   p.y=camFitY(frame.top,frame.bottom,h,Math.min(CAM_H-h,top-h*.16),safe);
@@ -2155,7 +2176,7 @@ function camDeathFrame(){
 }
 function camUpdate(now=performance.now()){
   const dt=camLimit(CAM.last?now-CAM.last:16.7,0,64);CAM.last=now;
-  const stage=!!fbCen05Stage(),minZ=stage?VIEW_W/(WORLD_W+2*CAM_EDGE_PAD):1;
+  const stage=!!fbCen05Stage(),minZ=stage?Math.min(VIEW_W,cv.width)/(WORLD_W+2*CAM_EDGE_PAD):1;
   if(!turnIntro&&(holdState.dir||walkingVisual(turn,now)||aimPanel||charging)&&!turnFired&&!gameOver)CAM.impact=null;
   // Never change pointer/world transforms during a sling gesture.
   if(aimDrag||endShown)return;
@@ -2167,7 +2188,7 @@ function camUpdate(now=performance.now()){
   // position and physics of every carrier remain untouched.
   if(attacking||CAM.action){
     const p=CAM.action||(CAM.action={z:CAM.z,x:CAM.x,y:CAM.y});
-    const w=VIEW_W/p.z,h=CAM_H/p.z;
+    const w=cv.width/p.z,h=CAM_H/p.z;
     let tx=p.x,ty=p.y,tracking=false;
     if(flights.length){
       // Favor the main projectile (or first surviving carrier) if a spread
@@ -2200,19 +2221,19 @@ function camUpdate(now=performance.now()){
   if(death){
     phase='death';
     if(!death.span)frame=camRiderFrame({x:death.x,y:death.y+45});
-    z=camLimit(Math.min(1.08,VIEW_W/Math.max(1,death.span),camFrameZoom(frame,safe)),minZ,stage?1.08:1);
-    x=camFitX(frame.left,frame.right,VIEW_W/z,death.x-VIEW_W/z/2,stage,safe.l,safe.r);
+    z=camLimit(Math.min(1.08,Math.min(VIEW_W,cv.width)/Math.max(1,death.span),camFrameZoom(frame,safe)),minZ,stage?1.08:1);
+    x=camFitX(frame.left,frame.right,cv.width/z,death.x-cv.width/z/2,stage,safe.l,safe.r);
     y=camFitY(frame.top,frame.bottom,CAM_H/z,Math.min(CAM_H-CAM_H/z,death.y-CAM_H/z*.5),safe);
   }else if(now<CAM.startUntil){
-    phase='overview';z=stage?Math.min(VIEW_W/WORLD_W,tactical.z):1;
-    x=camClamp((WORLD_W-VIEW_W/z)/2,VIEW_W/z,stage);y=CAM_H-CAM_H/z;
+    phase='overview';z=stage?Math.min(Math.min(VIEW_W,cv.width)/WORLD_W,tactical.z):1;
+    x=camClamp((WORLD_W-cv.width/z)/2,cv.width/z,stage);y=CAM_H-CAM_H/z;
   }
   const oldW=CAM.w,oldH=CAM.h,k=1-Math.exp(-dt/(phase==='flight'?220:phase==='death'?250:320));
   CAM.z+=(z-CAM.z)*k;if(Math.abs(CAM.z-z)<.0008)CAM.z=z;
   // Only the actors (not the projectile) can require an immediate widening.
   CAM.z=Math.max(minZ,Math.min(CAM.z,camFrameZoom(frame,safe)));
-  CAM.w=VIEW_W/CAM.z;CAM.h=CAM_H/CAM.z;
-  const tw=VIEW_W/z,th=CAM_H/z,tx=camClamp(x+(tw-CAM.w)/2,CAM.w,stage),ty=y+th-CAM.h;
+  CAM.w=cv.width/CAM.z;CAM.h=CAM_H/CAM.z;
+  const tw=cv.width/z,th=CAM_H/z,tx=camClamp(x+(tw-CAM.w)/2,CAM.w,stage),ty=y+th-CAM.h;
   let nx=CAM.x+(oldW-CAM.w)/2,ny=CAM.y+oldH-CAM.h;
   nx+=(tx-nx)*k;ny+=(ty-ny)*k;
   if(Math.abs(nx-tx)<.25)nx=tx;if(Math.abs(ny-ty)<.25)ny=ty;
@@ -2222,14 +2243,15 @@ function camUpdate(now=performance.now()){
   CAM.phase=phase;CAM.on=CAM.x!==0||CAM.y!==0||CAM.z!==1;
 }
 function camSnap(initial=true){
-  const stage=!!fbCen05Stage(),now=performance.now(),z=stage?VIEW_W/WORLD_W:1;
-  CAM.z=z;CAM.w=VIEW_W/z;CAM.h=CAM_H/z;CAM.x=camClamp((WORLD_W-CAM.w)/2,CAM.w,stage);CAM.y=CAM_H-CAM.h;
+  camViewportDirty=true;camSyncViewport();
+  const stage=!!fbCen05Stage(),now=performance.now(),z=stage?Math.min(VIEW_W,cv.width)/WORLD_W:1;
+  CAM.z=z;CAM.w=cv.width/z;CAM.h=CAM_H/z;CAM.x=camClamp((WORLD_W-CAM.w)/2,CAM.w,stage);CAM.y=CAM_H-CAM.h;
   CAM.last=now;CAM.startUntil=initial?now+450:0;CAM.impact=null;CAM.tactical=null;CAM.action=null;CAM.phase='overview';CAM.on=true;
   CAM.safe=CAM_HUD_FALLBACK;CAM.hudAt=-Infinity;CAM.hudViewport='';
 }
 // Logical screen coordinates: pure presentation, no modification of any carrier.
 function camProjectileMarkers(flights,safe=CAM.safe,cam=CAM){
-  const l=safe.l*VIEW_W,r=safe.r*VIEW_W,t=safe.t*CAM_H,b=safe.b*CAM_H,margin=21,out=[];
+  const l=safe.l*cv.width,r=safe.r*cv.width,t=safe.t*CAM_H,b=safe.b*CAM_H,margin=21,out=[];
   for(const f of flights){
     const sx=(f.x-cam.x)*cam.z,sy=(f.y-cam.y)*cam.z;
     if(!Number.isFinite(sx)||!Number.isFinite(sy)||(sx>=l&&sx<=r&&sy>=t&&sy<=b))continue;
@@ -2318,7 +2340,8 @@ function draw(){if(game.classList.contains('hidden')){drawStarted=false;return}c
 function fbCameraExtendBackground(g,scenario){
   // Extend only the decorative background, never the terrain or collision mask.
   const w=g.canvas.width,h=g.canvas.height,z=CAM.z;
-  const left=Math.max(0,Math.min(w,Math.round(-CAM.x*z))),right=Math.max(0,Math.min(w,Math.round((CAM.x+CAM.w-WORLD_W)*z)));
+  const caldeira=scenario?.m.kind==='caldeira';
+  const left=caldeira?0:Math.max(0,Math.min(w,Math.round(-CAM.x*z))),right=caldeira?Math.max(0,Math.round(w-1410*z)):Math.max(0,Math.min(w,Math.round((CAM.x+CAM.w-WORLD_W)*z)));
   if(!left&&!right)return;
   g.save();g.setTransform(1,0,0,1,0,0);
   if(left&&2*left<=w){g.save();g.translate(2*left,0);g.scale(-1,1);g.drawImage(g.canvas,left,0,left,h,left,0,left,h);g.restore()}
@@ -2337,13 +2360,14 @@ function fbCameraExtendBottom(g){
   }finally{g.restore()}
 }
 function draw0(){
+  camSyncViewport();
   const tn=performance.now();perfTick(tn);fbVfxCall('setQuality',PERF.k);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
   syncAngleLimit();renderSteps();holdTick();netPump();
   syncAimMovement(tn);
   syncCombatControls();camUpdate(tn);
   canvasLayer(cx,()=>{
     const scenario=fbCen05Stage();
-    if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);if(scenario.m.kind!=='caldeira')fbCameraExtendBackground(cx,scenario)});else drawSky(cx);
+    if(scenario)canvasFx(cx,'cen05-fundo',()=>{FrontlineCenarios.drawBack(cx,scenario,CAM,tn,PERF.k);fbCameraExtendBackground(cx,scenario)});else{drawSky(cx);fbCameraExtendBackground(cx,null)}
     fbCameraExtendBottom(cx);drawPlatforms(true);drawTerrainLayer();
     if(scenario)canvasFx(cx,'cen05-frente',()=>FrontlineCenarios.drawFront(cx,scenario,CAM,tn,PERF.k,GM));
     drawPlatforms(false);drawFogLayer(cx,false);drawAimGuide();syncDomCharacters();drawHpBars();
@@ -2654,7 +2678,7 @@ function drawSling(){   // camada de cima (aimCx): elástico, dica, bolinhas + a
 // Units: 1 unit = 1 px of the 900-px-wide arena (same unit used by the ruler and by "Curto/Longo").
 const lastAim={player:null,enemy:null},lastImpact={player:null,enemy:null};let aimLock=false;
 let gx=null,aimK=1;
-function updateAimK(){const w=cv.getBoundingClientRect().width||900;aimK=Math.max(1,Math.min(1.7,900/w))}
+function updateAimK(){const w=cv.getBoundingClientRect().width||cv.width;aimK=Math.max(1,Math.min(1.7,cv.width/w))}
 function aimText(t,x,y,size,fill){const cx=gx;cx.font='bold '+(size*aimK)+'px Arial';cx.textAlign='center';cx.textBaseline='alphabetic';cx.lineJoin='round';cx.lineWidth=3.5*Math.min(aimK,1.3);cx.strokeStyle='rgba(7,16,31,.9)';cx.strokeText(t,x,y);cx.fillStyle=fill||'#fff';cx.fillText(t,x,y)}
 function aimPill(t,x,y,w,h,border){const cx=gx;w*=aimK;h*=aimK;cx.beginPath();const r=h/2;cx.moveTo(x-w/2+r,y-h/2);cx.arcTo(x+w/2,y-h/2,x+w/2,y+h/2,r);cx.arcTo(x+w/2,y+h/2,x-w/2,y+h/2,r);cx.arcTo(x-w/2,y+h/2,x-w/2,y-h/2,r);cx.arcTo(x-w/2,y-h/2,x+w/2,y-h/2,r);cx.closePath();cx.fillStyle='rgba(7,16,31,.82)';cx.fill();cx.lineWidth=1.5;cx.strokeStyle=border;cx.stroke();aimText(t,x,y+4*aimK,11,'#fff')}
 function drawFlag(x,y,col){const cx=gx;cx.save();cx.lineCap='round';cx.strokeStyle='rgba(7,16,31,.9)';cx.lineWidth=4;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x,y-28);cx.stroke();cx.strokeStyle='#e8eef5';cx.lineWidth=2;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x,y-28);cx.stroke();cx.beginPath();cx.moveTo(x,y-28);cx.lineTo(x+17,y-22);cx.lineTo(x,y-15);cx.closePath();cx.fillStyle=col;cx.fill();cx.lineWidth=1.5;cx.strokeStyle='rgba(7,16,31,.9)';cx.stroke();cx.beginPath();cx.arc(x,y,2.5,0,Math.PI*2);cx.fillStyle='#e8eef5';cx.fill();cx.restore()}

@@ -3215,8 +3215,16 @@ function animateShot0(){
   }
   shot.x=impact.x;shot.y=impact.y;finishShot(impact,impactType);
 }
-function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
+function finishShot(impact,impactType,rayResolved=false){const shotTn=shot?shot.tn:0;
   if(!shot)return;
+  // Zephy normal: a colisão localiza o raio; a resolução original roda uma vez no contato.
+  if(!rayResolved&&shot.hero==='Zephy'&&shot.attack==='normal'&&impact&&impactType!=='outside'){
+    const pending=shot;let after=null;
+    sfxImpact(pending,null,'outside');camNoteImpact(impact.x,impact.y,impactType);shot=null;
+    runStorm({x:impact.x,y:impact.y,player:pending.player,tn:shotTn,hero:'Zephy',single:true,
+      onStrike:()=>{shot=pending;after=finishShot(impact,impactType,true)}},()=>{if(after)after()});
+    return;
+  }
   sfxImpact(shot,impact,impactType);nfxOnImpact(shot,impact,impactType);
   const reachH=Math.max(0,(shot.y0!==undefined?shot.y0:shot.y)-(shot.minY!==undefined?shot.minY:shot.y)),hMult=heightMult(reachH),wasPlayer=shot.player,shotAttack=shot.attack,shotHero=shot.hero,fxK=shotHero==='Ignarok'?KAELEN_FX:1;
   const tx=wasPlayer?ex:px,ty=ground(tx)-48*CHAR_SCALE,impactX=impact?impact.x:shot.x,impactY=impact?impact.y:shot.y;
@@ -3258,7 +3266,7 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   if((wasPlayer?ehp:php)<=0)triggerDefeatFx();
   if(shotAttack==='normal'){try{enGain(wasPlayer?'player':'enemy',!!((!bal||hit)&&nrm&&nrm.hit&&!nrm.blocked&&nrm.dmg>0))}catch(e){logErr('energia',e)}}   // V116: +25 por disparo padrão, +10 se causou dano
   const itemPlansNow=itemPlans(shot,wasPlayer,shotHero);   // V36/V120: Bomba e/ou Eco armados saem depois do impacto, pela mesma trajetória
-  const zPlan=(zSpecial&&impactType!=='outside')?{x:directHit?tx:impactX,player:wasPlayer,tn:shotTn,hero:shotHero,reachH}:((shotHero==='Zephy'&&shotAttack!=='special'&&impactType!=='outside')?{x:impactX,player:wasPlayer,tn:shotTn,hero:shotHero,single:true}:null);   // V106: ataque padrao = 1 raio do ceu no ponto de queda (so visual)   // V99: a tempestade cai sobre o alvo (se acertou) ou onde o projetil caiu
+  const zPlan=(zSpecial&&impactType!=='outside')?{x:directHit?tx:impactX,player:wasPlayer,tn:shotTn,hero:shotHero,reachH}:null; // Especial: quatro raios sobre o alvo ou ponto de queda.
   shot=null;
   const _after=()=>{
   netShotDone(wasPlayer?'player':'enemy',shotTn);if(ehp<=0||php<=0){gameOver=true;status.textContent=fellSide?(fellSide==='player'?'Caiu no buraco!':'O oponente caiu no buraco!'):(ehp<=0?'VITÓRIA!':'DERROTA');endTimer=setTimeout(showEndScreen,fellSide?1900:1300);return}
@@ -3269,6 +3277,7 @@ function finishShot(impact,impactType){const shotTn=shot?shot.tn:0;
   },1200);
   };
   const _go=()=>runItemPlans(itemPlansNow,shotTn,_after);
+  if(rayResolved)return _go;
   if(zPlan&&ehp>0&&php>0&&!fellSide)runStorm(zPlan,_go);else _go();   // V99: o turno so passa depois da tempestade   // V37: com a bomba armada, 2 bombas saem 0,75 s depois do ataque; o turno só passa quando elas acabam
 }
 // V36: ATIRAR é um toque simples (não carrega mais). A potência é ajustada puxando a alça de baixo (veja a MIRA INTERATIVA)
@@ -3550,6 +3559,9 @@ document.querySelectorAll('.itemSlot').forEach(el=>el.addEventListener('click',e
 // ===================================================================================================================
 const STORM_ONE={markAt:80,firstAt:420,stepAt:0,finalAt:760,doneAt:800,endAt:1250};
 const STORM={n:4,span:35,offs:[-17.5,17.5,-17.5,17.5],rad:25,markAt:250,firstAt:950,stepAt:300,finalAt:2100,doneAt:2150,endAt:2800,order:[0,1,2,3]};   // V116: 4 raios alternando 2 pontos (±17,5 px), 1 a cada 300 ms, raio de dano 25 (regras aprovadas)
+// Altura visual compartilhada entre treino e replay oficial; não altera colunas/raio de dano.
+const STORM_CLOUD_LIFT=245;
+function stormCloudY(gy){return Math.max(34,gy-STORM_CLOUD_LIFT)}
 let storms=[],stormRun=null;
 function stormX(i,x0){return Math.max(8,Math.min(fbPowerMaxDist()-8,x0+STORM.offs[i]))}
 function stormZig(x0,y0,x1,y1){   // polilinha em zigue-zague, de cima (y0) até o chão (y1)
@@ -3570,12 +3582,12 @@ function stormHitsSide(side,bx){   // o raio (coluna de largura 2*rad) toca a si
 function runStorm(plan,done){
   const now=performance.now(),R=Math.random,X=Math.max(20,Math.min(WORLD_W-20,plan.x)),owner=plan.player?'player':'enemy',bolts=[],ONE=!!plan.single,TT=ONE?STORM_ONE:STORM,NB=ONE?1:STORM.n;
   for(let i=0;i<NB;i++){
-    const bx=ONE?Math.max(8,Math.min(fbPowerMaxDist()-8,X)):stormX(i,X),g0=ground(bx);
+    const bx=ONE?Math.max(8,Math.min(fbPowerMaxDist()-8,X)):stormX(i,X),floor=ground(bx),g0=ONE&&Number.isFinite(plan.y)?plan.y:floor;
     bolts.push({i,x:bx,gy:g0,voidCol:g0>=FALL_Y-4,at:ONE?TT.firstAt:STORM.firstAt+STORM.stepAt*STORM.order.indexOf(i),fired:0,pts:null,br:null});
   }
   const cols=bolts.filter(b=>!b.voidCol).map(b=>b.gy),gyC=cols.length?Math.min.apply(null,cols):Math.min(300,ground(X)),Wd=(ONE?0:STORM.span)+(ONE?110:170),puffs=[];
   for(let k=0;k<16;k++){const u=k/15,ox=(u-.5)*Wd*.92+(R()-.5)*20,edge=Math.abs(u-.5)*2;puffs.push({ox,oy:(R()-.5)*18*(1-edge*.5)-(1-edge)*10,r:(34+R()*22)*(1-edge*.35),ph:R()*6.28})}
-  const st={single:ONE,T:TT,x:X,t0:now,owner,hero:plan.hero,reachH:plan.reachH||0,bolts,cloudY:Math.max(34,gyC-190),puffs,Wd,tn:plan.tn,tot:{player:0,enemy:0},blocked:{player:false,enemy:false}};
+  const st={single:ONE,T:TT,x:X,t0:now,owner,hero:plan.hero,reachH:plan.reachH||0,bolts,cloudY:stormCloudY(gyC),groundY:gyC,onStrike:plan.onStrike,puffs,Wd,tn:plan.tn,tot:{player:0,enemy:0},blocked:{player:false,enemy:false}};
   storms.push(st);if(storms.length>3)storms.shift();
   stormRun={tn:plan.tn,st,done};
   if(!ONE){status.textContent='Lightning Storm!';showToast('LIGHTNING STORM!',1800)}
@@ -3584,9 +3596,10 @@ function runStorm(plan,done){
   setTimeout(()=>{if(stormRun&&stormRun.st===st){const r=stormRun;stormRun=null;r.done()}},TT.doneAt);
 }
 function stormStrike(st,b){
-  b.fired=performance.now();if(b.voidCol)return;
-  // Old delayed ray callbacks must not move the camera of a restarted battle.
-  if(storms.includes(st))camNoteImpact(b.x,b.gy,'terrain',!st.single);
+  // Timers de uma batalha encerrada ou raio duplicado não podem causar dano.
+  if(!b||b.fired||!storms.includes(st))return;
+  b.fired=performance.now();if(b.voidCol){if(st.single&&st.onStrike){const cb=st.onStrike;st.onStrike=null;cb()}return}
+  camNoteImpact(b.x,b.gy,'terrain',!st.single);
   const now=b.fired,R=Math.random;if(st.T!==STORM_ONE&&storms.includes(st))sfxRay(b.i,b.x);
   b.pts=stormZig(b.x+(R()-.5)*10,st.cloudY+24,b.x,b.gy);
   b.br=[];for(let k=0;k<2;k++){const j=1+Math.floor(R()*Math.max(1,b.pts.length-3)),p=b.pts[j],dr=R()<.5?-1:1;b.br.push([[p[0],p[1]],[p[0]+dr*(12+R()*12),p[1]+14+R()*12],[p[0]+dr*(18+R()*18),p[1]+30+R()*20]])}
@@ -3596,7 +3609,10 @@ function stormStrike(st,b){
   }
   try{spawnDust(b.x,b.gy,12)}catch(_){}
   if(now>shakeUntil||shakeAmp<3){shakeDur=170;shakeAmp=3;shakeUntil=now+170}
-  if(st.single)return;   // V106: o raio do ataque padrao e so efeito (o dano ja veio do projetil)
+  if(st.single){
+    if(st.onStrike){const cb=st.onStrike;st.onStrike=null;cb()}
+    return; // replay não calcula dano; no treino o callback resolve o ataque padrão original
+  }
   {const bal=fbBalanceActive(),sk=bal?FBRegras.BAL.special.Zephy:FBRegras.SKILLS.special.Zephy;
   for(const side of ['player','enemy']){
     if(hpR[side]<=0||fellSide===side)continue;
@@ -3625,12 +3641,12 @@ function fbZephyRayTarget(side,now){
 function drawStorms(){
   if(!fxCx||!storms.length)return;
   const g=fxCx,now=performance.now(),TAU=Math.PI*2,eo=nfxEo;
-  storms=storms.filter(s=>now-s.t0<(s.T||STORM).endAt+250);
+  storms=storms.filter(s=>stormRun?.st===s||now-s.t0<(s.T||STORM).endAt+250);
   for(const st of storms){const TS=st.T||STORM;
     const t=now-st.t0,X=st.x,cu=eo((t-100)/600),fadeOut=t>TS.finalAt+120?Math.min(1,(t-TS.finalAt-120)/(TS.endAt-TS.finalAt-120)):0,ca=cu*(1-fadeOut);
     g.save();
     // ----- clarão do impacto do projétil (t=0) -----
-    if(t<300&&!(fbVfxHas('Zephy')&&(TS===STORM_ONE||fbVfxCall('stormMarker','Zephy',g,X,ground(X)<FALL_Y?ground(X)-14:st.cloudY+176,t/300)))){const u=t/300,r=(26+54*eo(u))*1.0,gy0=ground(X)<FALL_Y?ground(X):st.cloudY+190,gr=g.createRadialGradient(X,gy0-14,0,X,gy0-14,r);g.globalCompositeOperation='lighter';gr.addColorStop(0,'rgba(240,252,255,'+(1-u)+')');gr.addColorStop(.4,'rgba(100,215,255,'+(.7*(1-u))+')');gr.addColorStop(1,'rgba(20,110,255,0)');g.fillStyle=gr;g.beginPath();g.arc(X,gy0-14,r,0,TAU);g.fill();g.globalCompositeOperation='source-over'}
+    if(t<300&&!(fbVfxHas('Zephy')&&(TS===STORM_ONE||fbVfxCall('stormMarker','Zephy',g,X,ground(X)<FALL_Y?ground(X)-14:st.groundY-14,t/300)))){const u=t/300,r=(26+54*eo(u))*1.0,gy0=ground(X)<FALL_Y?ground(X):st.groundY,gr=g.createRadialGradient(X,gy0-14,0,X,gy0-14,r);g.globalCompositeOperation='lighter';gr.addColorStop(0,'rgba(240,252,255,'+(1-u)+')');gr.addColorStop(.4,'rgba(100,215,255,'+(.7*(1-u))+')');gr.addColorStop(1,'rgba(20,110,255,0)');g.fillStyle=gr;g.beginPath();g.arc(X,gy0-14,r,0,TAU);g.fill();g.globalCompositeOperation='source-over'}
     // ----- marcadores no chão (aviso) e vestígio depois do raio -----
     for(const b of st.bolts){
       if(b.voidCol)continue;
@@ -7072,10 +7088,10 @@ async function flyVisual(a,im,source,kind,wind,event=null){
  })}finally{if(primary&&shot===p)shot=null;else bombs=bombs.filter(v=>v!==p);if(p.sndFlight){try{p.sndFlight.stop(.06)}catch(_){}p.sndFlight=null}}
  return p;
 }
-function replayStorm(events,source){
+function replayStorm(events,source,single=false){
  const rays=events.filter(e=>e.kind==='ray'),x=rays.reduce((sum,e)=>sum+e.x,0)/rays.length,valid=rays.filter(e=>!e.void),gy=valid.length?Math.min(...valid.map(e=>e.y)):300;
- const st={single:true,T:STORM,x,t0:performance.now(),owner:side(source),hero:'Zephy',bolts:rays.map((e,i)=>({i,x:e.x,gy:e.y,voidCol:!!e.void,at:+e.delay_ms||0,fired:0,pts:null,br:null})),cloudY:Math.max(34,gy-190),puffs:[],Wd:205};
- for(let i=0;i<16;i++){const u=i/15,edge=Math.abs(u-.5)*2;st.puffs.push({ox:(u-.5)*185,oy:(Math.random()-.5)*18-10,r:(34+Math.random()*22)*(1-edge*.35),ph:Math.random()*6.28})}
+ const st={single:true,T:single?STORM_ONE:STORM,x,t0:performance.now(),owner:side(source),hero:'Zephy',bolts:rays.map((e,i)=>({i,x:e.x,gy:e.y,voidCol:!!e.void,at:+e.delay_ms||0,fired:0,pts:null,br:null})),cloudY:stormCloudY(gy),groundY:gy,puffs:[],Wd:single?110:205};
+ for(let i=0;i<16;i++){const u=i/15,edge=Math.abs(u-.5)*2;st.puffs.push({ox:(u-.5)*st.Wd*.9,oy:(Math.random()-.5)*18-10,r:(34+Math.random()*22)*(1-edge*.35),ph:Math.random()*6.28})}
  storms.push(st);if(storms.length>3)storms.shift();return st;
 }
 function eventImpact(a,event,p,source,storm,index){
@@ -7112,20 +7128,24 @@ async function animate(a,prev){
  if(!replayValid(a))return false;
  const source=prev.players.find(p=>p.slot===a.actor)?.hero||L.state.players.find(p=>p.slot===a.actor)?.hero;
  const wind=+prev.wind||0,im=a.impact,events=Array.isArray(a.events)?a.events:[],main=events.find(e=>e.kind==='main'),rays=events.filter(e=>e.kind==='ray'),items=events.filter(e=>e.kind==='extra'||e.kind==='bomb');
- const p=await flyVisual(a,im,source,'main',wind,main);
+ const normalRay=source==='Zephy'&&a.kind==='normal'&&im.kind!=='outside';
+ const p=await flyVisual(a,im,source,'main',wind,normalRay?null:main);
  if(!AUTH.v2||!L.presenting)return false;
- if(main)eventImpact(a,main,p,source,null,0);
- else if(!rays.length&&im.kind!=='outside')eventImpact(a,{...im,kind:'main',impact_kind:im.kind,targets:[]},p,source,null,0);
+ if(main&&!normalRay)eventImpact(a,main,p,source,null,0);
+ else if(!normalRay&&!rays.length&&im.kind!=='outside')eventImpact(a,{...im,kind:'main',impact_kind:im.kind,targets:[]},p,source,null,0);
  if(rays.length){
   if(!main||main.void||main.impact_kind==='outside'||im.kind==='outside'||!Number.isFinite(main.x)||!Number.isFinite(main.y))try{sfxImpact(p,{x:im.x,y:im.y},im.kind)}catch(_){}
   const st=replayStorm(rays,a.actor),start=performance.now();showToast('TEMPESTADE ELÉTRICA!',1800);
   for(let i=0;i<rays.length;i++){const e=rays[i],k=fatalMark(e),wait=Math.max(0,(+e.delay_ms||0)-(performance.now()-start));
     if(!document.hidden){if(k){await delay(Math.max(0,wait-350));L.fatalCarrier={x:e.x,y:e.y-45,kill:k};await delay(350);L.fatalCarrier=null}else await delay(wait)}
     if(!L.presenting||!AUTH.v2)return false;eventImpact(a,e,p,source,st,i)}
- }else if(source==='Zephy'&&a.kind==='normal'&&im.kind!=='outside'){
-  // A normal Zephy strike has one cosmetic lightning bolt, no extra damage.
-  const st=replayStorm([{kind:'ray',x:im.x,y:im.y,delay_ms:420}],a.actor);st.T=STORM_ONE;
-  if(!document.hidden)await delay(420);try{stormStrike(st,st.bolts[0])}catch(_){}
+ }else if(normalRay){
+  // O evento principal é autoritativo, apenas sua apresentação aguarda o raio.
+  const st=replayStorm([{kind:'ray',x:im.x,y:im.y,delay_ms:STORM_ONE.firstAt}],a.actor,true);
+  if(!document.hidden)await delay(STORM_ONE.firstAt);
+  if(!L.presenting||!AUTH.v2)return false;
+  try{stormStrike(st,st.bolts[0])}catch(e){logErr('mp11-raio-normal',e)}
+  eventImpact(a,main||{...im,kind:'main',impact_kind:im.kind,targets:[]},p,source,null,0);
  }
  // Armed bomb/ECO events are replays of the server's own subsequent trajectories.
  // Schedule launches concurrently, but apply results strictly in server event order.

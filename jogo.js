@@ -13,7 +13,7 @@ const KAELEN_SPECIAL_AREA=80;   // V121: raio de dano aprovado do especial do Ig
 const KAELEN_SPECIAL_CRATER=45;   // V121: cratera aprovada do especial do Ignarok (antes 50)
 const NORMAL_CRATER_K=1.15;   // V106: raio de destruicao do ataque padrao +15%
 
-const modeScreen=document.getElementById('modeScreen'),selection=document.getElementById('selection'),game=document.getElementById('game'),selectTitle=document.getElementById('selectTitle'),selectSub=document.getElementById('selectSub'),status=document.getElementById('status'),angle=document.getElementById('angle'),angleLabel=document.getElementById('angleLabel'),fire=document.getElementById('fire'),specialBtn=document.getElementById('specialBtn'),turnOverlay=document.getElementById('turnOverlay'),arenaTimer=document.getElementById('arenaTimer'),arenaWind=document.getElementById('arenaWind'),hudPName=document.getElementById('hudPName'),hudEName=document.getElementById('hudEName'),hudPhp=document.getElementById('hudPhp'),hudEhp=document.getElementById('hudEhp'),hudPFill=document.getElementById('hudPFill'),hudEFill=document.getElementById('hudEFill'),mFire=document.getElementById('mFire'),mSpecial=document.getElementById('mSpecial'),mNormal=document.getElementById('mNormal'),normal=document.getElementById('normal'),domPlayer=document.getElementById('domPlayer'),domEnemy=document.getElementById('domEnemy');const hudPAv=document.getElementById('hudPAv'),hudEAv=document.getElementById('hudEAv'),arenaToast=document.getElementById('arenaToast'),icNormal=document.getElementById('icNormal'),icSpecial=document.getElementById('icSpecial'),mIcNormal=document.getElementById('mIcNormal'),mIcSpecial=document.getElementById('mIcSpecial'),spBadge=document.getElementById('spBadge'),mSpBadge=document.getElementById('mSpBadge');const cv=document.getElementById('cv'),cx=cv.getContext('2d');const battleBg=new Image();let groundImg=new Image();
+const modeScreen=document.getElementById('modeScreen'),selection=document.getElementById('selection'),game=document.getElementById('game'),selectTitle=document.getElementById('selectTitle'),selectSub=document.getElementById('selectSub'),status=document.getElementById('status'),angle=document.getElementById('angle'),angleLabel=document.getElementById('angleLabel'),fire=document.getElementById('fire'),specialBtn=document.getElementById('specialBtn'),turnOverlay=document.getElementById('turnOverlay'),arenaTimer=document.getElementById('arenaTimer'),arenaWind=document.getElementById('arenaWind'),hudPName=document.getElementById('hudPName'),hudEName=document.getElementById('hudEName'),hudPhp=document.getElementById('hudPhp'),hudEhp=document.getElementById('hudEhp'),hudPFill=document.getElementById('hudPFill'),hudEFill=document.getElementById('hudEFill'),mFire=document.getElementById('mFire'),mSpecial=document.getElementById('mSpecial'),mNormal=document.getElementById('mNormal'),normal=document.getElementById('normal'),domPlayer=document.getElementById('domPlayer'),domEnemy=document.getElementById('domEnemy');const hudPAv=document.getElementById('hudPAv'),hudEAv=document.getElementById('hudEAv'),arenaToast=document.getElementById('arenaToast'),icNormal=document.getElementById('icNormal'),icSpecial=document.getElementById('icSpecial'),mIcNormal=document.getElementById('mIcNormal'),mIcSpecial=document.getElementById('mIcSpecial'),spBadge=document.getElementById('spBadge'),mSpBadge=document.getElementById('mSpBadge');const cv=document.getElementById('cv'),cx=cv.getContext('2d'),movementPips=document.getElementById('mPips');const battleBg=new Image();let groundImg=new Image();
 // V88: PILOTO + MONTARIA. PIL = piloto de cada lado na partida ('m' ou 'f'); VEN_SHEET = folha única do Venex por piloto (8x4: repouso, mira, ataque, caminhada)
       const PIL={player:'m',enemy:'m'};function myPilot(){try{return PROG&&PROG.pilot==='f'?'f':'m'}catch(_){return 'm'}}function pilotOf(side){return PIL[side]==='f'?'f':'m'}
 const ASSETS=[[battleBg,'imagens/cenario_kaelen_largo.jpg','cenário']];   // cenário inicial
@@ -553,7 +553,7 @@ function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot
 function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve(false)).then(ok=>{if(t===pbToken&&ok&&curMapId===mapFinalId){pbHideCount();prebattle.classList.add('hidden');prebattle.classList.remove('go');pbLocalActions(false);enterBattleNow()}})}
 function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
 function backSelect(){FB_CRYON_VIS.sides={player:false,enemy:false};FB_CRYON_VIS.compare=false;if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
-function reset(){try{v46Reset()}catch(_){}turnNo=0;walkEnd={player:0,enemy:0};holdState.dir=0;if(!online){soloWindSeed=1+Math.floor(gameRng()*2147483646);soloWindTurn=1;wind=0;}debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');const scenario=fbCen05Stage();px=scenario?scenario.m.spawns[0]:wxMap(135);ex=scenario?scenario.m.spawns[1]:wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
+function reset(){movementPips.classList.remove('moving');try{v46Reset()}catch(_){}turnNo=0;walkEnd={player:0,enemy:0};holdState.dir=0;if(!online){soloWindSeed=1+Math.floor(gameRng()*2147483646);soloWindTurn=1;wind=0;}debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');const scenario=fbCen05Stage();px=scenario?scenario.m.spawns[0]:wxMap(135);ex=scenario?scenario.m.spawns[1]:wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
 function windUI(){   // V77: atualiza o indicador de vento (direção, força, cor, velocidade das rajadas e medidor)
   const w=+wind||0,m=Math.abs(w),box=document.getElementById('hudWind');if(!box)return;
   const lv=m<.1?0:m<1?1:m<1.8?2:m<2.4?3:4,words=['CALMO','BRISA','MODERADO','FORTE','TEMPESTADE'];
@@ -1996,6 +1996,7 @@ function syncDomCharacters(){
  const enemyMoving=aiMoving||now<enemyMoveFxUntil;
  let vP=visX('player',px),vE=(!online&&aiMoving)?ex:visX('enemy',ex);
    visPos.player=vP;visPos.enemy=vE;
+ syncMovementIndicator(now,offsetLeft,offsetTop,sx,sy);
  set(domPlayer,vP,ground(vP)+5*S,hero,facing*sprOf(hero).art<0,now<moveFxUntil,facing,'p');
  set(domEnemy,vE,ground(vE)+5*S,enemyHero,enemyFacing*sprOf(enemyHero).art<0,enemyMoving,enemyFacing,'e');
  applyReact(domPlayer,'player');applyReact(domEnemy,'enemy');applyFall(domPlayer,'player',sy);applyFall(domEnemy,'enemy',sy);
@@ -2362,7 +2363,7 @@ function fbCameraExtendBottom(g){
 function draw0(){
   camSyncViewport();
   const tn=performance.now();perfTick(tn);fbVfxCall('setQuality',PERF.k);killVisTick(tn);try{defTick(tn)}catch(e){logErr('derrota',e)}
-  syncAngleLimit();renderSteps();holdTick();netPump();
+  syncAngleLimit();holdTick();netPump();renderSteps();
   syncAimMovement(tn);
   syncCombatControls();camUpdate(tn);
   canvasLayer(cx,()=>{
@@ -2457,7 +2458,7 @@ function fbQueueWalkVisual(sd,oldX,newX,now){
   while(last?.next)last=last.next;
   const chain=last&&Math.abs(last.to-oldX)<.01&&now<last.start+last.dur;
   const start=chain?last.start+last.dur:now;
-  const seg={from:chain?oldX:from,to:newX,start,dur:WALK_STEP_MS,chain:!!chain};
+  const seg={from:chain?oldX:from,to:newX,start,dur:WALK_STEP_MS,chain:!!chain,step:true};
   if(chain)last.next=seg;else walkVis[sd]=seg;
   walkEnd[sd]=start+WALK_STEP_MS;
   const extra=holdState.side===sd&&holdState.dir?70:0;
@@ -2473,7 +2474,7 @@ function move(d,chain,startAt){
   if(Math.abs(x1-x0)<2){showToast(wallAhead(x1,d)>CLIMB_MAX?WALL_MSG:'Não dá para avançar mais por aqui');return}
   if(Math.abs(x1-x0)<sp-.5&&wallAhead(x1,d)>CLIMB_MAX)showToast(WALL_MSG);
   const t0=startAt||performance.now();   // passos encadeados começam EXATAMENTE quando o anterior termina (sem paradinha entre eles)
-  stepsThisTurn++;walkVis[side]={from:visX(side,x0),to:x1,start:t0,dur:WALK_STEP_MS,chain:!!chain};walkEnd[side]=t0+WALK_STEP_MS;
+  stepsThisTurn++;walkVis[side]={from:visX(side,x0),to:x1,start:t0,dur:WALK_STEP_MS,chain:!!chain,step:true};walkEnd[side]=t0+WALK_STEP_MS;
   // V18: andar vira o personagem para o lado em que anda (mira, régua e tiro acompanham). Para virar SEM andar, toque na seta contrária (grátis).
   aimDir[side]=d;const extra=(holdState.dir===d)?70:0;   // segurando: o sprite continua em "andando" entre um passo e o próximo (sem piscar)
   if(side==='player'){moveStart=t0;moveFxUntil=moveStart+WALK_STEP_MS+extra;facing=d;px=x1;status.textContent='Passos '+stepsThisTurn+'/'+fbStepCap(side)}
@@ -3874,13 +3875,24 @@ function bindMoveBtn(el){
 }
 for(const id of ['mMoveL','mMoveR','moveL','moveR']){const el=document.getElementById(id);if(el)bindMoveBtn(el)}
 window.addEventListener('blur',dirRelease);document.addEventListener('visibilitychange',()=>{if(document.hidden)dirRelease()});
-// indicador de passos restantes (bolinhas acesas = passos que ainda dá para dar neste turno)
+// Same existing step budget, now shown beneath the local rider only while
+// a confirmed walking interpolation is active. Facing changes, knockback,
+// aiming, enemy turns and blocked input never reveal the indicator.
 let lastPips=-1;
 function renderSteps(){
   const cap=AUTH.v2&&AUTH.state?((AUTH.state.players.find(p=>p.slot===AUTH.state.my_slot)?.freeze_turns||0)>0?6:10):fbStepCap(uiSide()),sig=stepsThisTurn+'/'+cap;if(lastPips===sig)return;lastPips=sig;
   const left=Math.max(0,cap-stepsThisTurn);
-  for(const id of ['mPips','dPips']){const el=document.getElementById(id);if(!el)continue;if(el.children.length!==MAX_STEPS)el.innerHTML='<i></i>'.repeat(MAX_STEPS);[...el.children].forEach((c,k)=>c.classList.toggle('on',k<left))}
-  const l=document.getElementById('stepsLabel');if(l)l.textContent=stepsThisTurn+'/'+cap;
+  if(movementPips.children.length!==MAX_STEPS)movementPips.innerHTML='<i></i>'.repeat(MAX_STEPS);
+  [...movementPips.children].forEach((c,k)=>c.classList.toggle('on',k<left));
+}
+function syncMovementIndicator(now,offsetLeft,offsetTop,sx,sy){
+  const side=uiSide(),w=walkVis[side];
+  const moving=canAct()&&!aimPanel&&!aimDrag&&!sliderHeld&&!fallStart[side]&&!endShown&&
+    !!w&&w.step===true&&w.from!==w.to&&now>=w.start&&now<w.start+w.dur;
+  movementPips.classList.toggle('moving',moving);
+  if(!moving)return;
+  const b=charBox(side),x=offsetLeft+(b.x-CAM.x)*sx,y=offsetTop+(b.yb-CAM.y)*sy+7;
+  movementPips.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translateX(-50%)';
 }
 // ===================================================================================================================
 // V33: MULTIPLAYER ONLINE 1 contra 1 (Supabase Realtime: Broadcast + Presence). Cada jogador no seu aparelho.
@@ -5727,7 +5739,7 @@ function fbD2Mask(g){if(!g||g.width!==900||g.height!==470||g.format!=='byte-mask
   const x=p.x,dir=p.facing===-1?-1:1;
   if(old&&Math.abs(old.x-x)>.5&&Math.abs(old.x-x)<=60){
    const t0=performance.now(),dur=Math.max(260,Math.min(520,Math.abs(old.x-x)*38));
-   walkVis[side]={from:visX(side,old.x),to:x,start:t0,dur,chain:false};walkEnd[side]=t0+dur;
+   walkVis[side]={from:visX(side,old.x),to:x,start:t0,dur,chain:false,step:p.steps_used>old.steps_used};walkEnd[side]=t0+dur;
    if(side==='player'){moveStart=t0;moveFxUntil=t0+dur}else{enemyMoveStart=t0;enemyMoveFxUntil=t0+dur}
   }else if(!old||Math.abs(old.x-x)>60){walkVis[side]=null}
   if(side==='player'){px=x;facing=dir}else{ex=x;enemyFacing=dir}
@@ -6761,7 +6773,7 @@ function applyState(s,prev,snap=false){
     if(!snap&&old&&Math.abs(old.x-p.x)>.5&&Math.abs(old.x-p.x)<=60){
       const isWalk=prev.turn_no===s.turn_no&&p.steps_used>old.steps_used;
       if(isWalk&&p.steps_used===old.steps_used+1)fbQueueWalkVisual(sd,old.x,p.x,now);
-      else {const dur=isWalk?WALK_STEP_MS:clamp(Math.abs(old.x-p.x)*35,180,500);walkVis[sd]={from:visX(sd,old.x),to:p.x,start:now,dur,chain:false};walkEnd[sd]=now+dur;if(sd==='player'){moveStart=now;moveFxUntil=now+dur}else{enemyMoveStart=now;enemyMoveFxUntil=now+dur}}
+      else {const dur=isWalk?WALK_STEP_MS:clamp(Math.abs(old.x-p.x)*35,180,500);walkVis[sd]={from:visX(sd,old.x),to:p.x,start:now,dur,chain:false,step:isWalk};walkEnd[sd]=now+dur;if(sd==='player'){moveStart=now;moveFxUntil=now+dur}else{enemyMoveStart=now;enemyMoveFxUntil=now+dur}}
     }else if(!old||old.x!==p.x){walkVis[sd]=null;walkEnd[sd]=0;}
     hpR[sd]=p.hp;hpMax[sd]=p.max_hp;hpSetPct(sd);en[sd]=p.energy;poisonLeft[sd]=p.poison||0;aimDir[sd]=p.facing;fbFreeze[sd]=p.freeze_turns||0;
     if(sd==='player'){px=p.x;facing=p.facing;special=Math.floor(p.energy*3/100)}else{ex=p.x;enemyFacing=p.facing;enemySpecial=Math.floor(p.energy*3/100)}

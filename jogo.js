@@ -51,7 +51,7 @@ function stageOf(h,side,pilot){const name=side&&fbCryonSide(side)?'Cryon':h;retu
 function muzOff(name,side){if(name==='Zephy'&&fbZephyActive(side))return{dx:FB_ZEPHY_GEO.dx,dy:FB_ZEPHY_GEO.dy};if(name==='Lithorn'&&fbCryonActive(side))return{dx:FB_CRYON_GEO.dx,dy:FB_CRYON_GEO.dy};if(name==='Lithorn'&&fbLithornActive(side))return{dx:FB_LITHORN_GEO.dx,dy:FB_LITHORN_GEO.dy};if(name==='Ignarok'&&fbIgnarokActive(side))return{dx:FB_IGNAROK_GEO.dx,dy:FB_IGNAROK_GEO.dy};if(name==='Venex'&&fbVenexActive(side))return{dx:FB_VENEX_GEO.dx,dy:FB_VENEX_GEO.dy};const m=sprOf(name,side).muz;return{dx:m[0]*CHAR_SCALE*BATTLE_VIS,dy:m[1]*CHAR_SCALE*BATTLE_VIS}}   // V105: a boca do canhao acompanha o desenho 10% maior
 document.addEventListener('contextmenu',e=>{if(document.body.classList.contains('playing'))e.preventDefault()});
 let shotEventId=0,lastSpecialAward={player:-1,enemy:-1};
-let debrisFx=[],dustFx=[],debrisLast=0;   // V29: fragmentos e poeira da destruição do cenário
+let debrisFx=[],dustFx=[],terrainEmbers=[],debrisLast=0;   // V29: fragmentos e poeira da destruição do cenário
 /* Frontline: Ballistics — REGRAS APROVADAS (etapa 1)
  * Módulo PURO: não lê nem altera o jogo. Espelha as funções fb_math do Supabase (dano, defesa, acerto, altura, bomba, cura, energia, passo, maestria).
  * Arredondamento: Math.round (igual ao round() do Postgres para valores positivos).
@@ -395,7 +395,7 @@ const HERO_FILES={"Ignarok":["modular/ignarok_v01_atlas.png","modular/pilotos_v0
    // V35: CHAO = piso do mapa em uso
 const GM_W=WORLD_W,GM_H=470;   // V146: a mascara do piso cobre o MUNDO inteiro
 let GM=null,colTop=null;
-function scanCol(x){for(let y=0;y<GM_H-2;y++){if(GM[y*GM_W+x]&&GM[(y+1)*GM_W+x]&&GM[(y+2)*GM_W+x])return y}return 470}
+function scanCol(x){const mask=GM,w=GM_W,h=GM_H;for(let y=0;y<h-2;y++){const i=y*w+x;if(mask[i]&&mask[i+w]&&mask[i+w+w])return y}return 470}
 // MP10: remove only pixels next to a new cut that cannot be part of a 3x3 solid patch.
 function fbTrimCut(before,after,w,h,cx,cy,rx,ry){
  const out=[],x0=Math.max(2,Math.floor(cx-rx-2)),x1=Math.min(w-3,Math.ceil(cx+rx+2)),y0=Math.max(2,Math.floor(cy-ry-2)),y1=Math.min(h-3,Math.ceil(cy+ry+2));
@@ -553,7 +553,7 @@ function selectHero(h){if(!online&&selectionPhase==='player'){PIL.player=myPilot
 function enterBattle(){const t=pbToken;(mapReadyP||Promise.resolve(false)).then(ok=>{if(t===pbToken&&ok&&curMapId===mapFinalId){pbHideCount();prebattle.classList.add('hidden');prebattle.classList.remove('go');pbLocalActions(false);enterBattleNow()}})}
 function enterBattleNow(){game.classList.remove('hidden');document.body.classList.add('playing');reset();status.textContent=online?'Partida online':'Sua vez · IA com precisão aproximada de 75%';startMatchIntro();NET.battleOn=online;if(!drawStarted){drawStarted=true;draw()}try{v46Enter()}catch(_){}}
 function backSelect(){FB_CRYON_VIS.sides={player:false,enemy:false};FB_CRYON_VIS.compare=false;if(AUTH.on){authLeave();return}if(online)netLeave();matchToken++;pbClear();prebattle.classList.add('hidden');sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');selection.classList.add('hidden');modeScreen.classList.remove('hidden');selectionPhase='player';cancelAnimationFrame(raf)}
-function reset(){movementPips.classList.remove('moving');try{v46Reset()}catch(_){}turnNo=0;walkEnd={player:0,enemy:0};holdState.dir=0;if(!online){soloWindSeed=1+Math.floor(gameRng()*2147483646);soloWindTurn=1;wind=0;}debrisFx=[];dustFx=[];kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');const scenario=fbCen05Stage();px=scenario?scenario.m.spawns[0]:wxMap(135);ex=scenario?scenario.m.spawns[1]:wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
+function reset(){movementPips.classList.remove('moving');try{v46Reset()}catch(_){}turnNo=0;walkEnd={player:0,enemy:0};holdState.dir=0;if(!online){soloWindSeed=1+Math.floor(gameRng()*2147483646);soloWindTurn=1;wind=0;}debrisFx=[];dustFx=[];terrainEmbers=[];debrisLast=0;fbVolcanicSeed=0x53a72b1d;kFx=[];boomFx=[];quakeFx=[];burstFx=[];resetPose();initPlatforms();turnFired=false;fellSide='';fallStart={player:0,enemy:0};stopTurnClock();hideEndScreen();gameOver=false;defeatFxTriggered=false;walkVis={player:null,enemy:null};arenaToast.classList.remove('show');const scenario=fbCen05Stage();px=scenario?scenario.m.spawns[0]:wxMap(135);ex=scenario?scenario.m.spawns[1]:wxMap(745);php=ehp=100;try{hpInit()}catch(_){}turn='player';try{camSnap()}catch(_){}shot=null;power=0;charging=false;aimPanel=false;aimDrag=null;bombs=[];bombRun=null;emoFx=[];setPower(0);facing=1;aimDir.player=1;aimDir.enemy=-1;damageFx=[];hitFx=[];hpBarUntil={player:0,enemy:0};craters=[];aimLock=false;lastAim.player=lastAim.enemy=null;lastImpact.player=lastImpact.enemy=null;terrainLayer=null;poisonClouds=[];FOG.ends=0;FOG.last=-1;hitReact=null;shakeUntil=0;moveFxUntil=0;moveStart=0;moveBob=0;special=0;enemySpecial=0;attackMode='normal';aimGuideUntil=0;recoilStart=0;recoilPower=0;recoilShooter='';recoilAttack='normal';stepsThisTurn=0;aiMovingUntil=0;aiMoveStart=0;aiMoveFrom=ex;aiMoveTo=ex;enemyMoveFxUntil=0;enemyMoveStart=0;enemyFacing=-1;aiSpecial=0;lastSpecialAward={player:-1,enemy:-1};if(keepItemsOnce){keepItemsOnce=false;resetItemFx()}else drawItems();update();}
 function windUI(){   // V77: atualiza o indicador de vento (direção, força, cor, velocidade das rajadas e medidor)
   const w=+wind||0,m=Math.abs(w),box=document.getElementById('hudWind');if(!box)return;
   const lv=m<.1?0:m<1?1:m<1.8?2:m<2.4?3:4,words=['CALMO','BRISA','MODERADO','FORTE','TEMPESTADE'];
@@ -572,31 +572,81 @@ let terrainLayer=null,terrainLayerHasImage=false,terrainCutCount=0;
 let terrainOriginalMask=null,terrainFinishCache=null;
 // A profundidade é apenas gráfica: nunca expande a máscara física.
 const CRATER_RIM=10,CRATER_TINT={caldeira:[178,118,89],cryon:[162,219,238],venex:[143,150,95],lithorn:[217,188,142],zephy:[176,188,224]};
-function fbCraterEdges(original,current,w,h){
-  if(!original||!current||original.length!==current.length||current.length!==w*h)return null;
-  const edge=new Uint8Array(w*h),rim=CRATER_RIM,queue=[];
-  function removed(i){return original[i]&&!current[i]}
-  for(let i=0;i<current.length;i++)if(current[i]){
-    const x=i%w;
-    if((x>0&&removed(i-1))||(x<w-1&&removed(i+1))||(i>=w&&removed(i-w))||(i+w<current.length&&removed(i+w))){edge[i]=rim;queue.push(i)}
+// EXC07.2: the approved volcanic material is a wider, purely visual cut face.
+// The existing finish remains unchanged in the other four arenas until their material is approved.
+const CRATER_BASALT_RIM=24;
+function fbCraterMaterialRim(kind){return kind==='caldeira'?CRATER_BASALT_RIM:CRATER_RIM}
+// Bind the numerical intrinsics once; the material pass is a hot, per-pixel loop.
+const craterImul=Math.imul,craterFloor=Math.floor,craterSin=Math.sin,craterMin=Math.min,craterMax=Math.max,craterRound=Math.round;
+function fbCraterHash(x,y){
+  let n=craterImul(x+23,374761393)^craterImul(y+47,668265263);
+  n=craterImul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
+}
+function fbBasaltFace(data,p,x,y,d){
+  // Staggered angular plates run along the cut, not across the empty cavity.
+  // Warp the depth coordinate by coherent world-space noise to break a uniform ring.
+  const t=(x%13+13)%13/13,cell=craterFloor(x/13);
+  const warp=(fbCraterHash(cell,9)*(1-t)+fbCraterHash(cell+1,9)*t-.5)*4;
+  const z=d+warp,band=craterFloor((z+1)/7),shift=band%2?6:0;
+  const xx=x+.29*y+shift+1.9*craterSin(y*.24+band);
+  const block=craterFloor(xx/13),u=xx-block*13,stone=fbCraterHash(block,band);
+  const seam=craterMin(u,13-u),v=(z+1)-band*7;
+  // Three distinct planes: fractured lip, deep shadowed face, and warmer inner strata.
+  const facet=(u/13<.42?.14:-.07)+(stone-.5)*.30+(fbCraterHash(x,y)-.5)*.055;
+  let tone,blend,shade;
+  if(d<2){tone=[161,111,169];blend=.25+stone*.32;shade=.89+facet}
+  else if(d<6){tone=[53,29,64];blend=.57;shade=.74+facet}
+  else if(d<13){tone=[110,72,116];blend=.38+stone*.18;shade=.88+facet}
+  else{tone=[82,49,95];blend=.32;shade=.96+facet}
+  const joint=(seam<.8&&d>=2)||(v<.8&&d>3&&stone>.25);
+  if(joint){tone=[33,17,42];blend=.61;shade=.72}
+  // Broken, narrow incandescent veins embedded within the surviving solid texture.
+  // Separate bright core and softer orange shoulder; never fill removed alpha.
+  const along=x+.38*y,seg=craterFloor(along/14),local=along-seg*14;
+  const hot=fbCraterHash(seg,31),veinAt=9+warp+2.8*craterSin(along*.185)+(hot-.5)*2,delta=Math.abs(d-veinAt);
+  const veinRun=hot>.28&&local>1.5&&local<12.6;
+  const branch=seam<.65&&d>=10&&d<=15&&stone>.78&&hot>.55;
+  if((veinRun&&delta<1.7)||branch){
+    const core=delta<.65||branch;
+    tone=core?[249,144,41]:[172,48,25];blend=core?.84:.57;shade=1;
   }
+  // Fade the material into the existing art instead of leaving a rectangular patch.
+  const falloff=d<17?1:craterMax(0,(CRATER_BASALT_RIM-d)/7);
+  for(let c=0;c<3;c++){
+    const src=data[p+c],paint=craterMin(255,craterMax(0,src*shade*(1-blend)+tone[c]*blend));
+    data[p+c]=craterRound(src+(paint-src)*falloff);
+  }
+}
+function fbCraterEdges(original,current,w,h,kind){
+  if(!original||!current||original.length!==current.length||current.length!==w*h)return null;
+  const edge=new Uint8Array(w*h),rim=fbCraterMaterialRim(kind),queue=[];
   function add(i,k){if(current[i]&&!edge[i]){edge[i]=k;queue.push(i)}}
-  for(let head=0;head<queue.length;head++){const i=queue[head],k=edge[i]-1,x=i%w;if(!k)continue;
+  // Seed from actual REMOVED pixels only. The same multi-source distance field,
+  // with fewer neighborhood checks on large intact maps.
+  for(let i=0;i<current.length;i++)if(original[i]&&!current[i]){
+    const x=i%w;
+    if(x>0)add(i-1,rim);if(x<w-1)add(i+1,rim);if(i>=w)add(i-w,rim);if(i+w<current.length)add(i+w,rim);
+  }
+  let x0=w,y0=h,x1=-1,y1=-1;
+  for(let head=0;head<queue.length;head++){const i=queue[head],x=i%w,y=(i/w)|0,k=edge[i]-1;
+    if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+    if(!k)continue;
     if(x>0)add(i-1,k);if(x<w-1)add(i+1,k);if(i>=w)add(i-w,k);if(i+w<current.length)add(i+w,k);
   }
-  return {edge,queue};
+  return {edge,queue,rim,bounds:queue.length?{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1}:null};
 }
-function fbCraterFinishPixels(data,original,current,w,h,kind,edges){
-  const e=edges||fbCraterEdges(original,current,w,h);if(!e)return false;
+function fbCraterFinishPixels(data,original,current,w,h,kind,edges,region){
+  const e=edges||fbCraterEdges(original,current,w,h,kind);if(!e)return false;
   const tint=CRATER_TINT[kind]||[177,150,113];let changed=false;
-  for(const i of e.queue){const p=i*4;if(!data[p+3])continue;
-    const x=i%w,y=Math.floor(i/w),k=e.edge[i],d=CRATER_RIM-k;
+  for(const i of e.queue){const x=i%w,y=craterFloor(i/w),p=region?((y-region.y)*region.w+x-region.x)*4:i*4;if(!data[p+3])continue;
+    const k=e.edge[i],d=e.rim-k;
+    if(kind==='caldeira'){fbBasaltFace(data,p,x,y,d);changed=true;continue}
     // Irregular facets follow the local rock texture; preserve the entire alpha channel.
-    const grain=((Math.imul(x>>1,374761393)^Math.imul(y>>1,668265263))>>>0)%13/12;
-    const facet=((Math.imul(x>>3,83492791)^Math.imul(y>>2,19349663))>>>0)%7/6;
-    const shade=d===0?.72:d===1?.43:d===2?.52:d===3?.61:Math.min(1,.64+(d-3)*.060);
+    const grain=((craterImul(x>>1,374761393)^craterImul(y>>1,668265263))>>>0)%13/12;
+    const facet=((craterImul(x>>3,83492791)^craterImul(y>>2,19349663))>>>0)%7/6;
+    const shade=d===0?.72:d===1?.43:d===2?.52:d===3?.61:craterMin(1,.64+(d-3)*.060);
     const light=d===0?.44:d===1?.05:d===2?.09:.05*(k/CRATER_RIM);
-    for(let ch=0;ch<3;ch++)data[p+ch]=Math.round(Math.min(255,data[p+ch]*(shade+(grain-.5)*.09+(facet-.5)*.12*(k/CRATER_RIM))*(1-light)+tint[ch]*light));
+    for(let ch=0;ch<3;ch++)data[p+ch]=craterRound(craterMin(255,data[p+ch]*(shade+(grain-.5)*.09+(facet-.5)*.12*(k/CRATER_RIM))*(1-light)+tint[ch]*light));
     changed=true;
   }return changed;
 }
@@ -606,12 +656,15 @@ function fbFinishedTerrain(){
   if(terrainFinishCache?.layer===terrainLayer&&terrainFinishCache.count===terrainCutCount)return terrainFinishCache.canvas;
   let canvas=terrainLayer,foreground=null;
   try{
-    const edges=fbCraterEdges(terrainOriginalMask,GM,GM_W,GM_H);
+    const edges=fbCraterEdges(terrainOriginalMask,GM,GM_W,GM_H,scenario.m.kind);
     function finish(src){
       if(!src||!edges?.queue.length)return src;
-      const im=src.getContext('2d').getImageData(0,0,GM_W,GM_H);
-      if(!fbCraterFinishPixels(im.data,terrainOriginalMask,GM,GM_W,GM_H,scenario.m.kind,edges))return src;
-      const c=document.createElement('canvas');c.width=GM_W;c.height=GM_H;c.getContext('2d').putImageData(im,0,0);return c;
+      // Read back only the damaged rectangle; the unchanged artwork is copied as a raster.
+      // A full-width accumulated cut is still bounded vertically by the actual cut edge.
+      const r=edges.bounds,im=src.getContext('2d').getImageData(r.x,r.y,r.w,r.h);
+      if(!fbCraterFinishPixels(im.data,terrainOriginalMask,GM,GM_W,GM_H,scenario.m.kind,edges,r))return src;
+      const c=document.createElement('canvas');c.width=GM_W;c.height=GM_H;const g=c.getContext('2d');
+      g.drawImage(src,0,0);g.putImageData(im,r.x,r.y);return c;
     }
     canvas=finish(terrainLayer);foreground=finish(scenario.foreground);
   }catch(_){canvas=terrainLayer;foreground=null}
@@ -653,9 +706,16 @@ function buildTerrainLayer(){
   tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
   if(ready)tc.drawImage(groundImg,CHAO.x,CHAO.y,CHAO.w,CHAO.h);
   else{tc.fillStyle='#5d7f38';tc.fillRect(CHAO.x,CHAO.y+30,CHAO.w,60)}
-  GM=new Uint8Array(GM_W*GM_H);colTop=new Float32Array(GM_W+1);
-  const bin=atob(CHAO.mask);
-  for(let y=0;y<CHAO.h;y++){const gy=CHAO.y+y;if(gy<0||gy>=GM_H)continue;for(let x=0;x<CHAO.w;x++){const gx=CHAO.x+x;if(gx<0||gx>=GM_W)continue;const i=y*CHAO.w+x;GM[gy*GM_W+gx]=(bin.charCodeAt(i>>3)>>(7-(i&7)))&1}}
+  colTop=new Float32Array(GM_W+1);
+  // The active CEN05 stage already decoded this exact same immutable map mask.
+  // Copy it (never share the mutable collision array); retain the legacy decoder
+  // if identity or dimensions do not match.
+  if(scenario?.m.chao===CHAO&&scenario.initial?.length===GM_W*GM_H&&CHAO.x===0&&CHAO.y===0&&CHAO.w===GM_W&&CHAO.h===GM_H){
+    GM=scenario.initial.slice();
+  }else{
+    GM=new Uint8Array(GM_W*GM_H);const bin=atob(CHAO.mask);
+    for(let y=0;y<CHAO.h;y++){const gy=CHAO.y+y;if(gy<0||gy>=GM_H)continue;for(let x=0;x<CHAO.w;x++){const gx=CHAO.x+x;if(gx<0||gx>=GM_W)continue;const i=y*CHAO.w+x;GM[gy*GM_W+gx]=(bin.charCodeAt(i>>3)>>(7-(i&7)))&1}}
+  }
   // V56: a máscara da Selva agora é a própria linha de pisada (sem arbustos); o filtro da V55 foi removido.
   for(let x=0;x<GM_W;x++)colTop[x]=scanCol(x);colTop[GM_W]=colTop[GM_W-1];
   terrainOriginalMask=GM.slice();terrainFinishCache=null;
@@ -668,25 +728,34 @@ function buildTerrainLayer(){
 // ===== V29: FRAGMENTOS NA DESTRUIÇÃO DO CENÁRIO =====
 // Toda vez que um pedaço do chão (ou de uma ilha) é destruído, por QUALQUER tipo de disparo, ele se despedaça: pedaços recortados da PRÓPRIA textura do cenário
 // (com a grama em cima) voam para fora e para cima, giram, caem com gravidade, quicam no chão e somem; mais uma nuvem de poeira.
-const DEBRIS_GRAV=.22,DEBRIS_MAX=260;
-function spawnChunks(src,solid,c,ox,oy,mult){
+const DEBRIS_GRAV=.22,DEBRIS_MAX=260,EMBER_MAX=64;
+let fbVolcanicSeed=0x53a72b1d;
+function fbVolcanicRandom(){let n=fbVolcanicSeed;n^=n<<13;n^=n>>>17;n^=n<<5;fbVolcanicSeed=n;return (n>>>0)/4294967296}
+function fbVolcanicStage(){return fbCen05Stage()?.m.kind==='caldeira'}
+function spawnChunks(src,solid,c,ox,oy,mult,volcanic=false){
   // src = textura ANTES do corte | solid(lx,ly) = o ponto é sólido? | c = {x,y,r} da cratera (coordenadas do src) | ox,oy = posição do src no cenário
   try{
     const R=c.r,B=c.bowl?bowlDims(c):null,rx=B?B.hw:R,ry=B?Math.max(B.up,B.d):R,pad=Math.ceil(Math.max(rx,ry)+R*.6+4),bx=Math.max(0,Math.floor(c.x-pad)),by=Math.max(0,Math.floor(c.y-pad)),bw=Math.min(src.width-bx,pad*2),bh=Math.min(src.height-by,pad*2);
     if(bw<4||bh<4)return;
     const snap=document.createElement('canvas');snap.width=bw;snap.height=bh;snap.getContext('2d').drawImage(src,bx,by,bw,bh,0,0,bw,bh);
-    const Rn=Math.random,now=performance.now(),n=Math.min(28,Math.round((9+R*.5)*(mult||1)));let made=0;
+    const Rn=volcanic?fbVolcanicRandom:Math.random,now=performance.now(),n=Math.min(volcanic?24:28,Math.round((9+R*.5)*(mult||1)*(volcanic?Math.max(.55,PERF.k):1)));let made=0;
     for(let t=0;t<n*5&&made<n;t++){
       const a=Rn()*Math.PI*2,d=Math.sqrt(Rn()),lx=c.x+Math.cos(a)*d*rx,ly=c.y+Math.sin(a)*d*(B?(Math.sin(a)<0?B.up:B.d):R);
       if(!solid(Math.floor(lx),Math.floor(ly)))continue;
-      const sz0=Math.max(2,Math.min(18,R*(.13+Rn()*.32))),k=5+((Rn()*3)|0),off=Rn()*6.28,pts=[];
+      const sz0=Math.max(2,Math.min(volcanic?12:18,R*(volcanic?(.045+Rn()*.25):(.13+Rn()*.32)))),k=5+((Rn()*3)|0),off=Rn()*6.28,pts=[];
       for(let i=0;i<k;i++){const ang=off+i/k*6.283+(Rn()-.5)*.5,rr=sz0*(.62+Rn()*.38);pts.push([Math.cos(ang)*rr,Math.sin(ang)*rr])}
       const sz=Math.ceil(sz0*2+4),fc=document.createElement('canvas');fc.width=fc.height=sz;const g=fc.getContext('2d');
       g.translate(sz/2,sz/2);g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
       g.save();g.clip();g.drawImage(snap,-(lx-bx),-(ly-by));g.restore();
       g.globalCompositeOperation='source-atop';g.lineWidth=1.3;g.lineJoin='round';g.strokeStyle='rgba(38,22,10,.7)';g.stroke();   // contorno só sobre pixels sólidos (sem borda no ar)
-      const dx=lx-c.x,dy=ly-c.y,dist=Math.max(1,Math.hypot(dx,dy)),sp=1.6+Rn()*4.3;
-      debrisFx.push({img:fc,sz,s:sz0,x:lx+ox,y:ly+oy,vx:dx/dist*sp+(Rn()-.5),vy:dy/dist*sp*.7-(2.8+Rn()*3.6),rot:Rn()*6.28,vr:(Rn()-.5)*.34,start:now,life:1500+Rn()*900,bounces:0,rest:false});made++;
+      if(volcanic){
+        // Retain the actual floor texture, then reveal a broken basalt face on the fragment.
+        g.fillStyle='rgba(53,26,61,.28)';g.fill();
+        if(Rn()>.40){g.strokeStyle='rgba(242,115,38,.88)';g.lineWidth=Math.max(.7,sz0*.10);g.beginPath();
+          g.moveTo(-sz0*.8,sz0*.15);g.lineTo(-sz0*.2,-sz0*.12);g.lineTo(sz0*.1,sz0*.12);g.lineTo(sz0*.75,-sz0*.36);g.stroke()}
+      }
+      const dx=lx-c.x,dy=ly-c.y,dist=Math.max(1,Math.hypot(dx,dy)),sp=volcanic?1.9+Rn()*3.7:1.6+Rn()*4.3;
+      debrisFx.push({img:fc,sz,s:sz0,x:lx+ox,y:ly+oy,vx:dx/dist*sp+(Rn()-.5),vy:dy/dist*sp*.7-(volcanic?2.4+Rn()*3.0:2.8+Rn()*3.6),rot:Rn()*6.28,vr:(Rn()-.5)*.34,start:now,life:volcanic?950+Rn()*650:1500+Rn()*900,volcanic,bounces:0,rest:false});made++;
     }
     if(debrisFx.length>DEBRIS_MAX)debrisFx.splice(0,debrisFx.length-DEBRIS_MAX);
   }catch(_){}
@@ -695,6 +764,49 @@ function spawnDust(x,y,r,color=[150,115,75]){
   const Rn=Math.random,now=performance.now();
   for(let i=0;i<(r>=30?10:7);i++)dustFx.push({x:x+(Rn()-.5)*r*1.2,y:y+(Rn()-.5)*r*.6,vx:(Rn()-.5)*1.25,vy:-(.35+Rn()*.85),r0:r*.22,r1:r*(.68+Rn()*.45),color,start:now,life:520+Rn()*380});
   if(dustFx.length>60)dustFx.splice(0,dustFx.length-60);
+}
+// Local material effects are tied to actual removed pixels, never to the damage radius.
+function fbVolcanicBurst(src,removed,c){
+  if(!src||!Number.isFinite(c.x)||!Number.isFinite(c.y)||!(c.r>0))return;
+  const R=fbVolcanicRandom,now=performance.now(),q=Math.max(.55,Math.min(1,PERF.k||1)),r=Math.min(55,c.r);
+  spawnChunks(src,removed,c,0,0,1,true);
+  const n=Math.round((r>=30?12:8)*q);
+  for(let i=0;i<n;i++){
+    const dir=R()<.5?-1:1;
+    dustFx.push({volcanic:true,hot:i%4===0,x:c.x+(R()-.5)*r*.96,y:c.y+(R()-.5)*r*.22,
+      vx:dir*(.22+R()*.74),vy:-.26-R()*.86,r0:Math.max(5,r*.20),r1:r*(.48+R()*.35),start:now,life:520+R()*420});
+  }
+  const en=Math.round((r>=30?22:13)*q);
+  for(let i=0;i<en;i++){
+    const angle=-Math.PI/2+(R()-.5)*2.4,speed=1.1+R()*3.6;
+    terrainEmbers.push({x:c.x+(R()-.5)*r*.75,y:c.y+(R()-.5)*7,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+      size:1.3+R()*1.7,start:now,life:330+R()*520,spin:R()*6.28});
+  }
+  if(dustFx.length>60)dustFx.splice(0,dustFx.length-60);
+  if(terrainEmbers.length>EMBER_MAX)terrainEmbers.splice(0,terrainEmbers.length-EMBER_MAX);
+}
+function fbVolcanicRemovedGroups(before,after,w,h){
+  if(!before||!after||before.length!==w*h||after.length!==w*h)return [];
+  const cols=new Uint32Array(w),tops=new Int32Array(w),bottoms=new Int32Array(w);tops.fill(h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(before[i]&&!after[i]){cols[x]++;tops[x]=Math.min(tops[x],y);bottoms[x]=Math.max(bottoms[x],y)}}
+  const groups=[];let g=null;
+  for(let x=0;x<w;x++)if(cols[x]){
+    if(!g||x-g.right>8){g={left:x,right:x,count:0,weight:0,top:h,bottom:0};groups.push(g)}
+    g.right=x;g.count+=cols[x];g.weight+=x*cols[x];g.top=Math.min(g.top,tops[x]);g.bottom=Math.max(g.bottom,bottoms[x]);
+  }
+  return groups.sort((a,b)=>b.count-a.count).slice(0,3).map(g=>({x:g.weight/g.count,y:g.top+Math.min(12,(g.bottom-g.top)*.30),r:Math.max(8,Math.min(55,(g.right-g.left+1)*.48)),count:g.count}));
+}
+function fbVolcanicMaskDebris(src,before,after,crater=null){
+  if(!src||!before||!after||before.length!==GM_W*GM_H||after.length!==before.length)return;
+  const removed=(x,y)=>x>=0&&x<GM_W&&y>=0&&y<GM_H&&before[y*GM_W+x]&&!after[y*GM_W+x];
+  if(crater){
+    const bounds=crater.bowl?bowlDims(crater):null,rx=bounds?bounds.hw:crater.r,ry=bounds?Math.max(bounds.up,bounds.d):crater.r;
+    const x0=Math.max(0,Math.floor(crater.x-rx-3)),x1=Math.min(GM_W-1,Math.ceil(crater.x+rx+3));
+    const y0=Math.max(0,Math.floor(crater.y-ry-3)),y1=Math.min(GM_H-1,Math.ceil(crater.y+ry+3));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(removed(x,y)){fbVolcanicBurst(src,removed,crater);return}
+    return; // no new cut: no material particles
+  }
+  for(const c of fbVolcanicRemovedGroups(before,after,GM_W,GM_H))fbVolcanicBurst(src,removed,c);
 }
 function spawnTerrainDebris(c){   // chamado ANTES de a cratera ser cortada do chão
   if(terrainLayer&&GM)spawnChunks(terrainLayer,(lx,ly)=>lx>=0&&ly>=0&&lx<GM_W&&ly<GM_H&&GM[ly*GM_W+lx],c,0,0,1);
@@ -707,8 +819,21 @@ function drawDebrisFx(){
   if(!fxCx)return;const g=fxCx,now=performance.now(),f=Math.min(3,Math.max(.2,debrisLast?(now-debrisLast)/16.667:1));debrisLast=now;
   if(dustFx.length){
     dustFx=dustFx.filter(d=>now-d.start<d.life);
-    for(const d of dustFx){const e=(now-d.start)/16.667,u=(now-d.start)/d.life,x=d.x+d.vx*e,y=d.y+d.vy*e,r=d.r0+(d.r1-d.r0)*Math.sqrt(u),a=Math.min(1,u*9)*(1-u)*.68,gr=g.createRadialGradient(x,y,0,x,y,r);
+    for(const d of dustFx){const e=(now-d.start)/16.667,u=Math.max(0,(now-d.start)/d.life),x=d.x+d.vx*e,y=d.y+d.vy*e,r=d.r0+(d.r1-d.r0)*Math.sqrt(u),a=Math.min(1,u*9)*(1-u)*.68;
+      if(d.volcanic){const rgb=d.hot?'161,81,60':'74,59,83';
+        g.save();g.globalAlpha=a*.86;g.drawImage(gradSprite('volcanic-ash-'+rgb,[[0,'rgba('+rgb+',.95)'],[.42,'rgba('+rgb+',.58)'],[1,'rgba('+rgb+',0)']]),x-r,y-r,r*2,r*2);g.restore();continue}
+      const gr=g.createRadialGradient(x,y,0,x,y,r);
       const rgb=(d.color||[150,115,75]).join(',');gr.addColorStop(0,'rgba('+rgb+','+a.toFixed(3)+')');gr.addColorStop(.44,'rgba('+rgb+','+(a*.6).toFixed(3)+')');gr.addColorStop(1,'rgba('+rgb+',0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.2832);g.fill()}
+  }
+  if(terrainEmbers.length){
+    terrainEmbers=terrainEmbers.filter(e=>now-e.start<e.life);
+    g.save();g.lineCap='round';
+    for(const e of terrainEmbers){
+      const age=Math.max(0,now-e.start),u=age/e.life,t=age/16.667,x=e.x+e.vx*t,y=e.y+e.vy*t+.035*t*t;
+      const alpha=(1-u)*Math.min(1,age/35);if(alpha<=0)continue;
+      g.globalAlpha=alpha;g.strokeStyle='#b94a24';g.lineWidth=e.size*1.6;g.beginPath();g.moveTo(x-e.vx*1.8,y-(e.vy+.07*t)*1.8);g.lineTo(x,y);g.stroke();
+      g.fillStyle=u<.30?'#ffd27a':'#f58135';g.fillRect(x-e.size*.45,y-e.size*.45,e.size,e.size);
+    }g.restore();
   }
   if(!debrisFx.length)return;
   const alive=[];
@@ -729,9 +854,12 @@ function addCrater(x,y,power=1,rOverride=0){
   const r=rOverride>0?rOverride:Math.max(26*CHAR_SCALE,Math.min(66*CHAR_SCALE,36*CHAR_SCALE*power)),cx0=Math.max(r*.5,Math.min(WORLD_W-r*.5,x));
   const c={x:cx0,y:Math.min(470,y),r};if(fbBalanceActive())c.bal=true;
   if(r>=8&&(!GM||y>=ground(cx0)-6))c.bowl=true;   // V135: tigela rasa e larga; se o impacto foi ACIMA do chao (barriga de saliencia) mantem o circulo
-  spawnTerrainDebris(c);craters.push(c);
+  const volcanic=fbVolcanicStage()&&!!terrainLayer&&!!GM,before=volcanic?GM.slice():null;
+  if(!volcanic)spawnTerrainDebris(c);craters.push(c);
   if(!terrainLayer)buildTerrainLayer();
-  else{const tc=terrainLayer.getContext('2d'),scenario=fbCen05Stage();if(!scenario)carveCrater(tc,c);carveMask(c,tc);if(scenario)FrontlineCenarios.syncRemoved(scenario,tc,GM);terrainCutCount=craters.length}
+  else{const tc=terrainLayer.getContext('2d'),scenario=fbCen05Stage();if(!scenario)carveCrater(tc,c);carveMask(c,tc);
+    if(volcanic&&before){try{fbVolcanicMaskDebris(terrainLayer,before,GM,c)}catch(e){logErr('basalto-fragmentos',e)}}
+    if(scenario)FrontlineCenarios.syncRemoved(scenario,tc,GM);terrainCutCount=craters.length}
 }
 function drawTerrainLayer(){
   const ready=groundImg.complete&&groundImg.naturalWidth>0;
@@ -2012,6 +2140,22 @@ function fbCryonPaint(hv,el,info){
 }
 // MP08: carregar todos os atlases antes das transições de tela; card atual cobre qualquer falha.
 fbZephyWarm();fbVenexWarm();fbIgnarokWarm();fbLithornWarm();fbCryonWarm(true);
+// EXC07.3: a brief, bounded visual descent on a new terrain revision.
+const fbSettleState={player:null,enemy:null};
+function fbTerrainSettle(side,name,x,y,now,moving,blocked,layer,revision,epoch){
+  const prev=fbSettleState[side],fresh=!prev||prev.epoch!==epoch||now<prev.t||now-prev.t>250;
+  const cancel=blocked||moving||name==='Zephy'||y>=FALL_Y||!Number.isFinite(y)||!Number.isFinite(x);
+  let start=0,drop=0;
+  if(!fresh&&!cancel&&Math.abs(x-prev.x)<.75){
+    if(prev.layer!==layer||prev.revision!==revision){
+      const delta=y-prev.y;
+      if(delta>=2&&delta<=45){start=now;drop=Math.min(26,delta)}
+    }else if(prev.drop>0&&now-prev.start<170){start=prev.start;drop=prev.drop}
+  }
+  fbSettleState[side]={epoch,layer,revision,x,y,t:now,start,drop};
+  const t=drop?Math.max(0,Math.min(1,(now-start)/170)):1;
+  return -drop*(1-t*t*(3-2*t));
+}
 function syncDomCharacters(){
  const offsetLeft=cv.offsetLeft,offsetTop=cv.offsetTop,rect=cv.getBoundingClientRect(),sx=rect.width/cv.width*CAM.z,sy=rect.height/cv.height*CAM.z,S=CHAR_SCALE,now=performance.now();
  const setSrc=(el,file)=>{if(!el.src.endsWith(file))el.src=file};
@@ -2021,8 +2165,11 @@ function syncDomCharacters(){
     const hv=HERO_CV[tkey],cn='domSprite'+(moving?' walking':'');
     const grounded=!!fbCen05Stage()&&name!=='Zephy';if(grounded){if(hv.dataset.fbContact!=='1')hv.dataset.fbContact='1'}else if(hv.dataset.fbContact)delete hv.dataset.fbContact;
     if(el.className!==cn)el.className=cn;if(hv.className!==cn)hv.className=cn;
-    const w=sp.w*S*sx*BATTLE_VIS,h=sp.h*S*sy*BATTLE_VIS,yb=y+sp.pb*S;
     const side=(tkey==='p'?'player':'enemy'),A=HA[tkey];
+    const aiming=turn===side&&(aimPanel||aimDrag||charging||sliderHeld||status.textContent==='IA mirando...');
+    const blocked=!fbCen05Stage()||aiming||!!shot||!!walkVis[side]||!!fallStart[side]||!!DEFS[side]||gameOver||endShown;
+    y+=fbTerrainSettle(side,name,x,y-5*S,now,moving,blocked,terrainLayer,terrainCutCount,fbContactEpoch);
+    const w=sp.w*S*sx*BATTLE_VIS,h=sp.h*S*sy*BATTLE_VIS,yb=y+sp.pb*S;
     if(fbCryonPaint(hv,el,{x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop})){if(moving)gaitFrame(tkey,x,true,name);return;}
     if(fbLithornPaint(hv,el,{x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop})){if(moving)gaitFrame(tkey,x,true,name);return;}
     if(fbIgnarokPaint(hv,el,{x,y,name,face,moving,tkey,side,slope,now,sx,sy,offsetLeft,offsetTop})){if(moving)gaitFrame(tkey,x,true,name);return;}
@@ -6768,7 +6915,10 @@ window.fbV2Floor=function(g){
   for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x;if(!GM[i]||!d[i*4+3])continue;if(removed[i-1]||removed[i+1]||removed[i-W]||removed[i+W]||removed[i-2]||removed[i+2]||removed[i-2*W]||removed[i+2*W]){d[i*4]*=.68;d[i*4+1]*=.58;d[i*4+2]*=.48}}
   g.putImageData(im,0,0);
 };
-function applyTerrain(){
+function applyTerrain(presentCut=false){
+  if(presentCut&&fbVolcanicStage()&&terrainLayer&&GM&&L.floor){
+    try{fbVolcanicMaskDebris(terrainLayer,GM,L.floor)}catch(e){logErr('basalto-replay',e)}
+  }
   L.renderFloor=L.floor;initPlatforms();const covered=new Uint8Array(N);
   for(const p of platforms){
     const originalAlpha=p.alpha,m=new Uint8Array(p.w*p.h),removed=new Uint8Array(m.length);let total=0;
@@ -6911,7 +7061,7 @@ function eventImpact(a,event,p,source,storm,index){
   else if(source==='Cryon'&&!fbVfxHas(source)){try{addHitBurst(x,y,'Zephy')}catch(_){}}
   else if(sp&&source==='Venex'&&!fbVfxHas('Venex')){try{addHitBurst(x,y,'Venex')}catch(_){}}
   if(!fbVfxHas(source))hitFx.push({x,y,start:now,heavy:sp,k:source==='Ignarok'?KAELEN_FX:1});
-  if((type==='terrain'||type==='platform')&&!(sp&&(source==='Venex'||source==='Zephy')))try{spawnTerrainDebris({x,y,r:sp?45:25})}catch(_){}
+  if((type==='terrain'||type==='platform')&&!(sp&&(source==='Venex'||source==='Zephy'))&&!fbVolcanicStage())try{spawnTerrainDebris({x,y,r:sp?45:25})}catch(_){}
  }
  let hit=false;const fatal=fatalTarget(event);if(fatal)triggerDefeatFx();if(L.terminalFall&&event.targets?.some(t=>t.slot===L.terminalFall&&t.hp<=0)&&!fellSide){fellSide=side(L.terminalFall);fallStart[fellSide]=now;hpBarUntil[fellSide]=0}
  for(const t of event.targets||[]){
@@ -6987,7 +7137,7 @@ async function ingestNow(r,recovery=false){
   }
   if(L.phase==='prebattle'){if(!L.pre)prebattleShow(r.state);else AUTH.state={...r.state,my_slot:L.slot,phase:'prebattle'}}
   else if(L.phase==='battle'||L.phase==='finished'&&(L.started||r.state.reason!=='prebattle_cancelled'&&r.state.reason!=='prebattle_expired')){
-    const wasStarted=L.started;let shown=prev;
+    const wasStarted=L.started;let shown=prev,replayedCut=false;
     if(!wasStarted){L.visualState=r.state;await begin(r.state)}
     else{
       const actions=(r.actions||[]).filter(a=>a.revision>L.cursor&&prev&&a.revision>prev.revision);
@@ -6995,10 +7145,10 @@ async function ingestNow(r,recovery=false){
         clearTimeout(L.introTimer);turnIntro=false;turnOverlay.style.display='none';L.presenting=true;L.visualState={...prev,players:prev.players.map(p=>({...p}))};status.textContent='Reproduzindo ataque…';turnFired=true;aimLock=true;holdState.dir=0;resetAimUI();update();
         try{const i=actions.findIndex(replayValid),a=actions[i],prior=i>0?actions[i-1].snapshot:null;
           if(prior?.players){L.visualState={...prev,...prior,players:prior.players.map(p=>({...p}))};for(const v of L.visualState.players){const sd=side(v.slot);hpR[sd]=v.hp;hpMax[sd]=v.max_hp;hpSetPct(sd);en[sd]=v.energy;poisonLeft[sd]=v.poison||0;fbFreeze[sd]=v.freeze_turns||0;aimDir[sd]=v.facing;if(sd==='player')px=v.x;else ex=v.x}syncItems(L.visualState);wind=+L.visualState.wind||0;update()}
-          await animate(a,L.visualState)}catch(e){logErr('mp11-replay',e)}
+          replayedCut=await animate(a,L.visualState)}catch(e){logErr('mp11-replay',e)}
         finally{shot=null;bombs=[];L.fatalCarrier=null;shown=L.visualState;L.presenting=false}
       }
-      if(changed)applyTerrain();
+      if(changed)applyTerrain(replayedCut);
     }
     // Snapshot already includes all revisions, even if action history was capped at 32.
     L.cursor=Math.max(L.cursor,r.state.revision);

@@ -14,7 +14,7 @@ function show(host,data,actions){
  const cvs=document.createElement('canvas');cvs.setAttribute('aria-hidden','true');stage.append(cvs);
  const summary=document.createElement('p');summary.className='resultSr';summary.setAttribute('role','status');
  const title=data.win?'Vitória':'Derrota';summary.textContent=[title,data.reason,data.kind==='confirmed'?'Recompensas recebidas: '+signed(data.amounts.coins)+' ouro, '+signed(data.amounts.xp)+' XP, '+signed(data.amounts.mp)+' MP':data.kind==='none'?'Sem recompensas':'Crédito não confirmado',data.elo,data.notice].filter(Boolean).join('. ');stage.append(summary);
- function button(label,css,run){const b=document.createElement('button');b.type='button';b.className='resultAction '+css;b.setAttribute('aria-label',label);b.textContent=label;b.onclick=()=>{try{run()}catch(e){console.warn('Saída do resultado',e);status.textContent='Não foi possível sair. Tente novamente.'}};stage.append(b)}
+ function button(label,css,run){const b=document.createElement('button');b.type='button';b.className='resultAction '+css;b.setAttribute('aria-label',label);b.textContent=label;b.onclick=(event)=>{event.preventDefault();event.stopPropagation();try{run()}catch(e){console.warn('Saída do resultado',e);status.textContent='Não foi possível sair. Tente novamente.'}};stage.append(b)}
  const status=document.createElement('div');status.className='resultExitStatus';status.setAttribute('role','status');stage.append(status);
  if(data.local){button('Jogar novamente','retry',actions.retry);button('Sair','exitLocal',actions.exit)}else button('Voltar ao lobby','exit',actions.exit);
  root.append(stage);host.append(root);
@@ -23,7 +23,7 @@ function show(host,data,actions){
  const state={win:data.win,gender:data.pilot==='f'?'F':'M',mount:data.mount,motion:!global.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
  const paths={kit:base+'kit.png',poses:base+'pilotos.png',fundo:base+'fundo.png',elo:base+'trofeu.png',ouro:'imagens/ui/moeda_a.png',elemento:'imagens/elementos/'+data.mount.toLowerCase()+'.png'};
  const A={};let runtime,started;
- function drawPilot(ctx,gender){const [sx,sy,sw,sh,ax,ay,z]=pose[gender][state.win?'win':'lose'];ctx.save();ctx.scale(-1,1);ctx.drawImage(A.poses,sx,sy,sw,sh,-ax*z,-ay*z,sw*z,sh*z);ctx.restore();return true}
+ function drawPilot(ctx,gender){const [sx,sy,sw,sh,ax,ay,z]=pose[gender][state.win?'win':'lose'];ctx.save();ctx.scale(-1,1);ctx.drawImage(A.poses,sx,sy,sw,sh,-(ax+(state.mount==='Venex'?55:0))*z,-ay*z,sw*z,sh*z);ctx.restore();return true}
  function fit(str,x,y,width,sz,col){c.font='700 '+sz+'px sans-serif';const size=Math.max(13,Math.min(sz,sz*width/Math.max(1,c.measureText(String(str)).width)));text(String(str),x,y,size,col,700)}
  const shapes={winTitle:[0,0,917,210],loseTitle:[917,0,857,214],winFrame:[27,210,858,235],loseFrame:[897,216,866,227],winButton:[78,446,780,147],loseButton:[928,446,792,150],platform:[83,596,817,291],xp:[1020,606,264,266],mp:[1337,600,306,274]};
  const pose={M:{win:[0,0,630,623,482,517,.66],lose:[0,623,630,624,477,505,.65]},F:{win:[630,0,631,623,450,520,.66],lose:[630,623,631,624,473,504,.65]}};
@@ -56,7 +56,7 @@ function show(host,data,actions){
   c.save();c.shadowColor='#001124';c.shadowBlur=20;round(777,252,900,530,30,'#071426ed');c.restore();frame(win?'winFrame':'loseFrame',774,245,905,539);round(945,226,565,55,11,'#101e36',accent,2);text(data.kind==='confirmed'?'RECOMPENSAS RECEBIDAS':data.kind==='none'?'SEM RECOMPENSAS':data.kind==='pending'?'AGUARDANDO RECIBO':'CRÉDITO NÃO CONFIRMADO',1228,254,28,'#f4f7ff',900);
   const amount=(k,i)=>data.kind==='confirmed'?signed(Math.round(data.amounts[k]*count(i))):data.kind==='none'?'+0':'—';
   reward(858,'ouro','Ouro',amount('coins',0),'#ffca5f');reward(1123,'xp','XP',amount('xp',1),'#45cfff');reward(1388,'mp','MP',amount('mp',2),'#cf99ff');
-  round(813,485,820,222,23,'#0a152b',win?'#a88940':'#425d82',2);
+  round(813,485,820,224,23,'#0a152b',win?'#a88940':'#425d82',2);
   const rows=[['xp','Experiência (XP)',data.progress?.xp,'#23c9f8',490],['mp','Maestria '+data.mount+' (MP)',data.progress?.mp,'#a86ff5',561],['elo','Classificação (ELO)',data.progress?.elo,'#d9a634',632]];
   for(const [key,label,pr,col,y] of rows){if(key==='elo')image('elo',860,y+5,52,52);else sprite(key,853,y,66,60);text(label,941,y+15,23,'#eaf3ff',700,'left');if(key==='elo')fit(data.elo||'',1495,y+15,185,20,'#f3c455');if(pr){bar(941,y+36,646,25,pr.p,col);text(pr.label,1264,y+48,19,'#fff',800)}else{text(key==='elo'&&data.elo==='ELO inalterado'?'Sem alteração nesta partida':data.kind==='none'?'Sem progresso nesta partida':'Progresso não informado',941,y+46,22,'#b7c8e2',700,'left')}}
   if(data.local){sprite(win?'winButton':'loseButton',826,715,390,105);text('JOGAR NOVAMENTE',1021,769,22,win?'#241605':'#fff',900);sprite(win?'winButton':'loseButton',1230,715,390,105);text('SAIR',1425,769,24,win?'#241605':'#fff',900)}

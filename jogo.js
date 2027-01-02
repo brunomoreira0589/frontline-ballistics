@@ -544,17 +544,22 @@ function fbResultProgress(profile){
 }
 function fbResultShow(data){
  if(!window.RiderResult||!['Zephy','Venex','Ignarok','Lithorn','Cryon'].includes(data.mount))return;
- try{RiderResult.show(endOverlay,data,{runtime:()=>fbUiLoadOwn(data.mount),exit:()=>{if(AUTH.on)endAgain.click();else endChange.click()},retry:data.local?()=>endAgain.click():null,onReady:()=>{peStop('peL');peStop('peR')}})}catch(e){logErr('resultado modular',e)}
+ try{RiderResult.show(endOverlay,data,{runtime:()=>fbUiLoadOwn(data.mount),exit:()=>{if(AUTH.on)window.authLeave();else backSelectResult()},retry:data.local?()=>endAgain.click():null,onReady:()=>{peStop('peL');peStop('peR')}})}catch(e){logErr('resultado modular',e)}
 }
+function backSelectResult(){hideEndScreen();backSelect()}
 function fbResultLocal(win,who){
  const side=progMe(),mount=fbBalanceHero(side);
  fbResultShow({win,mount,pilot:pilotOf(side),reason:who,local:true,kind:'none',note:'Treino · sem recompensas ou alteração de ELO.'});
+}
+function fbResultElo(rank,mode){
+ if(mode!=='ranked'||rank?.status!=='settled'||!Number.isSafeInteger(rank.pts)||rank.pts<0||!Number.isSafeInteger(RK.data?.division_pts)||RK.data.division_pts<=0)return null;
+ const r=lgInfo(rank.pts,RK.data.division_pts);return {p:r.max?1:r.into/r.need,label:r.max?'Liga máxima · '+rank.pts+' ELO':r.name+' · '+r.into+' / '+r.need+' ELO'};
 }
 function fbResultOfficial(win,player,receipt,pending,mode,note,reason,test){
  if(!player)return;
  const rank=receipt?.rank,elo=receipt?(mode==='ranked'&&rank?.status==='settled'&&Number.isSafeInteger(rank.delta)?(rank.delta>=0?'+':'')+rank.delta+' ELO':mode==='ranked'&&rank?.reason==='pair_cap'?'Limite de confrontos · sem ELO':mode==='ranked'&&rank?.status!=='void'?'ELO não informado':'ELO inalterado'):null;
  // Não confundir crédito desconhecido com zero confirmado.
- fbResultShow({win,mount:heroFromSrv(player.hero),pilot:player.pilot,reason,kind:receipt?'confirmed':test?'none':pending?'pending':'unknown',amounts:receipt?{coins:receipt.coins,xp:receipt.xp,mp:receipt.mp}:null,progress:receipt?fbResultProgress(receipt.profile):null,elo,note});
+ fbResultShow({win,mount:heroFromSrv(player.hero),pilot:player.pilot,reason,kind:receipt?'confirmed':test?'none':pending?'pending':'unknown',amounts:receipt?{coins:receipt.coins,xp:receipt.xp,mp:receipt.mp}:null,progress:receipt?{...fbResultProgress(receipt.profile),elo:fbResultElo(rank,mode)}:null,elo,notice:!receipt?note:null});
 }
 function hideEndScreen(){window.RiderResult?.hide();peRewardVisibility(true);const ph=endOverlay.querySelector('.peHeroes');if(ph)ph.style.removeProperty('display');const rb=document.getElementById('rkEnd');if(rb)rb.style.removeProperty('display');try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
 endAgain.addEventListener('click',()=>{if(AUTH.on){authLeave();return}if(online){rmRequest();return}hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
@@ -7460,7 +7465,9 @@ function home(ack=true){
   if(receiptDialog.open)receiptDialog.close();
   AUTH.on=false;AUTH.v2=false;AUTH.state=null;AUTH.id=null;online=false;mySide='player';NET.battleOn=false;stopTurnClock();hideEndScreen();pbClear();prebattle.classList.add('hidden');game.classList.add('hidden');document.body.classList.remove('playing');FB_CRYON_VIS.sides={player:false,enemy:false};sndStopAll();gameOver=false;fresh();L.active=false;L.cancelRequested=false; $('onlineLobby').classList.add('hidden');$('lobby')?.classList.remove('hidden');modeScreen.classList.remove('hidden');paint();
 }
-window.authLeave=()=>{if(!AUTH.v2)return original.leave();if(L.presenting)return;if(L.phase==='finished'){if(!L.busy)home()}else if(L.phase==='prebattle')run(async()=>{await ingest(await rpc('leave',{session_id:L.session}));home()});else notice('Use rendição para encerrar esta partida.')};
+let resultExitSession=null;
+function flushResultExit(){if(!resultExitSession)return false;if(!AUTH.v2||L.session!==resultExitSession||L.phase!=='finished'||ACC.user?.id!==L.user){resultExitSession=null;return false}if(L.busy||L.presenting||L.polling)return false;resultExitSession=null;home();return true}
+window.authLeave=()=>{if(!AUTH.v2)return original.leave();if(L.phase==='finished'&&L.session){resultExitSession=L.session;if(!flushResultExit()){window.RiderResult?.status('Finalizando sincronização…');}return}if(L.presenting)return;if(L.phase==='finished'){if(!L.busy)home()}else if(L.phase==='prebattle')run(async()=>{await ingest(await rpc('leave',{session_id:L.session}));home()});else notice('Use rendição para encerrar esta partida.')};
 $('v2Leave').onclick=()=>window.authLeave();
 $('v2Sync').onclick=()=>{if(L.session){requestWake();return}run(sync)};
 $('b6ReceiptRetry').onclick=()=>requestWake();
@@ -7531,6 +7538,7 @@ window.fbV2Friend=(action,code='')=>{Q.ranked=false;return startNative('', 'frie
 qStart=function(msg){return startNative(msg,Q.ranked?'ranked':'casual')};
 setInterval(()=>{
   if(!L.active)return;
+  if(flushResultExit())return;
   if(L.user&&ACC.user?.id!==L.user){if(L.receiptOnly&&receiptDialog.open){receiptDialog.close();home(false)}else notice('Conta alterada. Reabra a partida online.');return}
   if(L.started&&L.phase==='battle'&&(navigator.onLine===false||Date.now()-(L.contactAt||L.lastOK||Date.now())>=4000))markLinkLost();
   clock();

@@ -18,7 +18,7 @@ function factoryZephy(IM,M,RIG,shared){
  let ctx=null,origin=null;const canvas={width:1536,height:1056},ready=true;
  const inert={classList:{remove(){},toggle(){}},textContent:''},$=()=>inert,document={querySelectorAll:()=>[]};
  function capture(p){let t=ctx.getTransform();origin={x:t.a*p.x+t.c*p.y+t.e,y:t.b*p.x+t.d*p.y+t.f}}
- function drawPilotTexture(k){let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
+ function drawPilotTexture(k){if(S.presentation?.drawPilot?.(ctx,S.gender))return;let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
  const S={mode:'idle', t:0, paused:false, flip:false, power:60, shotPower:0.6, wing:1, speed:1, showPilot:true, showFX:true, anchors:false, ref:false, fireAt:null, damageAt:null, last:0,aimAt:null,queued:false};
 const BODY={x:490,y:120,s:2.08};
 const PARTS={
@@ -87,9 +87,10 @@ function render(){
  if(mode==='walk'&&'fly'==='fly')mode='fly';if(mode==='fly'&&'fly'==='walk')mode='walk';
  let t=Number(options.time)||0,progress=Math.max(0,Number(options.elapsed)||0);
  Object.assign(S,{mode,t,aimAt:t-progress,fireAt:options.fireElapsed==null?null:t-Math.max(0,Number(options.fireElapsed)),damageAt:t-progress,power:Math.max(0,Math.min(100,options.power??60)),shotPower:Math.max(0,Math.min(100,options.shotPower??options.power??60))/100,wing:options.amplitude??1,flip:Boolean(options.flip),gender:options.gender==='F'?'F':'M',showPilot:options.showPilot!==false,showFX:options.showFX!==false,anchors:!!options.anchors,ref:false,queued:false,demoProjectile:!!options.demoProjectile});
+ S.presentation=options.presentation||null;
  if(!shared[S.gender])throw Error('Piloto '+S.gender+' não carregado');
  ctx.save();ctx.translate(options.x??0,options.y??0);let scale=options.scale??1;ctx.scale(scale,scale);
- try{render()}finally{ctx.restore()}return origin;
+ try{render()}finally{S.presentation=null;ctx.restore()}return origin;
  }
 }
 
@@ -97,7 +98,7 @@ function factoryVenex(IM,M,RIG,shared){
  let ctx=null,origin=null,contacts=null;const canvas={width:1536,height:1056},ready=true;
  const inert={classList:{remove(){},toggle(){}},textContent:''},$=()=>inert,document={querySelectorAll:()=>[]};
  function capture(p){let t=ctx.getTransform();origin={x:t.a*p.x+t.c*p.y+t.e,y:t.b*p.x+t.d*p.y+t.f}}
- function drawPilotTexture(k){let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
+ function drawPilotTexture(k){if(S.presentation?.drawPilot?.(ctx,S.gender))return;let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
  const S={mode:'idle',t:0,last:0,power:60,shotPower:.6,fireAt:null,damageAt:null,paused:false,flip:false,wing:1,speed:1,showPilot:true,showFX:true,anchors:false,ref:false};
 const rad=Math.PI/180;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -132,7 +133,7 @@ function tail(t,mode,recoil){
  for(let i=0;i<RIG.tail.chain.length;i++){
   let seg=RIG.tail.chain[i],p=RIG.parts[seg.key];
   let motion=mode==='idle'?Math.sin(t*2.1-i*.65)*1.5*S.wing:mode==='walk'?Math.sin(t*5-i*.7)*2.2*S.wing:0;
-  a+=(motion+recoil*seg.recoil)*rad;
+  a+=(motion+recoil*seg.recoil+(S.presentation?.motion?.venexTail||0))*rad;
   segments.push({key:seg.key,p,x,y,a});
   marks.push({x,y,label:'Cauda '+(i+1)});
   let next=point(x,y,a+(p.a||0)*rad,(seg.ex-p.px)*p.s,(seg.ey-p.py)*p.s);
@@ -162,12 +163,12 @@ function render(){
  ctx.save();ctx.translate(768,528);ctx.scale(S.flip?-.86:.86,.86);ctx.translate(-768,-528);ctx.translate(0,bob);
  let marks=legs('far',t,mode);
  const tl=tail(t,mode,recoil);capture(tl.tip);
- piece('pinca_distante',RIG.parts.pinca_distante,undefined,undefined,mode==='walk'?.04*Math.sin(t*8+Math.PI):0);
+ piece('pinca_distante',RIG.parts.pinca_distante,undefined,undefined,(mode==='walk'?.04*Math.sin(t*8+Math.PI):0)+(S.presentation?.motion?.venexClaw||0));
  piece('corpo',RIG.parts.corpo);
  if(S.showPilot)drawPilot(pilotFrame(fire),recoil);
  if(S.showPilot)piece('cockpit_frente_recorte',RIG.parts.cockpit_frente_recorte);
  marks.push(...legs('near',t,mode));
- piece('pinca_proxima',RIG.parts.pinca_proxima,undefined,undefined,mode==='walk'?.06*Math.sin(t*8):0);
+ piece('pinca_proxima',RIG.parts.pinca_proxima,undefined,undefined,(mode==='walk'?.06*Math.sin(t*8):0)+(S.presentation?.motion?.venexClaw||0));
  if(S.showFX){
   const p=tl.tip;
   if(mode==='aim'&&fire===null)venom(p,t,power);
@@ -191,9 +192,10 @@ function render(){
  if(mode==='walk'&&'walk'==='fly')mode='fly';if(mode==='fly'&&'walk'==='walk')mode='walk';
  let t=Number(options.time)||0,progress=Math.max(0,Number(options.elapsed)||0);
  Object.assign(S,{mode,t,aimAt:t-progress,fireAt:options.fireElapsed==null?null:t-Math.max(0,Number(options.fireElapsed)),damageAt:t-progress,power:Math.max(0,Math.min(100,options.power??60)),shotPower:Math.max(0,Math.min(100,options.shotPower??options.power??60))/100,wing:options.amplitude??1,flip:Boolean(options.flip),gender:options.gender==='F'?'F':'M',showPilot:options.showPilot!==false,showFX:options.showFX!==false,anchors:!!options.anchors,ref:false,queued:false,demoProjectile:!!options.demoProjectile});
+ S.presentation=options.presentation||null;
  if(!shared[S.gender])throw Error('Piloto '+S.gender+' não carregado');
  ctx.save();ctx.translate(options.x??0,options.y??0);let scale=options.scale??1;ctx.scale(scale,scale);
- try{render()}finally{contacts=null;ctx.restore()}return origin;
+ try{render()}finally{S.presentation=null;contacts=null;ctx.restore()}return origin;
  }
 }
 
@@ -201,7 +203,7 @@ function factoryIgnarok(IM,M,RIG,shared){
  let ctx=null,origin=null,contacts=null;const canvas={width:1536,height:1056},ready=true;
  const inert={classList:{remove(){},toggle(){}},textContent:''},$=()=>inert,document={querySelectorAll:()=>[]};
  function capture(p){let t=ctx.getTransform();origin={x:t.a*p.x+t.c*p.y+t.e,y:t.b*p.x+t.d*p.y+t.f}}
- function drawPilotTexture(k){let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
+ function drawPilotTexture(k){if(S.presentation?.drawPilot?.(ctx,S.gender))return;let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
  const S={mode:'idle',t:0,last:0,power:60,shotPower:.6,fireAt:null,aimAt:null,damageAt:null,paused:false,flip:false,wing:1,speed:1,showPilot:true,showFX:true,anchors:false,ref:false,queued:false};
 const rad=Math.PI/180;
 function point(x,y,a,dx,dy){return{x:x+Math.cos(a)*dx-Math.sin(a)*dy,y:y+Math.sin(a)*dx+Math.cos(a)*dy}}
@@ -225,10 +227,10 @@ function charge(p,t,power){if(power===0)return;const b=.78+.22*Math.sin(t*9);pul
 function tail(t,mode){
  let p=RIG.parts.cauda,f=RIG.parts.chama;
  let a=mode==='idle'?Math.sin(t*2.2)*.027*S.wing:mode==='walk'?Math.sin(t*6)*.055*S.wing:0;
- piece('cauda',p,p.x,p.y,a);
+ a+=S.presentation?.motion?.ignarokTail||0;piece('cauda',p,p.x,p.y,a);
  const fire=point(p.x,p.y,a+(p.a||0)*rad,(RIG.tailTip.x-p.px)*p.s,(RIG.tailTip.y-p.py)*p.s);
- const s=mode==='aim'?1:1+.035*Math.sin(t*11)*S.wing;
- if(!S.collisionOnly)piece('chama',f,fire.x,fire.y,a*.6,s,mode==='aim'?1:1+.06*Math.sin(t*15+.9)*S.wing);
+ const s=(mode==='aim'?1:1+.035*Math.sin(t*11)*S.wing)*(S.presentation?.motion?.ignarokFlame||1);
+ if(!S.collisionOnly)piece('chama',f,fire.x,fire.y,a*.6,s,(mode==='aim'?1:1+.06*Math.sin(t*15+.9)*S.wing)*(S.presentation?.motion?.ignarokFlame||1));
  return [p,fire];
 }
 function leg(k,t,mode){
@@ -241,7 +243,7 @@ function jawAngle(t,mode,fire){
  const sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
  if(fire!==null){if(fire<J.release)return J.aimAngle+(J.fireAngle-J.aimAngle)*sm(fire/J.release);return J.fireAngle*(1-sm((fire-J.release)/.36))}
  if(mode==='aim')return J.aimAngle*sm((t-S.aimAt)/J.prepare);
- return mode==='idle'?Math.max(0,Math.sin(t*2.1))*.018:0;
+ return mode==='idle'?Math.max(0,Math.sin(t*2.1))*.018+(S.presentation?.motion?.ignarokJaw||0):0;
 }
 function pathJaw(){let J=RIG.jaw;ctx.moveTo(...J.polygon[0]);J.polygon.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath()}
 function drawBody(angle){
@@ -286,9 +288,10 @@ function render(){
  if(mode==='walk'&&'walk'==='fly')mode='fly';if(mode==='fly'&&'walk'==='walk')mode='walk';
  let t=Number(options.time)||0,progress=Math.max(0,Number(options.elapsed)||0);
  Object.assign(S,{mode,t,aimAt:t-progress,fireAt:options.fireElapsed==null?null:t-Math.max(0,Number(options.fireElapsed)),damageAt:t-progress,power:Math.max(0,Math.min(100,options.power??60)),shotPower:Math.max(0,Math.min(100,options.shotPower??options.power??60))/100,wing:options.amplitude??1,flip:Boolean(options.flip),gender:options.gender==='F'?'F':'M',showPilot:options.showPilot!==false,showFX:options.showFX!==false,anchors:!!options.anchors,ref:false,queued:false,collisionOnly:!!options.collisionOnly,pilotCompensation:options.pilotCompensation??1,demoProjectile:!!options.demoProjectile});
+ S.presentation=options.presentation||null;
  if(!shared[S.gender])throw Error('Piloto '+S.gender+' não carregado');
  ctx.save();ctx.translate(options.x??0,options.y??0);let scale=options.scale??1;ctx.scale(scale,scale);
- try{render()}finally{contacts=null;ctx.restore()}return origin;
+ try{render()}finally{S.presentation=null;contacts=null;ctx.restore()}return origin;
  }
 }
 
@@ -296,7 +299,7 @@ function factoryLithorn(IM,M,RIG,shared){
  let ctx=null,origin=null,contacts=null;const canvas={width:1536,height:1056},ready=true;
  const inert={classList:{remove(){},toggle(){}},textContent:''},$=()=>inert,document={querySelectorAll:()=>[]};
  function capture(p){let t=ctx.getTransform();origin={x:t.a*p.x+t.c*p.y+t.e,y:t.b*p.x+t.d*p.y+t.f}}
- function drawPilotTexture(k){let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
+ function drawPilotTexture(k){if(S.presentation?.drawPilot?.(ctx,S.gender))return;let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
  const S={mode:'idle',t:0,last:0,power:60,shotPower:.6,fireAt:null,aimAt:null,damageAt:null,paused:false,flip:false,wing:1,speed:1,showPilot:true,showFX:true,anchors:false,ref:false,queued:false};
 const rad=Math.PI/180,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
 function point(x,y,a,dx,dy){return{x:x+Math.cos(a)*dx-Math.sin(a)*dy,y:y+Math.sin(a)*dx+Math.cos(a)*dy}}
@@ -318,7 +321,7 @@ function setAngles(mode,t,fire){
  }
  if(mode==='aim'){let u=smooth((t-S.aimAt)/A.prepare);return aim.map(v=>v*u)}
  if(mode==='walk'){let v=Math.sin(t*6.7)*S.wing;return [v*8,-v*5,v*2]}
- return [0,0,0];
+ return S.presentation?.motion?.lithornArm||[0,0,0];
 }
 function armPoints(angles){
  const A=RIG.arm,P=RIG.parts,u=P.braco_proximo,f=P.antebraco_proximo,h=P.mao_proxima;
@@ -380,9 +383,10 @@ function render(){
  if(mode==='walk'&&'walk'==='fly')mode='fly';if(mode==='fly'&&'walk'==='walk')mode='walk';
  let t=Number(options.time)||0,progress=Math.max(0,Number(options.elapsed)||0);
  Object.assign(S,{mode,t,aimAt:t-progress,fireAt:options.fireElapsed==null?null:t-Math.max(0,Number(options.fireElapsed)),damageAt:t-progress,power:Math.max(0,Math.min(100,options.power??60)),shotPower:Math.max(0,Math.min(100,options.shotPower??options.power??60))/100,wing:options.amplitude??1,flip:Boolean(options.flip),gender:options.gender==='F'?'F':'M',showPilot:options.showPilot!==false,showFX:options.showFX!==false,anchors:!!options.anchors,ref:false,queued:false,collisionOnly:!!options.collisionOnly,demoProjectile:!!options.demoProjectile});
+ S.presentation=options.presentation||null;
  if(!shared[S.gender])throw Error('Piloto '+S.gender+' não carregado');
  ctx.save();ctx.translate(options.x??0,options.y??0);let scale=options.scale??1;ctx.scale(scale,scale);
- try{render()}finally{contacts=null;ctx.restore()}return origin;
+ try{render()}finally{S.presentation=null;contacts=null;ctx.restore()}return origin;
  }
 }
 
@@ -390,7 +394,7 @@ function factoryCryon(IM,M,RIG,shared){
  let ctx=null,origin=null,contacts=null;const canvas={width:1536,height:1056},ready=true;
  const inert={classList:{remove(){},toggle(){}},textContent:''},$=()=>inert,document={querySelectorAll:()=>[]};
  function capture(p){let t=ctx.getTransform();origin={x:t.a*p.x+t.c*p.y+t.e,y:t.b*p.x+t.d*p.y+t.f}}
- function drawPilotTexture(k){let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
+ function drawPilotTexture(k){if(S.presentation?.drawPilot?.(ctx,S.gender))return;let gender=S.gender==='F'?'F':'M',a=shared[gender].manifest[k],im=shared[gender].images[k],sc=a.scale||1;ctx.save();ctx.scale(sc,sc);texture(ctx,im,-a.anchorX,-a.anchorY);ctx.restore()}
  const S={mode:'idle',t:0,last:0,power:60,shotPower:.6,fireAt:null,aimAt:null,damageAt:null,paused:false,flip:false,wing:1,speed:1,showPilot:true,showFX:true,anchors:false,ref:false,queued:false};
 const rad=Math.PI/180,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
 function point(x,y,a,dx,dy){return{x:x+Math.cos(a)*dx-Math.sin(a)*dy,y:y+Math.sin(a)*dx+Math.cos(a)*dy}}
@@ -408,7 +412,7 @@ function setAngles(mode,t,fire){
  }
  if(mode==='aim'){let u=smooth((t-S.aimAt)/A.prepare);return aim.map(v=>v*u)}
  let w=Math.sin(t*(mode==='walk'?6.5:2.4))*S.wing;
- return mode==='damage'?[0,0]:[w*(mode==='walk'?4:2),-w*(mode==='walk'?6:4)];
+ return S.presentation?.motion?.cryonTrunk||(mode==='damage'?[0,0]:[w*(mode==='walk'?4:2),-w*(mode==='walk'?6:4)]);
 }
 function trunkPoints(angles){
  const A=RIG.trunk,P=RIG.parts,u=P.tromba_base,f=P.tromba_ponta,a=angles[0]*rad,b=(angles[0]+angles[1])*rad;
@@ -466,9 +470,10 @@ function render(){
  if(mode==='walk'&&'walk'==='fly')mode='fly';if(mode==='fly'&&'walk'==='walk')mode='walk';
  let t=Number(options.time)||0,progress=Math.max(0,Number(options.elapsed)||0);
  Object.assign(S,{mode,t,aimAt:t-progress,fireAt:options.fireElapsed==null?null:t-Math.max(0,Number(options.fireElapsed)),damageAt:t-progress,power:Math.max(0,Math.min(100,options.power??60)),shotPower:Math.max(0,Math.min(100,options.shotPower??options.power??60))/100,wing:options.amplitude??1,flip:Boolean(options.flip),gender:options.gender==='F'?'F':'M',showPilot:options.showPilot!==false,showFX:options.showFX!==false,anchors:!!options.anchors,ref:false,queued:false,demoProjectile:!!options.demoProjectile});
+ S.presentation=options.presentation||null;
  if(!shared[S.gender])throw Error('Piloto '+S.gender+' não carregado');
  ctx.save();ctx.translate(options.x??0,options.y??0);let scale=options.scale??1;ctx.scale(scale,scale);
- try{render()}finally{contacts=null;ctx.restore()}return origin;
+ try{render()}finally{S.presentation=null;contacts=null;ctx.restore()}return origin;
  }
 }
 
@@ -594,3 +599,4 @@ async function loadCryonAtlases(base='imagens/modular/',loader){
 }
 const api={load,createFromImages,config:CONFIG,loadZephyAtlases,createZephyFromAtlases,loadVenexAtlases,createVenexFromAtlases,loadIgnarokAtlases,createIgnarokFromAtlases,loadLithornAtlases,createLithornFromAtlases,loadCryonAtlases,createCryonFromAtlases};if(typeof module==='object'&&module.exports)module.exports=api;else global.FrontlineMontarias=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+

@@ -532,9 +532,31 @@ function showEndScreen(){
   if(AUTH.on){try{authEndScreen(win)}catch(e){logErr('p09f-fim',e)}}   // P09F: recompensa SÓ do servidor
   else if(fbBalanceActive()&&hpR.player===0&&hpR.enemy===0&&!surrenderSide){
     PROG_M.done=true;peRewardVisibility(false);endWho.textContent='EMPATE · SEM VENCEDOR';endOverlay.className='endOverlay lose show';document.getElementById('rkEnd').style.display='none';document.getElementById('peTitle').textContent='EMPATE';for(const id of ['peL','peR']){const el=document.getElementById(id);peStop(id);el.classList.remove('won');el.classList.add('lost');el.querySelector('img').src='imagens/lapide.png';el.querySelector('small').textContent='EMPATE'}
-  }else{PROG_M.done=true;peRewardVisibility(false)}
+  }else{PROG_M.done=true;peRewardVisibility(false);if(!online)fbResultLocal(win,who)}
 }
-function hideEndScreen(){peRewardVisibility(true);const ph=endOverlay.querySelector('.peHeroes');if(ph)ph.style.removeProperty('display');const rb=document.getElementById('rkEnd');if(rb)rb.style.removeProperty('display');try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
+// ART01: apresentação de recibo, sem crédito ou alteração de regras.
+function fbResultProgress(profile){
+ if(!profile||!Number.isSafeInteger(profile.xp)||profile.xp<0)return null;
+ const rk=progRank(profile.xp),mk=profile.hero?.mp,mins=FBRegras.MASTERY_MIN_XP;
+ let mp=null;
+ if(Number.isSafeInteger(mk)&&mk>=0){let i=0;while(i+1<mins.length&&mk>=mins[i+1])i++;mp=i===mins.length-1?{p:1,label:'Nível máximo · '+mk+' MP'}:{p:(mk-mins[i])/(mins[i+1]-mins[i]),label:(mk-mins[i])+' / '+(mins[i+1]-mins[i])+' MP'}}
+ return {xp:{p:rk.max?1:rk.into/rk.need,label:rk.max?'Patente máxima · '+profile.xp+' XP':rk.into+' / '+rk.need+' XP'},mp};
+}
+function fbResultShow(data){
+ if(!window.RiderResult||!['Zephy','Venex','Ignarok','Lithorn','Cryon'].includes(data.mount))return;
+ try{RiderResult.show(endOverlay,data,{runtime:()=>fbUiLoadOwn(data.mount),exit:()=>{if(AUTH.on)endAgain.click();else endChange.click()},retry:data.local?()=>endAgain.click():null,onReady:()=>{peStop('peL');peStop('peR')}})}catch(e){logErr('resultado modular',e)}
+}
+function fbResultLocal(win,who){
+ const side=progMe(),mount=fbBalanceHero(side);
+ fbResultShow({win,mount,pilot:pilotOf(side),reason:who,local:true,kind:'none',note:'Treino · sem recompensas ou alteração de ELO.'});
+}
+function fbResultOfficial(win,player,receipt,pending,mode,note,reason,test){
+ if(!player)return;
+ const rank=receipt?.rank,elo=receipt?(mode==='ranked'&&rank?.status==='settled'&&Number.isSafeInteger(rank.delta)?(rank.delta>=0?'+':'')+rank.delta+' ELO':mode==='ranked'&&rank?.reason==='pair_cap'?'Limite de confrontos · sem ELO':mode==='ranked'&&rank?.status!=='void'?'ELO não informado':'ELO inalterado'):null;
+ // Não confundir crédito desconhecido com zero confirmado.
+ fbResultShow({win,mount:heroFromSrv(player.hero),pilot:player.pilot,reason,kind:receipt?'confirmed':test?'none':pending?'pending':'unknown',amounts:receipt?{coins:receipt.coins,xp:receipt.xp,mp:receipt.mp}:null,progress:receipt?fbResultProgress(receipt.profile):null,elo,note});
+}
+function hideEndScreen(){window.RiderResult?.hide();peRewardVisibility(true);const ph=endOverlay.querySelector('.peHeroes');if(ph)ph.style.removeProperty('display');const rb=document.getElementById('rkEnd');if(rb)rb.style.removeProperty('display');try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
 endAgain.addEventListener('click',()=>{if(AUTH.on){authLeave();return}if(online){rmRequest();return}hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
 endChange.addEventListener('click',()=>{hideEndScreen();backSelect()});
 // COM02: same discrete wind sequence for the solo and negotiated online engine.
@@ -7425,6 +7447,7 @@ window.authEndScreen=()=>{if(!AUTH.v2)return original.end();PROG_M.done=true;$('
    if(receiptPending()){$('peGoldV').textContent='—';$('peGoldV').className='zero';$('peGoldW').textContent='Aguardando recibo oficial · reconecte.'}
    else peGoldShow(0,noAwardText());
  }
+ if(L.state.winner!=null)fbResultOfficial(L.state.winner===L.slot,me(),isOfficialReceipt(r)?r:null,receiptPending(),L.mode, isOfficialReceipt(r)?rewardText(r,L.mode):noAwardText(),endWho.textContent,L.state.is_test);
 
 };
 function home(ack=true){

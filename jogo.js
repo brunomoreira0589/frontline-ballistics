@@ -544,7 +544,7 @@ function fbResultProgress(profile){
 }
 function fbResultShow(data){
  if(!window.RiderResult||!['Zephy','Venex','Ignarok','Lithorn','Cryon'].includes(data.mount))return;
- try{RiderResult.show(endOverlay,data,{runtime:()=>fbUiLoadOwn(data.mount),exit:()=>{if(AUTH.on)window.authLeave();else backSelectResult()},retry:data.local?()=>endAgain.click():null,onReady:()=>{peStop('peL');peStop('peR')}})}catch(e){logErr('resultado modular',e)}
+ try{RiderResult.show(endOverlay,data,{runtime:()=>fbUiLoadOwn(data.mount),exit:data.local?backSelectResult:()=>{if(AUTH.on)window.authLeave();else backSelectResult()},retry:data.local?retryLocalResult:null,onReady:()=>{peStop('peL');peStop('peR')}})}catch(e){logErr('resultado modular',e)}
 }
 function backSelectResult(){hideEndScreen();backSelect()}
 function fbResultLocal(win,who){
@@ -562,7 +562,8 @@ function fbResultOfficial(win,player,receipt,pending,mode,note,reason,test){
  fbResultShow({win,mount:heroFromSrv(player.hero),pilot:player.pilot,reason,kind:receipt?'confirmed':test?'none':pending?'pending':'unknown',amounts:receipt?{coins:receipt.coins,xp:receipt.xp,mp:receipt.mp}:null,progress:receipt?{...fbResultProgress(receipt.profile),elo:fbResultElo(rank,mode)}:null,elo,notice:!receipt?note:null});
 }
 function hideEndScreen(){window.RiderResult?.hide();peRewardVisibility(true);const ph=endOverlay.querySelector('.peHeroes');if(ph)ph.style.removeProperty('display');const rb=document.getElementById('rkEnd');if(rb)rb.style.removeProperty('display');try{peStop('peL');peStop('peR')}catch(_){}clearTimeout(endTimer);endShown=false;endOverlay.className='endOverlay';document.body.classList.remove('endOn')}
-endAgain.addEventListener('click',()=>{if(AUTH.on){authLeave();return}if(online){rmRequest();return}hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
+function retryLocalResult(){if(AUTH.on||online)return;hideEndScreen();matchToken++;sndStopAll();document.body.classList.remove('playing');game.classList.add('hidden');startPreBattle()}
+endAgain.addEventListener('click',()=>{if(AUTH.on){authLeave();return}if(online){rmRequest();return}retryLocalResult()});   // V25: nova partida = nova pré-batalha (novo sorteio de itens)
 endChange.addEventListener('click',()=>{hideEndScreen();backSelect()});
 // COM02: same discrete wind sequence for the solo and negotiated online engine.
 let soloWindSeed=1,soloWindTurn=1;

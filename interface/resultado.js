@@ -13,8 +13,9 @@ function show(host,data,actions){
  const stage=document.createElement('div');stage.className='resultStage';
  const cvs=document.createElement('canvas');cvs.setAttribute('aria-hidden','true');stage.append(cvs);
  const summary=document.createElement('p');summary.className='resultSr';summary.setAttribute('role','status');
- const title=data.win?'Vitória':'Derrota';summary.textContent=[title,data.reason,data.kind==='confirmed'?'Recompensas recebidas: '+signed(data.amounts.coins)+' ouro, '+signed(data.amounts.xp)+' XP, '+signed(data.amounts.mp)+' MP':data.kind==='none'?'Sem recompensas':'Crédito não confirmado',data.elo,data.note].filter(Boolean).join('. ');stage.append(summary);
- function button(label,css,run){const b=document.createElement('button');b.type='button';b.className='resultAction '+css;b.setAttribute('aria-label',label);b.textContent=label;b.onclick=run;stage.append(b)}
+ const title=data.win?'Vitória':'Derrota';summary.textContent=[title,data.reason,data.kind==='confirmed'?'Recompensas recebidas: '+signed(data.amounts.coins)+' ouro, '+signed(data.amounts.xp)+' XP, '+signed(data.amounts.mp)+' MP':data.kind==='none'?'Sem recompensas':'Crédito não confirmado',data.elo,data.notice].filter(Boolean).join('. ');stage.append(summary);
+ function button(label,css,run){const b=document.createElement('button');b.type='button';b.className='resultAction '+css;b.setAttribute('aria-label',label);b.textContent=label;b.onclick=()=>{try{run()}catch(e){console.warn('Saída do resultado',e);status.textContent='Não foi possível sair. Tente novamente.'}};stage.append(b)}
+ const status=document.createElement('div');status.className='resultExitStatus';status.setAttribute('role','status');stage.append(status);
  if(data.local){button('Jogar novamente','retry',actions.retry);button('Sair','exitLocal',actions.exit)}else button('Voltar ao lobby','exit',actions.exit);
  root.append(stage);host.append(root);
  const r={root,host,raf:0,resize:null};active=r;
@@ -24,9 +25,6 @@ function show(host,data,actions){
  const A={};let runtime,started;
  function drawPilot(ctx,gender){const [sx,sy,sw,sh,ax,ay,z]=pose[gender][state.win?'win':'lose'];ctx.save();ctx.scale(-1,1);ctx.drawImage(A.poses,sx,sy,sw,sh,-ax*z,-ay*z,sw*z,sh*z);ctx.restore();return true}
  function fit(str,x,y,width,sz,col){c.font='700 '+sz+'px sans-serif';const size=Math.max(13,Math.min(sz,sz*width/Math.max(1,c.measureText(String(str)).width)));text(String(str),x,y,size,col,700)}
- function lines(str,x,y,width,sz,max){let words=String(str).split(/\s+/),out=[],line='';c.font='700 '+sz+'px sans-serif';for(const word of words){const next=line?line+' '+word:word;if(line&&c.measureText(next).width>width){out.push(line);line=word}else line=next}if(line)out.push(line);if(out.length<=max){out.forEach((l,i)=>fit(l,x,y+(i-(out.length-1)/2)*24,width,sz,'#f0f3fe'));return} // The complete receipt remains available as accessible text and a tap target.
- const short=out.slice(0,max);short[max-1]+='…';short.forEach((l,i)=>fit(l,x,y+(i-(short.length-1)/2)*24,width,sz,'#f0f3fe'))}
- const details=document.createElement('button');details.type='button';details.className='resultDetails';details.textContent='Detalhes do resultado';details.title='Detalhes do recibo';details.setAttribute('aria-expanded','false');const note=document.createElement('div');note.className='resultNote';note.hidden=true;note.textContent=[data.elo,data.note].filter(Boolean).join(' · ');details.onclick=()=>{note.hidden=!note.hidden;details.setAttribute('aria-expanded',String(!note.hidden))};if(data.note){stage.append(details,note)}
  const shapes={winTitle:[0,0,917,210],loseTitle:[917,0,857,214],winFrame:[27,210,858,235],loseFrame:[897,216,866,227],winButton:[78,446,780,147],loseButton:[928,446,792,150],platform:[83,596,817,291],xp:[1020,606,264,266],mp:[1337,600,306,274]};
  const pose={M:{win:[0,0,630,623,482,517,.66],lose:[0,623,630,624,477,505,.65]},F:{win:[630,0,631,623,450,520,.66],lose:[630,623,631,624,473,504,.65]}};
  function sprite(k,x,y,w,h){c.drawImage(A.kit,...shapes[k],x,y,w,h)}
@@ -58,11 +56,9 @@ function show(host,data,actions){
   c.save();c.shadowColor='#001124';c.shadowBlur=20;round(777,252,900,530,30,'#071426ed');c.restore();frame(win?'winFrame':'loseFrame',774,245,905,539);round(945,226,565,55,11,'#101e36',accent,2);text(data.kind==='confirmed'?'RECOMPENSAS RECEBIDAS':data.kind==='none'?'SEM RECOMPENSAS':data.kind==='pending'?'AGUARDANDO RECIBO':'CRÉDITO NÃO CONFIRMADO',1228,254,28,'#f4f7ff',900);
   const amount=(k,i)=>data.kind==='confirmed'?signed(Math.round(data.amounts[k]*count(i))):data.kind==='none'?'+0':'—';
   reward(858,'ouro','Ouro',amount('coins',0),'#ffca5f');reward(1123,'xp','XP',amount('xp',1),'#45cfff');reward(1388,'mp','MP',amount('mp',2),'#cf99ff');
-  round(813,492,820,151,23,'#0a152b',win?'#a88940':'#425d82',2);
-  const rows=[['xp','Experiência (XP)',data.progress?.xp,'#23c9f8',500],['mp','Maestria '+data.mount+' (MP)',data.progress?.mp,'#a86ff5',572]];
-  for(const [key,label,pr,col,y] of rows){sprite(key,853,y,66,60);text(label,941,y+15,23,'#eaf3ff',700,'left');if(pr){bar(941,y+36,646,25,pr.p,col);text(pr.label,1264,y+48,19,'#fff',800)}else{text(data.kind==='none'?'Sem progresso nesta partida':'Progresso não informado',941,y+46,22,'#b7c8e2',700,'left')}}
-  image('elo',857,653,43,43);fit(data.elo||(data.kind==='none'?'ELO inalterado':'ELO não informado'),1070,672,340,24,'#f0f3fe');
-  lines(data.note||'',1440,665,345,21,2);if(data.note)text('Ver detalhes',1440,701,18,'#bcd6fa',700);
+  round(813,485,820,222,23,'#0a152b',win?'#a88940':'#425d82',2);
+  const rows=[['xp','Experiência (XP)',data.progress?.xp,'#23c9f8',490],['mp','Maestria '+data.mount+' (MP)',data.progress?.mp,'#a86ff5',561],['elo','Classificação (ELO)',data.progress?.elo,'#d9a634',632]];
+  for(const [key,label,pr,col,y] of rows){if(key==='elo')image('elo',860,y+5,52,52);else sprite(key,853,y,66,60);text(label,941,y+15,23,'#eaf3ff',700,'left');if(key==='elo')fit(data.elo||'',1495,y+15,185,20,'#f3c455');if(pr){bar(941,y+36,646,25,pr.p,col);text(pr.label,1264,y+48,19,'#fff',800)}else{text(key==='elo'&&data.elo==='ELO inalterado'?'Sem alteração nesta partida':data.kind==='none'?'Sem progresso nesta partida':'Progresso não informado',941,y+46,22,'#b7c8e2',700,'left')}}
   if(data.local){sprite(win?'winButton':'loseButton',826,715,390,105);text('JOGAR NOVAMENTE',1021,769,22,win?'#241605':'#fff',900);sprite(win?'winButton':'loseButton',1230,715,390,105);text('SAIR',1425,769,24,win?'#241605':'#fff',900)}
   else{sprite(win?'winButton':'loseButton',920,714,600,120);text('VOLTAR AO LOBBY',1220,775,31,win?'#241605':'#fff',900);}
 
@@ -78,5 +74,5 @@ function show(host,data,actions){
   if(state.motion)r.raf=requestAnimationFrame(frame)
  }).catch(fail)
 }
-global.RiderResult={show,hide};
+global.RiderResult={show,hide,status(message){const el=active?.root.querySelector('.resultExitStatus');if(el)el.textContent=message}};
 })(window);
